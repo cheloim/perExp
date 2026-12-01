@@ -53,7 +53,7 @@ Pillow>=11
 mutagen>=1.47
 
 # Emoji handling
-emoji>=2.0.0
+emoji>=2.16.0
 
 # Metrics (prometheus)
 prometheus-client>=0.21.0
