@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CategorizationReviewTab from "./CategorizationReviewTab";
 import type {
@@ -166,16 +167,52 @@ describe("CategorizationReviewTab", () => {
     expect(screen.getByText("Historial del comercio: 1")).toBeInTheDocument();
   });
 
+  it("asocia cada etiqueta visible con su control", async () => {
+    renderTab();
+    await screen.findByText("YENNY TORTUGAS OPEN MALL");
+
+    expect(screen.getByLabelText("Estado")).toBeInstanceOf(HTMLSelectElement);
+    expect(screen.getByLabelText("Usuario")).toBeInstanceOf(HTMLSelectElement);
+    expect(screen.getByLabelText("Score mínimo")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Score máximo")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Señal")).toBeInstanceOf(HTMLSelectElement);
+    expect(screen.getByLabelText("Gasto desde")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Gasto hasta")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Comercio")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Aceptar en masa desde score")).toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByLabelText("Escanear usuario")).toBeInstanceOf(HTMLSelectElement);
+    expect(screen.getByRole("checkbox", { name: "Usar LLM" })).toBeInTheDocument();
+  });
+
+  it("expone la tabla con nombre accesible y encabezados de columna", async () => {
+    renderTab();
+    await screen.findByText("YENNY TORTUGAS OPEN MALL");
+
+    expect(screen.getByRole("table", { name: "Revisiones de categorización" })).toBeInTheDocument();
+    for (const name of [
+      "Fecha",
+      "Comercio",
+      "Monto",
+      "Categoría",
+      "Score",
+      "Estado",
+      "Acciones",
+      "Evidencia",
+    ]) {
+      expect(screen.getByRole("columnheader", { name })).toHaveAttribute("scope", "col");
+    }
+  });
+
   it("pasa los filtros como params y no dispara un escaneo", async () => {
     renderTab();
     await screen.findByText("YENNY TORTUGAS OPEN MALL");
 
-    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "all" } });
+    fireEvent.change(screen.getByLabelText("Estado"), { target: { value: "all" } });
     fireEvent.change(screen.getByLabelText("Score máximo"), { target: { value: "0.9" } });
-    fireEvent.change(screen.getByLabelText("Filtrar por señal"), {
+    fireEvent.change(screen.getByLabelText("Señal"), {
       target: { value: "history_conflict" },
     });
-    fireEvent.change(screen.getByLabelText("Filtrar por usuario"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("Usuario"), { target: { value: "7" } });
 
     await waitFor(() =>
       expect(h.getReviews).toHaveBeenLastCalledWith(
@@ -196,7 +233,7 @@ describe("CategorizationReviewTab", () => {
     renderTab();
     await screen.findByText("YENNY TORTUGAS OPEN MALL");
 
-    fireEvent.change(screen.getByLabelText("Buscar comercio"), {
+    fireEvent.change(screen.getByLabelText("Comercio"), {
       target: { value: "farmacia" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
@@ -219,6 +256,39 @@ describe("CategorizationReviewTab", () => {
     await waitFor(() => expect(h.getReviews.mock.calls.length).toBeGreaterThan(callsBefore));
   });
 
+  it("permite investigar una revisión con el teclado", async () => {
+    const user = userEvent.setup();
+    renderTab();
+    await screen.findByText("YENNY TORTUGAS OPEN MALL");
+
+    const investigate = screen.getByRole("button", {
+      name: "Investigar YENNY TORTUGAS OPEN MALL",
+    });
+    investigate.focus();
+    expect(investigate).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(h.investigate).toHaveBeenCalledWith(1));
+  });
+
+  it("expande la evidencia y actualiza el nombre accesible del control", async () => {
+    renderTab();
+    await screen.findByText("YENNY TORTUGAS OPEN MALL");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ver evidencia 1" }));
+
+    expect(await screen.findByText("Categoría actual")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ocultar evidencia 1" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar evidencia 1" }));
+
+    await waitFor(() => expect(screen.queryByText("Categoría actual")).not.toBeInTheDocument());
+  });
+
   it("aceptar sin categoría sugerida abre el selector y aplica la elegida", async () => {
     h.getReviews.mockResolvedValue(
       makeResponse([makeReview({ suggested_category_id: null, suggested_category_name: null })]),
@@ -229,7 +299,9 @@ describe("CategorizationReviewTab", () => {
     renderTab();
     await screen.findByText("YENNY TORTUGAS OPEN MALL");
 
-    fireEvent.click(screen.getByRole("button", { name: "Aceptar YENNY TORTUGAS OPEN MALL" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Elegir categoría para YENNY TORTUGAS OPEN MALL" }),
+    );
 
     const select = await screen.findByLabelText("Categoría de destino");
     fireEvent.change(select, { target: { value: "17" } });
@@ -279,7 +351,7 @@ describe("CategorizationReviewTab", () => {
     renderTab();
     await screen.findByText("YENNY TORTUGAS OPEN MALL");
 
-    fireEvent.change(screen.getByLabelText("Usuario a escanear"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("Escanear usuario"), { target: { value: "7" } });
     fireEvent.click(screen.getByRole("button", { name: "Escanear ahora" }));
 
     await waitFor(() => expect(h.scan).toHaveBeenCalledTimes(1));
@@ -291,7 +363,7 @@ describe("CategorizationReviewTab", () => {
     renderTab();
     await screen.findByText("YENNY TORTUGAS OPEN MALL");
 
-    fireEvent.change(screen.getByLabelText("Umbral de aceptación masiva"), {
+    fireEvent.change(screen.getByLabelText("Aceptar en masa desde score"), {
       target: { value: "0.9" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Aceptar ≥ umbral" }));

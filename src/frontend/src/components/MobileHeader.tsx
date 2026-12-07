@@ -24,7 +24,7 @@ export default function MobileHeader({
     <header className="md:hidden h-14 border-b border-[var(--border-color)] bg-sidebar flex items-center justify-between px-4 sticky top-0 z-20">
       {/* Left: logo + app name */}
       <div className="flex items-center gap-2">
-        <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center text-white text-[11px] font-bold">
+        <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center text-white text-xs font-bold">
           A
         </div>
         <span className="font-semibold text-[var(--color-on-sidebar)] tracking-tight">
@@ -46,7 +46,7 @@ export default function MobileHeader({
         >
           <span className="w-5 h-5 block">{sidebarIcons.bell}</span>
           {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 bg-[#ed333b] text-white text-[9px] font-semibold rounded-full min-w-[14px] h-3.5 flex items-center justify-center px-0.5">
+            <span className="absolute top-1 right-1 bg-[#ed333b] text-white text-xs font-semibold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-0.5">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
