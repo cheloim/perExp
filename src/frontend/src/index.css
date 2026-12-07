@@ -377,6 +377,19 @@
   animation: modal-content-in 0.2s ease-out;
 }
 
+@keyframes panel-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-panel-in-left {
+  animation: panel-in-left 0.2s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Preserve meaningful transitions (modals, focus, state changes) at reduced speed */
   *,
@@ -398,7 +411,8 @@
 
   /* Preserve modal animations — users need to see state change */
   .animate-modal-backdrop,
-  .animate-modal-content {
+  .animate-modal-content,
+  .animate-panel-in-left {
     animation-duration: 0.01ms !important;
     opacity: 1 !important;
     transform: none !important;

@@ -36,16 +36,14 @@ export default function NotificationCenterModal({ isOpen, onClose, onOpenDetail 
   const visible = filter === "unread" ? notifications.filter((n) => !n.read) : notifications;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-modal-backdrop bg-black/50 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <>
+      <div className="fixed inset-0 z-40 bg-black/20 md:left-16 md:bg-black/10" onClick={onClose} />
       <div
         ref={trapRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="notification-center-title"
-        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] shadow-xl animate-modal-content"
+        className="fixed inset-y-0 left-0 z-50 flex w-full flex-col overflow-hidden border-r border-[var(--border-color)] bg-[var(--color-surface)] shadow-xl animate-panel-in-left md:left-16 md:w-[380px]"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-3 border-b border-[var(--border-color)] px-5 py-4">
@@ -149,6 +147,6 @@ export default function NotificationCenterModal({ isOpen, onClose, onOpenDetail 
           <NotificationBulkActions compact />
         </footer>
       </div>
-    </div>
+    </>
   );
 }
