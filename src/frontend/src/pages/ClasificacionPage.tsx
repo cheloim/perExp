@@ -12,6 +12,9 @@ import {
 } from "../api/client";
 import type { Category, Tag } from "../types";
 import { Select } from "../components/ui/Select";
+import TagChip from "../components/ui/TagChip";
+import QueryState from "../components/ui/QueryState";
+import { SkeletonRow } from "../components/ui/Skeleton";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import SymbolicIcon from "../components/SymbolicIcon";
 import { TAG_PALETTE } from "../utils/palette";
@@ -246,6 +249,16 @@ function TagForm({
   );
 }
 
+function SectionSkeleton() {
+  return (
+    <div className="space-y-1 py-1">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <SkeletonRow key={i} />
+      ))}
+    </div>
+  );
+}
+
 export default function ClasificacionPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -268,14 +281,27 @@ export default function ClasificacionPage() {
     }
   }, [successMsg]);
 
-  const { data: categories = [], isLoading } = useQuery({
+  const {
+    data: categoriesData,
+    isLoading,
+    isError: categoriesError,
+    refetch: refetchCategories,
+  } = useQuery({
     queryKey: ["categories"],
     queryFn: getCategories,
   });
-  const { data: tags = [], isLoading: tagsLoading } = useQuery({
+  const {
+    data: tagsData,
+    isLoading: tagsLoading,
+    isError: tagsError,
+    refetch: refetchTags,
+  } = useQuery({
     queryKey: ["tags"],
     queryFn: getTags,
   });
+
+  const categories = useMemo(() => categoriesData ?? [], [categoriesData]);
+  const tags = useMemo(() => tagsData ?? [], [tagsData]);
 
   const parentCats = categories.filter((c) => !c.parent_id);
   const childCats = categories.filter((c) => !!c.parent_id);
@@ -440,41 +466,13 @@ export default function ClasificacionPage() {
 
   const renderChip = (tag: Tag) => {
     return (
-      <button
+      <TagChip
         key={tag.id}
-        onClick={() => openTagForm(tag, tag.group_name)}
-        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs hover:ring-1 hover:ring-offset-1 hover:ring-offset-surface transition-all group"
-        style={
-          {
-            backgroundColor: tag.color + "1F",
-            "--ring-color": tag.color,
-            color: "var(--text-primary)",
-          } as React.CSSProperties
-        }
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLElement).style.setProperty("--tw-ring-color", tag.color);
-        }}
-      >
-        <span
-          className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-          style={{ backgroundColor: tag.color }}
-        />
-        <span className="font-medium">{tag.name}</span>
-        <span className="flex gap-0.5 ml-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-          <span className="opacity-60 hover:opacity-100 cursor-pointer">
-            <SymbolicIcon name="pencil" size={11} />
-          </span>
-          <span
-            onClick={(e) => {
-              e.stopPropagation();
-              setDeleteTagTarget(tag);
-            }}
-            className="opacity-60 hover:opacity-100 cursor-pointer"
-          >
-            <SymbolicIcon name="trash" size={11} />
-          </span>
-        </span>
-      </button>
+        label={tag.name}
+        color={tag.color}
+        onActivate={() => openTagForm(tag, tag.group_name)}
+        onDelete={() => setDeleteTagTarget(tag)}
+      />
     );
   };
 
@@ -485,7 +483,7 @@ export default function ClasificacionPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {successMsg && (
         <div className="px-4 py-2 rounded-lg bg-success/20 text-success text-sm font-medium animate-pulse">
           {successMsg}
@@ -501,6 +499,7 @@ export default function ClasificacionPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar categorías, cuentas y tags…"
+          aria-label="Buscar categorías, cuentas y tags"
           className="input text-sm pl-8"
         />
         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-tertiary">
@@ -510,28 +509,36 @@ export default function ClasificacionPage() {
 
       {/* Categorías */}
       {sectionsVisible.categorias && (
-        <section className="card p-3">
+        <section className="card p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-sm font-semibold text-secondary">
+            <h2 className="text-base font-semibold text-secondary">
               Categorías
-              <span className="text-tertiary font-normal ml-1">({filteredCats.length})</span>
+              <span className="text-xs text-tertiary font-normal ml-1">
+                ({filteredCats.length})
+              </span>
             </h2>
             <button
               onClick={() => setEditing({ cat: null, isParent: true })}
-              className="gnome-btn-primary-round text-xs"
+              className="gnome-btn-primary-round text-sm"
             >
               + Nueva
             </button>
           </div>
-          {isLoading ? (
-            <div className="flex items-center justify-center h-20">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
-            </div>
-          ) : filteredCats.length === 0 ? (
-            <p className="text-tertiary text-xs text-center py-4">
-              {q ? "Sin resultados." : "No hay categorías aún."}
-            </p>
-          ) : (
+          <QueryState
+            isLoading={isLoading}
+            isError={categoriesError}
+            hasData={categoriesData !== undefined}
+            onRetry={refetchCategories}
+            errorMessage="No pudimos cargar las categorías."
+            isEmpty={!categoriesError && filteredCats.length === 0}
+            emptyTitle={q ? "Sin resultados" : "No hay categorías aún"}
+            emptyDescription={
+              q
+                ? `No encontramos categorías para "${search.trim()}".`
+                : "Creá tu primera categoría para clasificar tus gastos."
+            }
+            skeleton={<SectionSkeleton />}
+          >
             <div className="flex flex-wrap gap-1.5">
               {filteredCats.map(({ cat, depth }) =>
                 inlineEditId === cat.id ? (
@@ -546,124 +553,104 @@ export default function ClasificacionPage() {
                       }}
                       onBlur={() => saveInlineName(cat)}
                       autoFocus
-                      className="input text-xs py-0.5 px-2 w-28"
+                      className="input text-sm py-1 px-2 w-28"
                     />
                   </div>
                 ) : (
-                  <button
+                  <TagChip
                     key={cat.id}
-                    onClick={() => {
+                    label={cat.name}
+                    color={cat.color}
+                    depth={depth}
+                    onActivate={() => {
                       setInlineEditId(cat.id);
                       setInlineEditName(cat.name);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs hover:ring-1 hover:ring-offset-1 hover:ring-offset-surface transition-all group"
-                    style={
-                      {
-                        backgroundColor: cat.color + "1F",
-                        "--ring-color": cat.color,
-                        color: "var(--text-primary)",
-                      } as React.CSSProperties
-                    }
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.setProperty(
-                        "--tw-ring-color",
-                        cat.color,
-                      );
-                    }}
-                  >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: cat.color }}
-                    />
-                    {depth > 0 && <span className="text-tertiary text-[10px] mr-0.5">└</span>}
-                    <span className={depth === 0 ? "font-medium" : ""}>{cat.name}</span>
-                    <span className="flex gap-0.5 ml-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditing({ cat, isParent: !cat.parent_id });
-                        }}
-                        className="text-tertiary hover:text-primary cursor-pointer"
-                      >
-                        <SymbolicIcon name="pencil" size={11} />
-                      </span>
-                      <span
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteConfirm(cat);
-                        }}
-                        className="text-tertiary hover:text-danger cursor-pointer"
-                      >
-                        <SymbolicIcon name="trash" size={11} />
-                      </span>
-                    </span>
-                  </button>
+                    onEdit={() => setEditing({ cat, isParent: !cat.parent_id })}
+                    onDelete={() => setDeleteConfirm(cat)}
+                  />
                 ),
               )}
             </div>
-          )}
+          </QueryState>
         </section>
       )}
 
       {/* Cuentas */}
       {sectionsVisible.cuentas && (
-        <section className="card p-3">
+        <section className="card p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-sm font-semibold text-secondary">
+            <h2 className="text-base font-semibold text-secondary">
               Cuentas
-              <span className="text-tertiary font-normal ml-1">({filteredCuentas.length})</span>
+              <span className="text-xs text-tertiary font-normal ml-1">
+                ({filteredCuentas.length})
+              </span>
             </h2>
             <button
               onClick={() => openTagForm(undefined, "cuenta")}
-              className="gnome-btn-primary-round text-xs"
+              className="gnome-btn-primary-round text-sm"
             >
               + Nueva cuenta
             </button>
           </div>
-          {tagsLoading ? (
-            <div className="flex items-center justify-center h-20">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
-            </div>
-          ) : filteredCuentas.length === 0 ? (
-            <p className="text-tertiary text-xs text-center py-4">
-              {q ? "Sin resultados." : "No hay cuentas aún. Creá tu primera cuenta."}
-            </p>
-          ) : (
+          <QueryState
+            isLoading={tagsLoading}
+            isError={tagsError}
+            hasData={tagsData !== undefined}
+            onRetry={refetchTags}
+            errorMessage="No pudimos cargar las cuentas y etiquetas."
+            isEmpty={!tagsError && filteredCuentas.length === 0}
+            emptyTitle={q ? "Sin resultados" : "No hay cuentas aún"}
+            emptyDescription={
+              q
+                ? `No encontramos cuentas para "${search.trim()}".`
+                : "Creá tu primera cuenta para agrupar tus gastos."
+            }
+            skeleton={<SectionSkeleton />}
+          >
             <div className="flex flex-wrap gap-1.5">
               {filteredCuentas.map((tag) => renderChip(tag))}
             </div>
-          )}
+          </QueryState>
         </section>
       )}
 
       {/* Etiquetas */}
       {sectionsVisible.etiquetas && (
-        <section className="card p-3">
+        <section className="card p-4 sm:p-5">
           <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-sm font-semibold text-secondary">
+            <h2 className="text-base font-semibold text-secondary">
               Etiquetas
-              <span className="text-tertiary font-normal ml-1">({filteredOtros.length})</span>
+              <span className="text-xs text-tertiary font-normal ml-1">
+                ({filteredOtros.length})
+              </span>
             </h2>
             <button
               onClick={() => openTagForm(undefined, "otros")}
-              className="gnome-btn-primary-round text-xs"
+              className="gnome-btn-primary-round text-sm"
             >
               + Nuevo tag
             </button>
           </div>
-          {tagsLoading ? (
-            <div className="flex items-center justify-center h-20">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
-            </div>
-          ) : filteredOtros.length === 0 ? (
-            <p className="text-tertiary text-xs text-center py-4">
-              {q ? "Sin resultados." : "No hay etiquetas aún. Creá tu primera etiqueta."}
-            </p>
-          ) : (
+          <QueryState
+            isLoading={tagsLoading}
+            isError={tagsError}
+            hasData={tagsData !== undefined}
+            onRetry={refetchTags}
+            errorMessage="No pudimos cargar las cuentas y etiquetas."
+            isEmpty={!tagsError && filteredOtros.length === 0}
+            emptyTitle={q ? "Sin resultados" : "No hay etiquetas aún"}
+            emptyDescription={
+              q
+                ? `No encontramos etiquetas para "${search.trim()}".`
+                : "Creá tu primera etiqueta para clasificar gastos."
+            }
+            skeleton={<SectionSkeleton />}
+          >
             <div className="flex flex-wrap gap-1.5">
               {filteredOtros.map((tag) => renderChip(tag))}
             </div>
-          )}
+          </QueryState>
         </section>
       )}
 
