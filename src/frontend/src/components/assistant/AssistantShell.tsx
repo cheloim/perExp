@@ -677,7 +677,7 @@ export function AssistantShell({
           {messages.length === 0 && !streaming && (
             <div className="flex-1 flex flex-col justify-center items-start gap-4 py-6">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-1">
                   Empezá por acá
                 </p>
                 <div className="flex flex-col gap-2">
@@ -922,7 +922,7 @@ export function AssistantShell({
           </button>
         </form>
 
-        <div className="flex items-center gap-3 mt-1.5 text-[10px] text-[var(--text-tertiary)] px-1">
+        <div className="flex items-center gap-3 mt-1.5 text-xs text-[var(--text-tertiary)] px-1">
           <span role="status" aria-live="polite">
             {streaming ? config.analyzingLabel : ""}
           </span>
@@ -940,7 +940,7 @@ export function AssistantShell({
           )}
         </div>
         {voiceInput.supported && (
-          <p className="mt-1 px-1 text-[10px] text-[var(--text-tertiary)]">
+          <p className="mt-1 px-1 text-xs text-[var(--text-tertiary)]">
             Se procesa con IA; no se guarda.
           </p>
         )}
