@@ -55,8 +55,8 @@ function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
   const limited = cat.months_with_data < 3;
   return (
     <div className="py-2.5">
-      <div className="flex items-center justify-between mb-0.5">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-start justify-between gap-2 mb-1">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <span
             className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center"
             style={{ backgroundColor: `${cat.category_color}20` }}
@@ -70,33 +70,34 @@ function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
               />
             )}
           </span>
-          <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+          <span
+            className="text-xs font-medium text-[var(--text-primary)] min-w-0 truncate"
+            title={cat.category_name}
+          >
             {cat.category_name}
           </span>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {limited && (
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full text-[var(--text-tertiary)] bg-[var(--color-base-alt)]">
-              evidencia limitada
-            </span>
-          )}
+        <div className="flex items-center justify-end gap-2 min-w-0">
           {cat.has_budget ? (
             <span
-              className="text-[11px] font-semibold inline-flex items-center gap-1.5"
+              className="text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
               style={{ color: statusColor(cat.status) }}
             >
               <span
                 className="w-2 h-2 rounded-full inline-block"
                 style={{ backgroundColor: statusColor(cat.status) }}
+                aria-hidden="true"
               />
               {statusLabel(cat.status)}
             </span>
           ) : (
-            <span className="text-[11px] text-[var(--text-tertiary)] italic">Sin presupuesto</span>
+            <span className="text-xs text-[var(--text-tertiary)] italic whitespace-nowrap">
+              Sin presupuesto
+            </span>
           )}
         </div>
       </div>
-      <p className="text-[11px] text-[var(--text-secondary)] mb-1.5 ml-9">
+      <p className="text-sm text-[var(--text-secondary)] mb-1.5 ml-9 leading-snug tabular-nums">
         {cat.has_budget ? (
           <>
             {remaining >= 0 ? (
@@ -113,9 +114,14 @@ function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
         ) : (
           <>{formatMoney(cat.spent_amount, "ARS")} gastados</>
         )}
+        {limited && (
+          <span className="ml-1 inline-flex items-center rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 align-middle text-xs font-medium text-[var(--text-tertiary)] whitespace-nowrap">
+            evidencia limitada
+          </span>
+        )}
       </p>
       <div className="flex items-center gap-2 ml-9">
-        <div className="flex-1 h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden">
+        <div className="flex-1 min-w-[40px] h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden">
           <div
             className="h-full rounded-full transition-all"
             style={{
@@ -129,7 +135,7 @@ function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
             }}
           />
         </div>
-        <span className="text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
+        <span className="text-sm text-[var(--text-secondary)] text-right tabular-nums min-w-0">
           <b className="text-[var(--text-primary)] font-semibold">
             {cat.has_budget ? `${Math.round(pct)}%` : formatMoney(cat.spent_amount, "ARS")}
           </b>
@@ -187,9 +193,11 @@ export default function QuickBudget() {
     <div className="p-4 space-y-3">
       {/* Total KPI */}
       <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-4">
-        <div className="flex items-center justify-between mb-2">
-          <span className="adw-caption adw-dim-label">PRESUPUESTO DEL MES</span>
-          <span className="text-xs font-bold text-[var(--text-primary)]">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+            PRESUPUESTO DEL MES
+          </span>
+          <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
             {totalPct}% utilizado
           </span>
         </div>
@@ -207,7 +215,7 @@ export default function QuickBudget() {
             }}
           />
         </div>
-        <div className="flex items-center justify-between mt-1.5 text-[10px] text-[var(--text-secondary)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 mt-1.5 text-sm text-[var(--text-secondary)] tabular-nums">
           <span>{formatMoney(totalSpent, "ARS")} gastado</span>
           <span>{formatMoney(totalBudget, "ARS")} total</span>
         </div>
@@ -217,15 +225,19 @@ export default function QuickBudget() {
       {/* Ritmo */}
       {totalBudget > 0 && (
         <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-4">
-          <div className="flex items-center justify-between">
-            <span className="adw-caption adw-dim-label">RITMO DIARIO</span>
-            <span className={`text-xs font-bold ${paceOk ? "text-success" : "text-warning"}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+              RITMO DIARIO
+            </span>
+            <span
+              className={`text-xs font-bold text-right ${paceOk ? "text-success" : "text-warning"}`}
+            >
               {paceOk ? "dentro de banda" : "por encima del ritmo"}
             </span>
           </div>
-          <p className="text-sm font-bold text-[var(--text-primary)] mt-1">
+          <p className="text-sm font-bold text-[var(--text-primary)] mt-1 tabular-nums">
             {formatMoney(dailyAvg, "ARS")}
-            <span className="adw-caption adw-dim-label font-normal">/día</span>
+            <span className="text-xs text-[var(--text-tertiary)] font-normal">/día</span>
           </p>
           <div className="h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden mt-2">
             <div
@@ -241,7 +253,7 @@ export default function QuickBudget() {
               }}
             />
           </div>
-          <p className="text-[10px] text-[var(--text-tertiary)] mt-1">
+          <p className="text-sm text-[var(--text-tertiary)] mt-1 tabular-nums">
             esperado a hoy {formatMoney(expectedToday, "ARS")}
           </p>
         </div>
@@ -276,7 +288,7 @@ export default function QuickBudget() {
                       {g.display_name}
                     </span>
                   </div>
-                  <span className="text-[10px] font-bold" style={{ color: barColor }}>
+                  <span className="text-sm font-bold tabular-nums" style={{ color: barColor }}>
                     {pct}%
                   </span>
                 </div>
@@ -289,7 +301,7 @@ export default function QuickBudget() {
                     }}
                   />
                 </div>
-                <div className="flex items-center justify-between mt-1 text-[10px] text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 mt-1 text-sm text-[var(--text-secondary)] tabular-nums">
                   <span>{formatMoney(g.spent, "ARS")}</span>
                   <span>de {formatMoney(g.amount, "ARS")}</span>
                 </div>

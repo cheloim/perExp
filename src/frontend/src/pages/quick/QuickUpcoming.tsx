@@ -116,20 +116,28 @@ export default function QuickUpcoming() {
     <div className="p-4 space-y-3">
       {/* KPI */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-3 text-center">
-          <div className="text-[10px] text-[var(--text-secondary)]">Total próximo</div>
-          <div className="text-lg font-bold text-[var(--text-primary)]">
+        <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl px-2 py-3 text-center">
+          <div className="text-xs text-[var(--text-secondary)]">Total próximo</div>
+          <div
+            className="text-lg font-bold text-[var(--text-primary)] truncate tabular-nums"
+            title={formatMoney(totalArs, "ARS")}
+          >
             {formatMoney(totalArs, "ARS")}
           </div>
           {totalUsd > 0 && (
-            <div className="text-[10px] text-[var(--text-tertiary)]">
+            <div
+              className="text-sm text-[var(--text-tertiary)] truncate tabular-nums"
+              title={formatMoney(totalUsd, "USD")}
+            >
               + {formatMoney(totalUsd, "USD")}
             </div>
           )}
         </div>
-        <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-3 text-center">
-          <div className="text-[10px] text-[var(--text-secondary)]">Pagos</div>
-          <div className="text-lg font-bold text-[var(--text-primary)]">{totalCount}</div>
+        <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl px-2 py-3 text-center">
+          <div className="text-xs text-[var(--text-secondary)]">Pagos</div>
+          <div className="text-lg font-bold text-[var(--text-primary)] tabular-nums">
+            {totalCount}
+          </div>
         </div>
       </div>
 
@@ -145,11 +153,14 @@ export default function QuickUpcoming() {
             key={month}
             className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-3"
           >
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-semibold text-[var(--color-primary)] uppercase tracking-wider">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-2">
+              <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
                 {label}
               </span>
-              <span className="text-[10px] font-bold text-[var(--text-primary)]">
+              <span
+                className="text-sm font-bold text-[var(--text-primary)] text-right tabular-nums"
+                title={`${formatMoney(monthArs, "ARS")}${monthUsd > 0 ? ` + ${formatMoney(monthUsd, "USD")}` : ""}`}
+              >
                 {formatMoney(monthArs, "ARS")}
                 {monthUsd > 0 && ` + ${formatMoney(monthUsd, "USD")}`}
               </span>
@@ -157,7 +168,7 @@ export default function QuickUpcoming() {
             <div className="space-y-1.5">
               {items.map((item, i) => (
                 <div key={`${item.date}-${i}`} className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-[var(--color-base-alt)] flex items-center justify-center text-[10px] flex-shrink-0">
+                  <span className="w-6 h-6 rounded-full bg-[var(--color-base-alt)] flex items-center justify-center text-sm flex-shrink-0">
                     {item.type.startsWith("Cuota")
                       ? "💳"
                       : item.type.startsWith("Recurrente")
@@ -165,15 +176,21 @@ export default function QuickUpcoming() {
                         : "📋"}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+                    <div
+                      className="text-xs font-medium text-[var(--text-primary)] truncate"
+                      title={item.description}
+                    >
                       {item.description}
                     </div>
-                    <div className="text-[10px] text-[var(--text-tertiary)]">
+                    <div className="text-xs text-[var(--text-tertiary)]">
                       {toUpperCase(item.type)}
                       {item.card ? ` · ${item.card}` : ""}
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                  <span
+                    className="text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap tabular-nums"
+                    title={formatMoney(item.amount, item.currency)}
+                  >
                     {formatMoney(item.amount, item.currency)}
                   </span>
                 </div>
