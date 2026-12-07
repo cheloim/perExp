@@ -18,17 +18,8 @@
     "src/frontend/src/components/ui/MultiSelect.tsx": {
       "small_text": 1
     },
-    "src/frontend/src/pages/CategoryDashboard.tsx": {
-      "small_text": 1
-    },
     "src/frontend/src/pages/ChangesPage.tsx": {
       "undefined_vars": 5
-    },
-    "src/frontend/src/pages/ClasificacionPage.tsx": {
-      "small_text": 1
-    },
-    "src/frontend/src/pages/InstallmentsPage.tsx": {
-      "small_text": 6
     },
     "src/frontend/src/pages/LandingPage.tsx": {
       "undefined_vars": 1,

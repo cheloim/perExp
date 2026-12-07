@@ -12,10 +12,15 @@ import {
   deleteRecurringExpense,
   updateRecurringExpense,
 } from "../api/client";
-import { formatMoney, formatMoneyTotals, formatDateDMY, MONTHS_ES_SHORT } from "../utils/format";
+import { formatMoney, formatDateDMY, MONTHS_ES_SHORT } from "../utils/format";
 import AutoDetectedBanner from "../components/AutoDetectedBanner";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DetailModal } from "../components/DetailModal";
+import FilterChip from "../components/ui/FilterChip";
+import Money, { MoneyTotals } from "../components/ui/Money";
+import PageState from "../components/ui/PageState";
+import { QueryErrorBanner } from "../components/ui/QueryState";
+import { SkeletonCard, SkeletonRow } from "../components/ui/Skeleton";
 
 type PaymentItem = {
   id: string | number;
@@ -45,23 +50,50 @@ export default function InstallmentsPage() {
   );
   const [deleteRecurringId, setDeleteRecurringId] = useState<number | null>(null);
 
-  const { data: groups = [], isLoading } = useQuery({
+  const {
+    data: installmentsData,
+    isLoading: installmentsLoading,
+    isError: installmentsError,
+    refetch: refetchInstallments,
+  } = useQuery({
     queryKey: ["installments"],
     queryFn: getInstallmentsDashboard,
     staleTime: 60_000,
   });
 
-  const { data: monthlyLoad = [] } = useQuery({
+  const {
+    data: monthlyLoadData,
+    isLoading: monthlyLoadLoading,
+    isError: monthlyLoadError,
+    refetch: refetchMonthlyLoad,
+  } = useQuery({
     queryKey: ["installments-monthly-load"],
     queryFn: getInstallmentsMonthlyLoad,
     staleTime: 60_000,
   });
 
-  const { data: recurringExpenses = [] } = useQuery({
+  const {
+    data: recurringData,
+    isLoading: recurringLoading,
+    isError: recurringError,
+    refetch: refetchRecurring,
+  } = useQuery({
     queryKey: ["recurring", "all"],
     queryFn: () => getRecurringExpenses("all"),
     staleTime: 60_000,
   });
+
+  const groups = useMemo(() => installmentsData ?? [], [installmentsData]);
+  const monthlyLoad = useMemo(() => monthlyLoadData ?? [], [monthlyLoadData]);
+  const recurringExpenses = useMemo(() => recurringData ?? [], [recurringData]);
+
+  const refetchAll = () => {
+    void refetchInstallments();
+    void refetchMonthlyLoad();
+    void refetchRecurring();
+  };
+  const isInitialLoading = installmentsLoading || monthlyLoadLoading || recurringLoading;
+  const hasError = installmentsError || monthlyLoadError || recurringError;
 
   const activeGroups = groups.filter((g) => g.remaining_installments > 0);
   const activeRecurring = recurringExpenses.filter((r) => r.is_active);
@@ -217,36 +249,72 @@ export default function InstallmentsPage() {
     setShowModal(false);
   };
 
-  if (isLoading) {
+  if (isInitialLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-[var(--color-primary)] border-t-transparent" />
-      </div>
+      <PageState
+        state="loading"
+        skeleton={
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <SkeletonCard key={i} lines={2} />
+              ))}
+            </div>
+            <SkeletonCard lines={5} />
+            <div className="space-y-1">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <SkeletonRow key={i} />
+              ))}
+            </div>
+          </div>
+        }
+      />
+    );
+  }
+
+  if (hasError && groups.length === 0 && recurringExpenses.length === 0) {
+    return (
+      <PageState
+        state="error"
+        onRetry={refetchAll}
+        errorMessage="No pudimos cargar los gastos programados."
+      />
     );
   }
 
   if (groups.length === 0 && recurringExpenses.length === 0) {
     return (
-      <div className="text-center py-20">
-        <p className="text-4xl mb-4">💳</p>
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Sin gastos programados</h2>
-        <p className="text-sm mt-1 text-[var(--text-secondary)]">
-          Importá extractos con cuotas o agregá suscripciones para ver la proyección.
-        </p>
-      </div>
+      <PageState
+        state="empty"
+        emptyTitle="Sin gastos programados"
+        emptyDescription="Importá extractos con cuotas o agregá suscripciones para ver la proyección."
+      />
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {hasError && (
+        <QueryErrorBanner
+          message="No pudimos actualizar los gastos programados. Mostramos los últimos datos disponibles."
+          onRetry={refetchAll}
+        />
+      )}
+
       {/* Auto-detected recurring expenses banner */}
       <AutoDetectedBanner />
 
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-primary">Programados</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-primary">Programados</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Cuotas y suscripciones de los próximos meses
+          </p>
+        </div>
         <button
           onClick={() => setShowCompleted(!showCompleted)}
+          aria-pressed={showCompleted}
           className="gnome-btn-secondary-round text-sm"
         >
           {showCompleted ? "Ocultar completadas" : "Mostrar completadas"}
@@ -254,41 +322,48 @@ export default function InstallmentsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="card p-4">
-          <p className="text-[10px] text-tertiary uppercase mb-1">Este mes</p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <div className="card p-5">
+          <p className="text-xs text-tertiary uppercase mb-1">Este mes</p>
           <p className="text-lg font-bold text-[var(--color-success)]">{currentMonthCount}</p>
-          <p className="text-xs text-tertiary mt-1">{formatMoney(currentMonthTotal, "ARS")}</p>
+          <Money
+            amount={currentMonthTotal}
+            currency="ARS"
+            size="md"
+            className="block text-tertiary mt-1"
+          />
           {currentMonthUsd > 0 && (
-            <p className="text-xs text-tertiary">incl. {formatMoney(currentMonthUsd, "USD")}</p>
+            <p className="text-sm text-tertiary">
+              incl. <Money amount={currentMonthUsd} currency="USD" size="md" />
+            </p>
           )}
         </div>
-        <div className="card p-4">
-          <p className="text-[10px] text-tertiary uppercase mb-1">Pendiente</p>
+        <div className="card p-5">
+          <p className="text-xs text-tertiary uppercase mb-1">Pendiente</p>
           <p className="text-lg font-bold text-[var(--color-primary)]">
-            {formatMoneyTotals(pendingRows)}
+            <MoneyTotals items={pendingRows} size="lg" className="text-lg" />
           </p>
           <p className="text-xs text-tertiary mt-1">{activeGroups.length} grupos</p>
         </div>
-        <div className="card p-4">
-          <p className="text-[10px] text-tertiary uppercase mb-1">Recurrentes</p>
+        <div className="card p-5">
+          <p className="text-xs text-tertiary uppercase mb-1">Recurrentes</p>
           <p className="text-lg font-bold text-[var(--gnome-purple-3)]">
-            {formatMoneyTotals(activeRecurring)}
+            <MoneyTotals items={activeRecurring} size="lg" className="text-lg" />
           </p>
           <p className="text-xs text-tertiary mt-1">{recurringCount} gastos/mes</p>
         </div>
       </div>
 
       {/* Charts: BarChart (focus) + Horizontal bar (compact) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* BarChart: Tendencia mensual (2 columns - main focus) */}
-        <div className="lg:col-span-2 card p-4">
-          <h2 className="text-sm font-semibold text-primary mb-3">Tendencia mensual</h2>
+        <div className="lg:col-span-2 card p-5">
+          <h2 className="text-base font-semibold text-primary mb-3">Tendencia mensual</h2>
           <ResponsiveContainer width="100%" height={200}>
             <ComposedChart data={monthlyLoad} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
               <XAxis
                 dataKey="month"
-                tick={{ fontSize: 10, fill: "var(--chart-text)" }}
+                tick={{ fontSize: 12, fill: "var(--chart-text)" }}
                 tickFormatter={(v) => {
                   const [, m] = v.split("-");
                   return MONTHS_ES_SHORT[parseInt(m) - 1];
@@ -329,8 +404,8 @@ export default function InstallmentsPage() {
 
         {/* Horizontal Bar Chart: Compromisos por categoría (1 column - compact) */}
         {categoryData.length > 0 && (
-          <div className="card p-4">
-            <h2 className="text-sm font-semibold text-primary mb-3">Por categoría</h2>
+          <div className="card p-5">
+            <h2 className="text-base font-semibold text-primary mb-3">Por categoría</h2>
             <div className="space-y-2">
               {categoryData.map((cat) => (
                 <div key={cat.key} className="flex items-center gap-3 overflow-hidden">
@@ -346,9 +421,11 @@ export default function InstallmentsPage() {
                       }}
                     />
                   </div>
-                  <span className="text-xs text-tertiary flex-shrink-0 text-right">
-                    {formatMoney(cat.value / 12, cat.currency)}
-                  </span>
+                  <Money
+                    amount={cat.value / 12}
+                    currency={cat.currency}
+                    className="flex-shrink-0 text-right text-tertiary"
+                  />
                 </div>
               ))}
             </div>
@@ -357,52 +434,49 @@ export default function InstallmentsPage() {
       </div>
 
       {/* Próximos pagos: Unified list sorted by date */}
-      <div className="card p-4">
+      <div className="card p-5">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-primary">Próximos pagos</h2>
-          <div className="flex items-center gap-2">
-            {pausedRecurring.length > 0 && (
-              <button
-                onClick={() => setShowPaused(!showPaused)}
-                className="text-xs text-tertiary hover:text-primary transition"
-              >
-                {showPaused ? "Ocultar pausadas" : `Mostrar pausadas (${pausedRecurring.length})`}
-              </button>
-            )}
-          </div>
+          <h2 className="text-base font-semibold text-primary">Próximos pagos</h2>
         </div>
 
         {/* Filter buttons */}
-        <div className="flex gap-1 mb-3">
-          {[
-            { key: "all" as const, label: "Todos", count: allPayments.length },
-            {
-              key: "cuotas" as const,
-              label: "Cuotas",
-              count: allPayments.filter((p) => p.type === "installment").length,
-              color: "bg-gnomeBlue5",
-            },
-            {
-              key: "recurrentes" as const,
-              label: "Recurrentes",
-              count: allPayments.filter((p) => p.type === "recurring").length,
-              color: "bg-gnomePurple5",
-            },
-          ].map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setListFilter(listFilter === f.key ? "all" : f.key)}
-              className={`text-xs px-2.5 py-1 rounded-full border transition-all flex items-center gap-1 ${
-                listFilter === f.key
-                  ? "bg-primary text-on-primary border-primary"
-                  : "border-border-color text-tertiary hover:text-primary"
-              }`}
+        <div
+          role="group"
+          aria-label="Filtrar pagos"
+          className="flex flex-wrap items-center gap-2 mb-3"
+        >
+          <FilterChip
+            selected={listFilter === "all"}
+            onClick={() => setListFilter("all")}
+            count={allPayments.length}
+          >
+            Todos
+          </FilterChip>
+          <FilterChip
+            selected={listFilter === "cuotas"}
+            onClick={() => setListFilter("cuotas")}
+            count={allPayments.filter((p) => p.type === "installment").length}
+            dotColor="var(--gnome-blue-5)"
+          >
+            Cuotas
+          </FilterChip>
+          <FilterChip
+            selected={listFilter === "recurrentes"}
+            onClick={() => setListFilter("recurrentes")}
+            count={allPayments.filter((p) => p.type === "recurring").length}
+            dotColor="var(--gnome-purple-3)"
+          >
+            Recurrentes
+          </FilterChip>
+          {pausedRecurring.length > 0 && (
+            <FilterChip
+              selected={showPaused}
+              onClick={() => setShowPaused(!showPaused)}
+              count={pausedRecurring.length}
             >
-              {f.color && <span className={`w-1.5 h-1.5 rounded-full ${f.color}`} />}
-              {f.label}
-              <span className="text-[10px] opacity-60">({f.count})</span>
-            </button>
-          ))}
+              Mostrar pausadas
+            </FilterChip>
+          )}
         </div>
 
         {filteredPayments.length === 0 ? (
@@ -416,7 +490,7 @@ export default function InstallmentsPage() {
                 <button
                   key={item.id}
                   onClick={() => openGestionar(item)}
-                  className={`w-full flex items-center justify-between py-3 px-3 rounded-lg transition hover:ring-1 hover:ring-[var(--border-color)] ${
+                  className={`w-full min-h-[44px] flex items-center justify-between py-3 px-3 rounded-lg transition hover:ring-1 hover:ring-[var(--border-color)] ${
                     isPaused ? "opacity-50" : ""
                   } ${isInstallment ? "bg-gnomeBlue5/5" : "bg-gnomePurple5/5"}`}
                 >
@@ -443,11 +517,11 @@ export default function InstallmentsPage() {
                                 backgroundColor: item.category_color || "var(--gnome-purple-3)",
                               }}
                             />
-                            <span className="text-[10px] text-tertiary">{item.category_name}</span>
+                            <span className="text-xs text-tertiary">{item.category_name}</span>
                           </span>
                         )}
                         {isPaused && (
-                          <span className="text-[10px] text-[var(--gnome-yellow-4)] font-medium flex-shrink-0">
+                          <span className="text-xs text-[var(--gnome-yellow-4)] font-medium flex-shrink-0">
                             PAUSADO
                           </span>
                         )}

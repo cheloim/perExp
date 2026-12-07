@@ -14,6 +14,11 @@ import {
 import { getDashboard, getCategoryTrend, getTopMerchants, getMyGroup } from "../api/client";
 import { currencyTooltipFormatter, formatMoney, MonthSelector, toUpperCase } from "../utils/format";
 import CategoryTreemap from "../components/CategoryTreemap";
+import CategoryLegend from "../components/CategoryLegend";
+import FilterChip from "../components/ui/FilterChip";
+import Money from "../components/ui/Money";
+import QueryState from "../components/ui/QueryState";
+import { SkeletonCard } from "../components/ui/Skeleton";
 
 const MONTH_NAMES = [
   "Ene",
@@ -74,6 +79,7 @@ export default function CategoryDashboard() {
     data: summary,
     isLoading,
     isError: summaryError,
+    refetch: refetchSummary,
   } = useQuery({
     queryKey: ["dashboard", "cat-dash", month, personFilter],
     queryFn: () => getDashboard({ month, person: personFilter ?? undefined }),
@@ -84,6 +90,7 @@ export default function CategoryDashboard() {
     data: trendData,
     isLoading: trendLoading,
     isError: trendError,
+    refetch: refetchTrend,
   } = useQuery({
     queryKey: ["category-trend", month, trendMonths, personFilter],
     queryFn: () => getCategoryTrend(trendMonths, month, personFilter ?? undefined),
@@ -91,16 +98,19 @@ export default function CategoryDashboard() {
   });
 
   const {
-    data: merchantsRaw = [],
+    data: merchantsData,
     isLoading: merchantsLoading,
     isError: merchantsError,
+    refetch: refetchMerchants,
   } = useQuery({
     queryKey: ["top-merchants", month, personFilter],
     queryFn: () => getTopMerchants({ month, limit: 20, person: personFilter ?? undefined }),
     staleTime: 60_000,
   });
 
-  const categories = summary?.by_category ?? [];
+  const merchantsRaw = useMemo(() => merchantsData ?? [], [merchantsData]);
+
+  const categories = useMemo(() => summary?.by_category ?? [], [summary]);
   const grandTotal = useMemo(() => categories.reduce((s, c) => s + c.total, 0), [categories]);
 
   // Issue #393: current month compares against the previous month cut at the
@@ -272,7 +282,7 @@ export default function CategoryDashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -294,106 +304,127 @@ export default function CategoryDashboard() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div
-          className="card p-4 transition-all duration-200"
-          style={
-            activeSelection
-              ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
-              : undefined
-          }
-        >
-          <p className="text-xs font-medium text-[var(--text-primary)] mb-1">
-            {activeSelection ? activeSelection.name : "Total"}
-          </p>
-          <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-bold text-[var(--text-primary)]">
-              {formatMoney(displayTotal, "ARS")}
+      {isLoading && summary === undefined ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-busy="true">
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+        </div>
+      ) : summary !== undefined ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div
+            className="card p-4 transition-all duration-200"
+            style={
+              activeSelection
+                ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
+                : undefined
+            }
+          >
+            <p className="text-xs font-medium text-[var(--text-primary)] mb-1">
+              {activeSelection ? activeSelection.name : "Total"}
             </p>
-            {pctChange !== null && (
-              <span
-                className={`text-xs font-medium ${pctChange >= 0 ? "text-danger" : "text-success"}`}
-              >
-                {pctChange >= 0 ? "↑" : "↓"} {Math.abs(pctChange).toFixed(0)}%
-              </span>
-            )}
+            <div className="flex items-baseline gap-2">
+              <p className="text-2xl font-bold text-[var(--text-primary)]">
+                {formatMoney(displayTotal, "ARS")}
+              </p>
+              {pctChange !== null && (
+                <span
+                  className={`text-xs font-medium ${pctChange >= 0 ? "text-danger" : "text-success"}`}
+                >
+                  {pctChange >= 0 ? "↑" : "↓"} {Math.abs(pctChange).toFixed(0)}%
+                </span>
+              )}
+            </div>
+          </div>
+          <div
+            className="card p-4 transition-all duration-200"
+            style={
+              activeSelection
+                ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
+                : undefined
+            }
+          >
+            <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Transacciones</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)]">{displayCount}</p>
+          </div>
+          <div
+            className="card p-4 transition-all duration-200"
+            style={
+              activeSelection
+                ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
+                : undefined
+            }
+          >
+            <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Promedio</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)]">
+              {formatMoney(displayAvg, "ARS")}
+            </p>
           </div>
         </div>
-        <div
-          className="card p-4 transition-all duration-200"
-          style={
-            activeSelection
-              ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
-              : undefined
-          }
-        >
-          <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Transacciones</p>
-          <p className="text-2xl font-bold text-[var(--text-primary)]">{displayCount}</p>
-        </div>
-        <div
-          className="card p-4 transition-all duration-200"
-          style={
-            activeSelection
-              ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
-              : undefined
-          }
-        >
-          <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Promedio</p>
-          <p className="text-2xl font-bold text-[var(--text-primary)]">
-            {formatMoney(displayAvg, "ARS")}
-          </p>
-        </div>
-      </div>
+      ) : null}
 
       {/* Person filter chips */}
       {members.length > 1 && (
-        <div className="flex items-center gap-2 flex-wrap px-1">
+        <div
+          role="group"
+          aria-label="Filtrar por persona"
+          className="flex items-center gap-2 flex-wrap px-1"
+        >
           <span className="text-xs text-[var(--text-secondary)]">Persona:</span>
           {members.map((m) => (
-            <button
+            <FilterChip
               key={m.id}
+              selected={personFilter === m.name}
               onClick={() => setPersonFilter(personFilter === m.name ? null : m.name)}
-              className={`text-xs px-2.5 py-1 rounded-full border transition-all ${
-                personFilter === m.name
-                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-[var(--color-primary)]"
-                  : "bg-transparent text-[var(--text-secondary)] border-[var(--border-color)] hover:bg-[var(--color-base-alt)]"
-              }`}
             >
               {m.name}
-            </button>
+            </FilterChip>
           ))}
         </div>
       )}
 
       {/* Two-column: Treemap + Trend chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Treemap */}
-        <div className="card p-5 flex flex-col">
+        <div className="card p-6 flex flex-col lg:col-span-7">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base font-semibold text-primary">Gastos por categoría</h2>
             {selectedCategoryName && (
               <button
+                type="button"
                 onClick={() => setSelectedCategoryName(null)}
-                className="text-xs px-2.5 py-1 rounded-full border border-[var(--color-primary)] text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition"
+                className="text-sm font-medium text-[var(--color-primary)] hover:underline"
               >
                 Limpiar selección
               </button>
             )}
           </div>
-          {isLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[var(--color-base-alt)]" />
-                  <div className="h-3 w-24 rounded bg-[var(--color-base-alt)]" />
-                  <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
-                  <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
-                </div>
-              ))}
-            </div>
-          ) : summaryError ? (
-            <p className="text-danger text-sm text-center py-10">Error al cargar datos</p>
-          ) : (
+          <QueryState
+            isLoading={isLoading}
+            isError={summaryError}
+            hasData={summary !== undefined}
+            onRetry={refetchSummary}
+            errorMessage={
+              summary
+                ? "No pudimos actualizar las categorías."
+                : "No pudimos cargar las categorías."
+            }
+            isEmpty={!summaryError && summary !== undefined && categories.length === 0}
+            emptyTitle="Sin gastos categorizados"
+            emptyDescription="No hay gastos para el mes seleccionado."
+            skeleton={
+              <div className="space-y-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[var(--color-base-alt)]" />
+                    <div className="h-3 w-24 rounded bg-[var(--color-base-alt)]" />
+                    <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
+                    <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
+                  </div>
+                ))}
+              </div>
+            }
+          >
             <div className="flex-1 min-h-[300px]">
               <CategoryTreemap
                 categories={categories}
@@ -401,127 +432,137 @@ export default function CategoryDashboard() {
                 onSelect={handleCategorySelect}
               />
             </div>
-          )}
-          <table className="sr-only">
-            <caption>Gastos por categoría</caption>
-            <thead>
-              <tr>
-                <th scope="col">Categoría</th>
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories
-                .filter((cat) => cat.total > 0)
-                .map((cat) => (
-                  <tr key={`${cat.parent_name ?? ""}-${cat.category_name}`}>
-                    <td>{cat.category_name}</td>
-                    <td>{formatMoney(cat.total, "ARS")}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-          {activeSelection ? (
-            <div
-              className="mt-3 p-3 rounded-lg bg-[var(--color-base-alt)] border-l-2"
-              style={{ borderLeftColor: activeSelection.color }}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: activeSelection.color }}
-                  />
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">
-                    {activeSelection.name}
-                  </span>
-                </div>
-                <button
-                  onClick={goToExpenses}
-                  className="text-xs px-3 py-1 rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:brightness-110 active:scale-95 transition-all font-medium"
-                >
-                  Ver gastos →
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                <div className="text-[var(--text-primary)] font-semibold text-base">
-                  {formatMoney(activeSelection.total, "ARS")}
-                </div>
-                <div className="text-[var(--text-secondary)]">
-                  {activeSelection.count} transacciones
-                </div>
-                {grandTotal > 0 && (
-                  <div className="text-[var(--text-secondary)]">
-                    {((activeSelection.total / grandTotal) * 100).toFixed(1)}% del total
+            <CategoryLegend
+              categories={categories}
+              grandTotal={grandTotal}
+              selectedCategoryName={selectedCategoryName}
+              onSelect={handleCategorySelect}
+            />
+            <table className="sr-only">
+              <caption>Gastos por categoría</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Categoría</th>
+                  <th scope="col">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories
+                  .filter((cat) => cat.total > 0)
+                  .map((cat) => (
+                    <tr key={`${cat.parent_name ?? ""}-${cat.category_name}`}>
+                      <td>{cat.category_name}</td>
+                      <td>{formatMoney(cat.total, "ARS")}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+            {activeSelection ? (
+              <div className="mt-3 p-3 rounded-lg bg-[var(--color-base-alt)] border border-[var(--border-color)]">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: activeSelection.color }}
+                    />
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">
+                      {activeSelection.name}
+                    </span>
                   </div>
-                )}
-                {activeSelection.previous_total != null && activeSelection.previous_total > 0 ? (
-                  <div
-                    className={
-                      activeSelection.total > activeSelection.previous_total
-                        ? "text-danger"
-                        : "text-success"
-                    }
+                  <button
+                    onClick={goToExpenses}
+                    className="text-xs px-3 py-1 rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:brightness-110 active:scale-95 transition-all font-medium"
                   >
-                    {activeSelection.total > activeSelection.previous_total ? "↑" : "↓"}{" "}
-                    {Math.abs(
-                      ((activeSelection.total - activeSelection.previous_total) /
-                        activeSelection.previous_total) *
-                        100,
-                    ).toFixed(0)}
-                    % {useMtd ? "vs mismo día mes ant." : "vs mes anterior"}
+                    Ver gastos →
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                  <div className="text-[var(--text-primary)] font-semibold text-base">
+                    {formatMoney(activeSelection.total, "ARS")}
                   </div>
-                ) : activeSelection.previous_total === 0 ? (
-                  <div className="text-[var(--text-tertiary)]">Nuevo este mes</div>
-                ) : null}
+                  <div className="text-[var(--text-secondary)]">
+                    {activeSelection.count} transacciones
+                  </div>
+                  {grandTotal > 0 && (
+                    <div className="text-[var(--text-secondary)]">
+                      {((activeSelection.total / grandTotal) * 100).toFixed(1)}% del total
+                    </div>
+                  )}
+                  {activeSelection.previous_total != null && activeSelection.previous_total > 0 ? (
+                    <div
+                      className={
+                        activeSelection.total > activeSelection.previous_total
+                          ? "text-danger"
+                          : "text-success"
+                      }
+                    >
+                      {activeSelection.total > activeSelection.previous_total ? "↑" : "↓"}{" "}
+                      {Math.abs(
+                        ((activeSelection.total - activeSelection.previous_total) /
+                          activeSelection.previous_total) *
+                          100,
+                      ).toFixed(0)}
+                      % {useMtd ? "vs mismo día mes ant." : "vs mes anterior"}
+                    </div>
+                  ) : activeSelection.previous_total === 0 ? (
+                    <div className="text-[var(--text-tertiary)]">Nuevo este mes</div>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-xs text-[var(--text-secondary)] mt-3 text-center">
-              Hacé clic en una categoría para ver detalles
-            </p>
-          )}
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)] mt-3 text-center">
+                Hacé clic en una categoría para ver detalles
+              </p>
+            )}
+          </QueryState>
         </div>
 
         {/* Trend chart + Top Comercios */}
-        <div className="flex flex-col gap-6">
-          <div className="card p-5">
+        <div className="flex flex-col gap-6 lg:col-span-5">
+          <div className="card p-6">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-semibold text-primary">
                 Tendencia — {trendRangeLabel}
               </h2>
               <div className="flex items-center gap-1">
                 {[3, 6, 12].map((n) => (
-                  <button
+                  <FilterChip
                     key={n}
+                    size="sm"
+                    selected={trendMonths === n}
                     onClick={() => setTrendMonths(n)}
-                    aria-label={`${n} meses`}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                      trendMonths === n
-                        ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                        : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:brightness-95"
-                    }`}
                   >
-                    {n}m
-                  </button>
+                    <span aria-hidden="true">{n}m</span>
+                    <span className="sr-only">{n} meses</span>
+                  </FilterChip>
                 ))}
               </div>
             </div>
-            {trendLoading ? (
-              <div className="space-y-3 py-4">
-                <div className="h-4 w-full rounded bg-[var(--color-base-alt)]" />
-                <div className="h-[240px] rounded bg-[var(--color-base-alt)]" />
-                <div className="flex gap-4 justify-center">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
-                  ))}
+            <QueryState
+              isLoading={trendLoading}
+              isError={trendError}
+              hasData={trendData !== undefined}
+              onRetry={refetchTrend}
+              errorMessage={
+                trendData
+                  ? "No pudimos actualizar la tendencia."
+                  : "No pudimos cargar la tendencia."
+              }
+              isEmpty={!trendError && visibleCategories.length === 0}
+              emptyTitle="Sin datos de tendencia"
+              emptyDescription="No hay gastos categorizados en el período seleccionado."
+              skeleton={
+                <div className="space-y-3 py-4">
+                  <div className="h-4 w-full rounded bg-[var(--color-base-alt)]" />
+                  <div className="h-[240px] rounded bg-[var(--color-base-alt)]" />
+                  <div className="flex gap-4 justify-center">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ) : trendError ? (
-              <p className="text-danger text-sm text-center py-12">Error al cargar tendencia</p>
-            ) : visibleCategories.length === 0 ? (
-              <p className="text-[var(--text-secondary)] text-sm text-center py-12">Sin datos</p>
-            ) : (
+              }
+            >
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={chartData} margin={{ top: 4, right: 8, left: 4, bottom: 4 }}>
                   <defs>
@@ -550,7 +591,7 @@ export default function CategoryDashboard() {
                   />
                   <XAxis
                     dataKey="month"
-                    tick={{ fontSize: 11, fill: "var(--chart-text)" }}
+                    tick={{ fontSize: 12, fill: "var(--chart-text)" }}
                     tickFormatter={(v: string) => {
                       const [y, m] = String(v).split("-");
                       return `${MONTH_NAMES[parseInt(m) - 1]} ${y.slice(2)}`;
@@ -562,7 +603,7 @@ export default function CategoryDashboard() {
                         notation: "compact",
                       }).format(v)
                     }
-                    tick={{ fontSize: 11, fill: "var(--chart-text)" }}
+                    tick={{ fontSize: 12, fill: "var(--chart-text)" }}
                     width={52}
                   />
                   <Tooltip
@@ -579,13 +620,13 @@ export default function CategoryDashboard() {
                     }}
                   />
                   <Legend
-                    wrapperStyle={{ fontSize: 10, paddingTop: 8 }}
+                    wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
                     iconType="circle"
-                    iconSize={6}
+                    iconSize={8}
                     onClick={(e) => handleCategorySelect(e.value as string)}
                     formatter={(value: string) => (
                       <span
-                        className={`cursor-pointer text-[10px] ${
+                        className={`cursor-pointer text-xs ${
                           selectedCategoryName && selectedCategoryName !== value
                             ? "opacity-40"
                             : "text-[var(--text-secondary)]"
@@ -622,11 +663,11 @@ export default function CategoryDashboard() {
                   })}
                 </AreaChart>
               </ResponsiveContainer>
-            )}
+            </QueryState>
           </div>
 
           {/* Top Comercios */}
-          <div className="card p-5 flex-1">
+          <div className="card p-6 flex-1">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-semibold text-primary">
                 Top Comercios
@@ -636,46 +677,52 @@ export default function CategoryDashboard() {
                   </span>
                 )}
               </h2>
-              <div className="flex items-center gap-1">
-                <button
+              <div role="group" aria-label="Ordenar comercios" className="flex items-center gap-1">
+                <FilterChip
+                  size="sm"
+                  selected={merchantTab === "amount"}
                   onClick={() => setMerchantTab("amount")}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                    merchantTab === "amount"
-                      ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                      : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:brightness-95"
-                  }`}
                 >
                   Por monto
-                </button>
-                <button
+                </FilterChip>
+                <FilterChip
+                  size="sm"
+                  selected={merchantTab === "count"}
                   onClick={() => setMerchantTab("count")}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                    merchantTab === "count"
-                      ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                      : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:brightness-95"
-                  }`}
                 >
                   Por frecuencia
-                </button>
+                </FilterChip>
               </div>
             </div>
 
-            {merchantsLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <div className="w-2 h-2 rounded-full bg-[var(--color-base-alt)]" />
-                    <div className="h-3 w-32 rounded bg-[var(--color-base-alt)]" />
-                    <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
-                    <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
-                  </div>
-                ))}
-              </div>
-            ) : merchantsError ? (
-              <p className="text-danger text-sm text-center py-8">Error al cargar comercios</p>
-            ) : sortedMerchants.length === 0 ? (
-              <p className="text-[var(--text-secondary)] text-sm text-center py-8">Sin datos</p>
-            ) : (
+            <QueryState
+              isLoading={merchantsLoading}
+              isError={merchantsError}
+              hasData={merchantsData !== undefined}
+              onRetry={refetchMerchants}
+              errorMessage={
+                merchantsData
+                  ? "No pudimos actualizar los comercios."
+                  : "No pudimos cargar los comercios."
+              }
+              isEmpty={
+                !merchantsError && merchantsData !== undefined && sortedMerchants.length === 0
+              }
+              emptyTitle="Sin comercios"
+              emptyDescription="No hay comercios para el mes y los filtros seleccionados."
+              skeleton={
+                <div className="space-y-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-[var(--color-base-alt)]" />
+                      <div className="h-3 w-32 rounded bg-[var(--color-base-alt)]" />
+                      <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
+                      <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
+                    </div>
+                  ))}
+                </div>
+              }
+            >
               <div className="space-y-3">
                 {sortedMerchants.map((m, i) => {
                   const val = merchantTab === "amount" ? m.total_amount : m.count;
@@ -708,16 +755,18 @@ export default function CategoryDashboard() {
                           }}
                         />
                       </div>
-                      <span className="text-xs text-[var(--text-tertiary)] flex-shrink-0 w-24 text-right">
-                        {merchantTab === "amount"
-                          ? formatMoney(m.total_amount, m.currency)
-                          : `${m.count}×`}
+                      <span className="flex-shrink-0 w-24 text-right text-[var(--text-tertiary)]">
+                        {merchantTab === "amount" ? (
+                          <Money amount={m.total_amount} currency={m.currency} />
+                        ) : (
+                          <span className="text-sm">{m.count}×</span>
+                        )}
                       </span>
                     </div>
                   );
                 })}
               </div>
-            )}
+            </QueryState>
           </div>
         </div>
       </div>
