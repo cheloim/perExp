@@ -18,6 +18,9 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DetailModal } from "../components/DetailModal";
 import FilterChip from "../components/ui/FilterChip";
 import Money, { MoneyTotals } from "../components/ui/Money";
+import PageState from "../components/ui/PageState";
+import { QueryErrorBanner } from "../components/ui/QueryState";
+import { SkeletonCard, SkeletonRow } from "../components/ui/Skeleton";
 
 type PaymentItem = {
   id: string | number;
@@ -47,23 +50,50 @@ export default function InstallmentsPage() {
   );
   const [deleteRecurringId, setDeleteRecurringId] = useState<number | null>(null);
 
-  const { data: groups = [], isLoading } = useQuery({
+  const {
+    data: installmentsData,
+    isLoading: installmentsLoading,
+    isError: installmentsError,
+    refetch: refetchInstallments,
+  } = useQuery({
     queryKey: ["installments"],
     queryFn: getInstallmentsDashboard,
     staleTime: 60_000,
   });
 
-  const { data: monthlyLoad = [] } = useQuery({
+  const {
+    data: monthlyLoadData,
+    isLoading: monthlyLoadLoading,
+    isError: monthlyLoadError,
+    refetch: refetchMonthlyLoad,
+  } = useQuery({
     queryKey: ["installments-monthly-load"],
     queryFn: getInstallmentsMonthlyLoad,
     staleTime: 60_000,
   });
 
-  const { data: recurringExpenses = [] } = useQuery({
+  const {
+    data: recurringData,
+    isLoading: recurringLoading,
+    isError: recurringError,
+    refetch: refetchRecurring,
+  } = useQuery({
     queryKey: ["recurring", "all"],
     queryFn: () => getRecurringExpenses("all"),
     staleTime: 60_000,
   });
+
+  const groups = useMemo(() => installmentsData ?? [], [installmentsData]);
+  const monthlyLoad = useMemo(() => monthlyLoadData ?? [], [monthlyLoadData]);
+  const recurringExpenses = useMemo(() => recurringData ?? [], [recurringData]);
+
+  const refetchAll = () => {
+    void refetchInstallments();
+    void refetchMonthlyLoad();
+    void refetchRecurring();
+  };
+  const isInitialLoading = installmentsLoading || monthlyLoadLoading || recurringLoading;
+  const hasError = installmentsError || monthlyLoadError || recurringError;
 
   const activeGroups = groups.filter((g) => g.remaining_installments > 0);
   const activeRecurring = recurringExpenses.filter((r) => r.is_active);
@@ -219,28 +249,58 @@ export default function InstallmentsPage() {
     setShowModal(false);
   };
 
-  if (isLoading) {
+  if (isInitialLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-[var(--color-primary)] border-t-transparent" />
-      </div>
+      <PageState
+        state="loading"
+        skeleton={
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <SkeletonCard key={i} lines={2} />
+              ))}
+            </div>
+            <SkeletonCard lines={5} />
+            <div className="space-y-1">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <SkeletonRow key={i} />
+              ))}
+            </div>
+          </div>
+        }
+      />
+    );
+  }
+
+  if (hasError && groups.length === 0 && recurringExpenses.length === 0) {
+    return (
+      <PageState
+        state="error"
+        onRetry={refetchAll}
+        errorMessage="No pudimos cargar los gastos programados."
+      />
     );
   }
 
   if (groups.length === 0 && recurringExpenses.length === 0) {
     return (
-      <div className="text-center py-20">
-        <p className="text-4xl mb-4">💳</p>
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Sin gastos programados</h2>
-        <p className="text-sm mt-1 text-[var(--text-secondary)]">
-          Importá extractos con cuotas o agregá suscripciones para ver la proyección.
-        </p>
-      </div>
+      <PageState
+        state="empty"
+        emptyTitle="Sin gastos programados"
+        emptyDescription="Importá extractos con cuotas o agregá suscripciones para ver la proyección."
+      />
     );
   }
 
   return (
     <div className="space-y-8">
+      {hasError && (
+        <QueryErrorBanner
+          message="No pudimos actualizar los gastos programados. Mostramos los últimos datos disponibles."
+          onRetry={refetchAll}
+        />
+      )}
+
       {/* Auto-detected recurring expenses banner */}
       <AutoDetectedBanner />
 

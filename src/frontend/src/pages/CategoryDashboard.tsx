@@ -17,6 +17,7 @@ import CategoryTreemap from "../components/CategoryTreemap";
 import CategoryLegend from "../components/CategoryLegend";
 import FilterChip from "../components/ui/FilterChip";
 import Money from "../components/ui/Money";
+import QueryState from "../components/ui/QueryState";
 
 const MONTH_NAMES = [
   "Ene",
@@ -77,6 +78,7 @@ export default function CategoryDashboard() {
     data: summary,
     isLoading,
     isError: summaryError,
+    refetch: refetchSummary,
   } = useQuery({
     queryKey: ["dashboard", "cat-dash", month, personFilter],
     queryFn: () => getDashboard({ month, person: personFilter ?? undefined }),
@@ -87,6 +89,7 @@ export default function CategoryDashboard() {
     data: trendData,
     isLoading: trendLoading,
     isError: trendError,
+    refetch: refetchTrend,
   } = useQuery({
     queryKey: ["category-trend", month, trendMonths, personFilter],
     queryFn: () => getCategoryTrend(trendMonths, month, personFilter ?? undefined),
@@ -94,16 +97,19 @@ export default function CategoryDashboard() {
   });
 
   const {
-    data: merchantsRaw = [],
+    data: merchantsData,
     isLoading: merchantsLoading,
     isError: merchantsError,
+    refetch: refetchMerchants,
   } = useQuery({
     queryKey: ["top-merchants", month, personFilter],
     queryFn: () => getTopMerchants({ month, limit: 20, person: personFilter ?? undefined }),
     staleTime: 60_000,
   });
 
-  const categories = summary?.by_category ?? [];
+  const merchantsRaw = useMemo(() => merchantsData ?? [], [merchantsData]);
+
+  const categories = useMemo(() => summary?.by_category ?? [], [summary]);
   const grandTotal = useMemo(() => categories.reduce((s, c) => s + c.total, 0), [categories]);
 
   // Issue #393: current month compares against the previous month cut at the
@@ -384,20 +390,32 @@ export default function CategoryDashboard() {
               </button>
             )}
           </div>
-          {isLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-[var(--color-base-alt)]" />
-                  <div className="h-3 w-24 rounded bg-[var(--color-base-alt)]" />
-                  <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
-                  <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
-                </div>
-              ))}
-            </div>
-          ) : summaryError ? (
-            <p className="text-danger text-sm text-center py-10">Error al cargar datos</p>
-          ) : (
+          <QueryState
+            isLoading={isLoading}
+            isError={summaryError}
+            hasData={summary !== undefined}
+            onRetry={refetchSummary}
+            errorMessage={
+              summary
+                ? "No pudimos actualizar las categorías."
+                : "No pudimos cargar las categorías."
+            }
+            isEmpty={!summaryError && summary !== undefined && categories.length === 0}
+            emptyTitle="Sin gastos categorizados"
+            emptyDescription="No hay gastos para el mes seleccionado."
+            skeleton={
+              <div className="space-y-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3 px-3 py-2.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[var(--color-base-alt)]" />
+                    <div className="h-3 w-24 rounded bg-[var(--color-base-alt)]" />
+                    <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
+                    <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
+                  </div>
+                ))}
+              </div>
+            }
+          >
             <div className="flex-1 min-h-[300px]">
               <CategoryTreemap
                 categories={categories}
@@ -405,91 +423,89 @@ export default function CategoryDashboard() {
                 onSelect={handleCategorySelect}
               />
             </div>
-          )}
-          {!isLoading && !summaryError && (
             <CategoryLegend
               categories={categories}
               grandTotal={grandTotal}
               selectedCategoryName={selectedCategoryName}
               onSelect={handleCategorySelect}
             />
-          )}
-          <table className="sr-only">
-            <caption>Gastos por categoría</caption>
-            <thead>
-              <tr>
-                <th scope="col">Categoría</th>
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories
-                .filter((cat) => cat.total > 0)
-                .map((cat) => (
-                  <tr key={`${cat.parent_name ?? ""}-${cat.category_name}`}>
-                    <td>{cat.category_name}</td>
-                    <td>{formatMoney(cat.total, "ARS")}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-          {activeSelection ? (
-            <div className="mt-3 p-3 rounded-lg bg-[var(--color-base-alt)] border border-[var(--border-color)]">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: activeSelection.color }}
-                  />
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">
-                    {activeSelection.name}
-                  </span>
-                </div>
-                <button
-                  onClick={goToExpenses}
-                  className="text-xs px-3 py-1 rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:brightness-110 active:scale-95 transition-all font-medium"
-                >
-                  Ver gastos →
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                <div className="text-[var(--text-primary)] font-semibold text-base">
-                  {formatMoney(activeSelection.total, "ARS")}
-                </div>
-                <div className="text-[var(--text-secondary)]">
-                  {activeSelection.count} transacciones
-                </div>
-                {grandTotal > 0 && (
-                  <div className="text-[var(--text-secondary)]">
-                    {((activeSelection.total / grandTotal) * 100).toFixed(1)}% del total
+            <table className="sr-only">
+              <caption>Gastos por categoría</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Categoría</th>
+                  <th scope="col">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories
+                  .filter((cat) => cat.total > 0)
+                  .map((cat) => (
+                    <tr key={`${cat.parent_name ?? ""}-${cat.category_name}`}>
+                      <td>{cat.category_name}</td>
+                      <td>{formatMoney(cat.total, "ARS")}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+            {activeSelection ? (
+              <div className="mt-3 p-3 rounded-lg bg-[var(--color-base-alt)] border border-[var(--border-color)]">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: activeSelection.color }}
+                    />
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">
+                      {activeSelection.name}
+                    </span>
                   </div>
-                )}
-                {activeSelection.previous_total != null && activeSelection.previous_total > 0 ? (
-                  <div
-                    className={
-                      activeSelection.total > activeSelection.previous_total
-                        ? "text-danger"
-                        : "text-success"
-                    }
+                  <button
+                    onClick={goToExpenses}
+                    className="text-xs px-3 py-1 rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:brightness-110 active:scale-95 transition-all font-medium"
                   >
-                    {activeSelection.total > activeSelection.previous_total ? "↑" : "↓"}{" "}
-                    {Math.abs(
-                      ((activeSelection.total - activeSelection.previous_total) /
-                        activeSelection.previous_total) *
-                        100,
-                    ).toFixed(0)}
-                    % {useMtd ? "vs mismo día mes ant." : "vs mes anterior"}
+                    Ver gastos →
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                  <div className="text-[var(--text-primary)] font-semibold text-base">
+                    {formatMoney(activeSelection.total, "ARS")}
                   </div>
-                ) : activeSelection.previous_total === 0 ? (
-                  <div className="text-[var(--text-tertiary)]">Nuevo este mes</div>
-                ) : null}
+                  <div className="text-[var(--text-secondary)]">
+                    {activeSelection.count} transacciones
+                  </div>
+                  {grandTotal > 0 && (
+                    <div className="text-[var(--text-secondary)]">
+                      {((activeSelection.total / grandTotal) * 100).toFixed(1)}% del total
+                    </div>
+                  )}
+                  {activeSelection.previous_total != null && activeSelection.previous_total > 0 ? (
+                    <div
+                      className={
+                        activeSelection.total > activeSelection.previous_total
+                          ? "text-danger"
+                          : "text-success"
+                      }
+                    >
+                      {activeSelection.total > activeSelection.previous_total ? "↑" : "↓"}{" "}
+                      {Math.abs(
+                        ((activeSelection.total - activeSelection.previous_total) /
+                          activeSelection.previous_total) *
+                          100,
+                      ).toFixed(0)}
+                      % {useMtd ? "vs mismo día mes ant." : "vs mes anterior"}
+                    </div>
+                  ) : activeSelection.previous_total === 0 ? (
+                    <div className="text-[var(--text-tertiary)]">Nuevo este mes</div>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-xs text-[var(--text-secondary)] mt-3 text-center">
-              Hacé clic en una categoría para ver detalles
-            </p>
-          )}
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)] mt-3 text-center">
+                Hacé clic en una categoría para ver detalles
+              </p>
+            )}
+          </QueryState>
         </div>
 
         {/* Trend chart + Top Comercios */}
@@ -513,21 +529,31 @@ export default function CategoryDashboard() {
                 ))}
               </div>
             </div>
-            {trendLoading ? (
-              <div className="space-y-3 py-4">
-                <div className="h-4 w-full rounded bg-[var(--color-base-alt)]" />
-                <div className="h-[240px] rounded bg-[var(--color-base-alt)]" />
-                <div className="flex gap-4 justify-center">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
-                  ))}
+            <QueryState
+              isLoading={trendLoading}
+              isError={trendError}
+              hasData={trendData !== undefined}
+              onRetry={refetchTrend}
+              errorMessage={
+                trendData
+                  ? "No pudimos actualizar la tendencia."
+                  : "No pudimos cargar la tendencia."
+              }
+              isEmpty={!trendError && visibleCategories.length === 0}
+              emptyTitle="Sin datos de tendencia"
+              emptyDescription="No hay gastos categorizados en el período seleccionado."
+              skeleton={
+                <div className="space-y-3 py-4">
+                  <div className="h-4 w-full rounded bg-[var(--color-base-alt)]" />
+                  <div className="h-[240px] rounded bg-[var(--color-base-alt)]" />
+                  <div className="flex gap-4 justify-center">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <div key={i} className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ) : trendError ? (
-              <p className="text-danger text-sm text-center py-12">Error al cargar tendencia</p>
-            ) : visibleCategories.length === 0 ? (
-              <p className="text-[var(--text-secondary)] text-sm text-center py-12">Sin datos</p>
-            ) : (
+              }
+            >
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={chartData} margin={{ top: 4, right: 8, left: 4, bottom: 4 }}>
                   <defs>
@@ -628,7 +654,7 @@ export default function CategoryDashboard() {
                   })}
                 </AreaChart>
               </ResponsiveContainer>
-            )}
+            </QueryState>
           </div>
 
           {/* Top Comercios */}
@@ -660,22 +686,34 @@ export default function CategoryDashboard() {
               </div>
             </div>
 
-            {merchantsLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <div className="w-2 h-2 rounded-full bg-[var(--color-base-alt)]" />
-                    <div className="h-3 w-32 rounded bg-[var(--color-base-alt)]" />
-                    <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
-                    <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
-                  </div>
-                ))}
-              </div>
-            ) : merchantsError ? (
-              <p className="text-danger text-sm text-center py-8">Error al cargar comercios</p>
-            ) : sortedMerchants.length === 0 ? (
-              <p className="text-[var(--text-secondary)] text-sm text-center py-8">Sin datos</p>
-            ) : (
+            <QueryState
+              isLoading={merchantsLoading}
+              isError={merchantsError}
+              hasData={merchantsData !== undefined}
+              onRetry={refetchMerchants}
+              errorMessage={
+                merchantsData
+                  ? "No pudimos actualizar los comercios."
+                  : "No pudimos cargar los comercios."
+              }
+              isEmpty={
+                !merchantsError && merchantsData !== undefined && sortedMerchants.length === 0
+              }
+              emptyTitle="Sin comercios"
+              emptyDescription="No hay comercios para el mes y los filtros seleccionados."
+              skeleton={
+                <div className="space-y-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-[var(--color-base-alt)]" />
+                      <div className="h-3 w-32 rounded bg-[var(--color-base-alt)]" />
+                      <div className="flex-1 h-2 rounded-full bg-[var(--color-base-alt)]" />
+                      <div className="h-3 w-16 rounded bg-[var(--color-base-alt)]" />
+                    </div>
+                  ))}
+                </div>
+              }
+            >
               <div className="space-y-3">
                 {sortedMerchants.map((m, i) => {
                   const val = merchantTab === "amount" ? m.total_amount : m.count;
@@ -719,7 +757,7 @@ export default function CategoryDashboard() {
                   );
                 })}
               </div>
-            )}
+            </QueryState>
           </div>
         </div>
       </div>
