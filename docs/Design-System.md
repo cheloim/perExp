@@ -100,6 +100,7 @@ usa la misma idea con `budgetStatusFromBackend()` y un texto para lectores de pa
 | `Skeleton`      | `default`, `text`, `circle`; `SkeletonCard`, `SkeletonRow`, `SkeletonChart` | `<Skeleton className="h-4 w-1/3" variant="text" />`; `aria-hidden`, decorativo.                          |
 | `Sparkline`     | con datos (≥2 puntos), sin datos (no renderiza), con/sin `label`            | `<Sparkline data={[1, 3, 2]} label="Tendencia de octubre" />`                                            |
 | `Table`         | estática, ordenable, caption visible/oculta, scope fila/columna             | `<Table caption="Gastos"><TableHead>…</TableHead></Table>`                                               |
+| `TagChip`       | con/sin acción, editar/eliminar, jerarquía (`depth`)                        | `<TagChip label="Supermercado" color="#26a269" onActivate={...} onEdit={...} onDelete={...} />`          |
 | `formatMoney`   | ARS, USD, negativo, totales multi-moneda                                    | Utilidad en `utils/money.ts`; notación única `$ 1.234,50` / `U$S 1.234,50`.                              |
 
 ### `Field`
