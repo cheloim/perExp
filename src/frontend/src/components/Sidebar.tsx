@@ -97,7 +97,7 @@ export default function Sidebar({
         {/* Avisos — its own section, the way GNOME 50 groups sidebar items */}
         <div className="mt-2 mb-1.5 border-t border-[var(--border-color)]" />
         <div className="max-h-0 opacity-0 overflow-hidden group-hover:max-h-5 group-hover:opacity-100 transition-all duration-300">
-          <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] whitespace-nowrap">
+          <div className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)] whitespace-nowrap">
             Avisos
           </div>
         </div>
@@ -124,7 +124,7 @@ export default function Sidebar({
                   {sidebarIcons.bell}
                 </span>
                 {unreadCount > 0 && (
-                  <span className="group-hover:hidden absolute -top-1.5 -right-1.5 bg-[#ed333b] text-white text-[9px] font-semibold rounded-full min-w-[15px] h-[15px] flex items-center justify-center px-0.5">
+                  <span className="group-hover:hidden absolute -top-1.5 -right-1.5 bg-[#ed333b] text-white text-xs font-semibold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-0.5">
                     {unreadCount > 9 ? "9+" : unreadCount}
                   </span>
                 )}
@@ -133,7 +133,7 @@ export default function Sidebar({
                 Notificaciones
               </span>
               {unreadCount > 0 && (
-                <span className="ml-auto hidden group-hover:flex bg-[#ed333b] text-white text-[10px] font-semibold rounded-full min-w-[18px] h-[18px] items-center justify-center px-1">
+                <span className="ml-auto hidden group-hover:flex bg-[#ed333b] text-white text-xs font-semibold rounded-full min-w-[20px] h-5 items-center justify-center px-1">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}

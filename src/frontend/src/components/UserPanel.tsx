@@ -28,6 +28,7 @@ import {
 } from "../api/client";
 import { useNavigate } from "react-router-dom";
 import { ConfirmDialog } from "./ConfirmDialog";
+import Field from "./ui/Field";
 import { useTheme } from "../context/ThemeContext";
 
 const MONTHS_ES = [
@@ -44,6 +45,24 @@ const MONTHS_ES = [
   "Noviembre",
   "Diciembre",
 ];
+
+function SectionHeading({
+  children,
+  danger = false,
+}: {
+  children: React.ReactNode;
+  danger?: boolean;
+}) {
+  return (
+    <h3
+      className={`mb-3 text-xs font-medium uppercase tracking-wide ${
+        danger ? "text-[var(--color-danger-text)]" : "text-[var(--text-secondary)]"
+      }`}
+    >
+      {children}
+    </h3>
+  );
+}
 
 function ReportsTab() {
   const queryClient = useQueryClient();
@@ -112,7 +131,7 @@ function ReportsTab() {
       {/* Header */}
       <div className="text-center space-y-2">
         <h3 className="text-sm font-semibold text-[var(--text-primary)]">Reportes Mensuales</h3>
-        <p className="text-[10px] text-[var(--text-tertiary)]">
+        <p className="text-xs text-[var(--text-tertiary)]">
           Generá y descargá reportes PDF con el análisis de tus gastos.
         </p>
         <button
@@ -143,7 +162,7 @@ function ReportsTab() {
             return (
               <div
                 key={r.month}
-                className={`p-4 rounded-xl border transition-all ${
+                className={`p-4 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 ${
                   isReady
                     ? "border-[var(--border-color)] bg-[var(--color-base-container)] hover:bg-[var(--color-base-alt)] cursor-pointer"
                     : "border-[var(--border-color)] bg-[var(--color-base-container)]"
@@ -165,7 +184,7 @@ function ReportsTab() {
                       <p className="text-sm font-semibold text-[var(--text-primary)] text-center">
                         {monthName} {y}
                       </p>
-                      <p className="text-[10px] text-[var(--color-primary)] text-center">
+                      <p className="text-xs text-[var(--color-primary)] text-center">
                         Tocá para descargar PDF
                       </p>
                     </div>
@@ -177,7 +196,7 @@ function ReportsTab() {
                       <p className="text-sm font-medium text-[var(--text-primary)] text-center">
                         {monthName} {y}
                       </p>
-                      <p className="text-[10px] text-[var(--text-tertiary)] text-center">
+                      <p className="text-xs text-[var(--text-tertiary)] text-center">
                         Generando...
                       </p>
                     </div>
@@ -201,7 +220,7 @@ function ReportsTab() {
           >
             <div className="text-center">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">Generar Reporte</h3>
-              <p className="text-[10px] text-[var(--text-tertiary)] mt-1">
+              <p className="text-xs text-[var(--text-tertiary)] mt-1">
                 Seleccioná el mes para generar el reporte PDF.
               </p>
             </div>
@@ -573,8 +592,10 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
           <div className="flex items-center justify-between px-4 py-3">
             <h2 className="text-base font-semibold text-panel-title">Mi cuenta</h2>
             <button
+              type="button"
               onClick={onClose}
-              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              aria-label="Cerrar panel"
+              className="rounded-md p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition-colors"
             >
               ✕
             </button>
@@ -582,8 +603,9 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
           {/* Pill segmented nav */}
           <div className="flex gap-1 p-1 mx-4 mb-1 bg-[var(--color-base-alt)] rounded-lg">
             <button
+              type="button"
               onClick={() => setActiveTab("config")}
-              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-all ${
+              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 ${
                 activeTab === "config"
                   ? "bg-[var(--color-surface)] shadow-sm text-[var(--text-primary)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -592,8 +614,9 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
               Config
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab("reports")}
-              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-all ${
+              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 ${
                 activeTab === "reports"
                   ? "bg-[var(--color-surface)] shadow-sm text-[var(--text-primary)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -624,8 +647,11 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
               <div className="flex items-center justify-between">
                 <span className="text-xs text-[var(--text-secondary)]">Tema</span>
                 <button
+                  type="button"
                   onClick={toggleTheme}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--color-base-alt)] text-[var(--text-primary)] hover:brightness-90 transition-all"
+                  aria-pressed={theme === "dark"}
+                  aria-label={`Cambiar tema (actual: ${theme === "dark" ? "oscuro" : "claro"})`}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--color-base-alt)] text-[var(--text-primary)] hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition-all"
                 >
                   {theme === "dark" ? (
                     <>
@@ -658,9 +684,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
               {/* Family Group */}
               <div>
-                <h3 className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                  Grupo Familiar
-                </h3>
+                <SectionHeading>Grupo Familiar</SectionHeading>
 
                 {/* Tu código de invitación — solo si no tiene grupo o es el único miembro */}
                 {!isGroupLoading &&
@@ -753,24 +777,24 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                       {myGroup.members.map((m) => (
                         <li key={m.id} className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-full bg-[var(--color-base-alt)] text-[var(--text-secondary)] flex items-center justify-center text-[10px] font-semibold">
+                            <span className="w-6 h-6 rounded-full bg-[var(--color-base-alt)] text-[var(--text-secondary)] flex items-center justify-center text-xs font-semibold">
                               {formatFullName(m.full_name)[0]?.toUpperCase() ?? "?"}
                             </span>
                             <span className="text-xs text-[var(--text-primary)]">
                               {formatFullName(m.full_name)}
                             </span>
                             {m.role === "admin" && (
-                              <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
+                              <span className="text-xs font-medium px-1 py-0.5 rounded bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
                                 Admin
                               </span>
                             )}
                           </div>
                           <span
-                            className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
+                            className={`text-xs font-medium px-1.5 py-0.5 rounded-full ${
                               m.status === "accepted"
-                                ? "bg-[var(--gnome-green-3,#33d17a)]/20 text-[var(--gnome-green-5,#26a269)]"
+                                ? "bg-[var(--color-success)]/20 text-[var(--color-success-text)]"
                                 : m.status === "pending"
-                                  ? "bg-[var(--gnome-yellow-3,#f6d32d)]/20 text-[var(--gnome-yellow-5,#e5a50a)]"
+                                  ? "bg-[var(--color-warning)]/20 text-[var(--color-warning-text)]"
                                   : "bg-[var(--color-base-alt)] text-[var(--text-tertiary)]"
                             }`}
                           >
@@ -802,15 +826,19 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                         }}
                         className="space-y-2"
                       >
-                        <input
-                          type="text"
-                          value={inviteCode}
-                          onChange={(e) => setInviteCode(e.target.value)}
-                          placeholder="Código de invitación del familiar"
-                          aria-label="Código de invitación"
+                        <Field
+                          label="Código de invitación del familiar"
+                          error={inviteError ?? undefined}
                           required
-                          className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
-                        />
+                        >
+                          <input
+                            type="text"
+                            value={inviteCode}
+                            onChange={(e) => setInviteCode(e.target.value)}
+                            placeholder="Código de invitación del familiar"
+                            className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+                          />
+                        </Field>
                         <button
                           type="submit"
                           disabled={inviteMut.isPending || !inviteCode.trim()}
@@ -821,13 +849,8 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                       </form>
                     )}
 
-                    {inviteError && (
-                      <p className="text-xs text-[var(--red-3,#e01b24)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
-                        {inviteError}
-                      </p>
-                    )}
                     {inviteSuccess && (
-                      <p className="text-xs text-[var(--green-5,#26a269)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
+                      <p className="text-xs text-[var(--color-success-text)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
                         Invitación enviada
                       </p>
                     )}
@@ -835,12 +858,12 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                     <button
                       onClick={() => setShowLeaveConfirm(true)}
                       disabled={leaveMut.isPending}
-                      className="w-full py-1.5 rounded-md border border-[var(--red-3,#e01b24)]/30 text-[var(--red-3,#e01b24)] hover:bg-[var(--red-3,#e01b24)]/10 text-xs font-medium transition disabled:opacity-50"
+                      className="w-full py-1.5 rounded-md border border-[var(--color-danger)]/30 text-[var(--color-danger-text)] hover:bg-[var(--color-danger)]/10 text-xs font-medium transition disabled:opacity-50"
                     >
                       {leaveMut.isPending ? "Saliendo…" : "Salir del grupo"}
                     </button>
                     {leaveError && (
-                      <p className="text-xs text-[var(--red-3,#e01b24)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
+                      <p className="text-xs text-[var(--color-danger-text)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
                         {leaveError}
                       </p>
                     )}
@@ -868,15 +891,15 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                       }}
                       className="space-y-2"
                     >
-                      <input
-                        type="text"
-                        value={inviteCode}
-                        onChange={(e) => setInviteCode(e.target.value)}
-                        placeholder="Código de invitación"
-                        aria-label="Código de invitación"
-                        required
-                        className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
-                      />
+                      <Field label="Código de invitación" error={inviteError ?? undefined} required>
+                        <input
+                          type="text"
+                          value={inviteCode}
+                          onChange={(e) => setInviteCode(e.target.value)}
+                          placeholder="Código de invitación"
+                          className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+                        />
+                      </Field>
                       <button
                         type="submit"
                         disabled={inviteMut.isPending || !inviteCode.trim()}
@@ -885,13 +908,8 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                         {inviteMut.isPending ? "Enviando…" : "Crear grupo e invitar"}
                       </button>
                     </form>
-                    {inviteError && (
-                      <p className="text-xs text-[var(--red-3,#e01b24)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
-                        {inviteError}
-                      </p>
-                    )}
                     {inviteSuccess && (
-                      <p className="text-xs text-[var(--green-5,#26a269)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
+                      <p className="text-xs text-[var(--color-success-text)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
                         Invitación enviada
                       </p>
                     )}
@@ -903,25 +921,24 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
               {/* MFA Section */}
               <div>
-                <h3 className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                  Autenticación de dos factores (MFA)
-                </h3>
+                <SectionHeading>Autenticación de dos factores (MFA)</SectionHeading>
 
                 {mfaStatus?.enabled && !showDisableMfa && (
-                  <div className="flex items-center justify-between p-3 rounded-lg bg-[var(--green-5,#26a269)]/10 border border-[var(--green-5,#26a269)]/30">
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-[var(--color-success)]/10 border border-[var(--color-success)]/30">
                     <div className="flex items-center gap-2">
-                      <span className="text-[var(--green-5,#26a269)]">✓</span>
-                      <span className="text-sm font-medium text-[var(--green-5,#26a269)]">
+                      <span className="text-[var(--color-success-text)]">✓</span>
+                      <span className="text-sm font-medium text-[var(--color-success-text)]">
                         MFA habilitado
                       </span>
                     </div>
                     <button
+                      type="button"
                       onClick={() => {
                         setShowDisableMfa(true);
                         setMfaError(null);
                         setMfaSuccess(false);
                       }}
-                      className="text-xs text-[var(--red-3,#e01b24)] hover:underline"
+                      className="text-xs text-[var(--color-danger-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 rounded"
                     >
                       Deshabilitar
                     </button>
@@ -933,30 +950,34 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                     <p className="text-xs text-[var(--text-secondary)]">
                       Ingresá el código de tu aplicación de autenticación para deshabilitar MFA.
                     </p>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={disableMfaCode}
-                      onChange={(e) => setDisableMfaCode(e.target.value.replace(/\D/g, ""))}
-                      placeholder="000000"
-                      className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition font-mono text-center tracking-widest"
-                    />
+                    <Field label="Código de la app de autenticación" required>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={disableMfaCode}
+                        onChange={(e) => setDisableMfaCode(e.target.value.replace(/\D/g, ""))}
+                        placeholder="000000"
+                        className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition font-mono text-center tracking-widest"
+                      />
+                    </Field>
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={() => {
                           setShowDisableMfa(false);
                           setDisableMfaCode("");
                           setMfaError(null);
                         }}
-                        className="flex-1 py-2 rounded-md border border-[var(--border-color)] text-[var(--text-secondary)] text-sm hover:bg-[var(--color-base-alt)] transition"
+                        className="flex-1 py-2 rounded-md border border-[var(--border-color)] text-[var(--text-secondary)] text-sm hover:bg-[var(--color-base-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition"
                       >
                         Cancelar
                       </button>
                       <button
+                        type="button"
                         onClick={() => disableMfaMut.mutate(disableMfaCode)}
                         disabled={disableMfaCode.length !== 6 || disableMfaMut.isPending}
-                        className="flex-1 py-2 rounded-md bg-[var(--red-3,#e01b24)] text-white text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
+                        className="flex-1 py-2 rounded-md bg-[var(--color-danger)] text-white text-sm font-medium hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 disabled:opacity-60 transition"
                       >
                         {disableMfaMut.isPending ? "Deshabilitando..." : "Deshabilitar"}
                       </button>
@@ -971,9 +992,10 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                       aplicación como Google Authenticator o Authy.
                     </p>
                     <button
+                      type="button"
                       onClick={() => setupMfaMut.mutate()}
                       disabled={setupMfaMut.isPending}
-                      className="w-full py-2 rounded-md bg-primary hover:brightness-110 disabled:opacity-60 text-[var(--color-on-primary)] font-medium text-sm transition"
+                      className="w-full py-2 rounded-md bg-primary hover:brightness-110 disabled:opacity-60 text-[var(--color-on-primary)] font-medium text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition"
                     >
                       {setupMfaMut.isPending ? "Generando..." : "Habilitar MFA"}
                     </button>
@@ -990,10 +1012,10 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                     </div>
                     {mfaSecret && (
                       <div className="text-center">
-                        <p className="text-[10px] text-[var(--text-tertiary)] mb-1">
+                        <p className="text-xs text-[var(--text-tertiary)] mb-1">
                           O ingresá este código manualmente:
                         </p>
-                        <p className="text-xs font-mono bg-[var(--color-base)] border border-[var(--border-color)] rounded px-3 py-1.5 select-all">
+                        <p className="text-sm font-mono bg-[var(--color-base)] border border-[var(--border-color)] rounded px-3 py-1.5 select-all">
                           {mfaSecret}
                         </p>
                       </div>
@@ -1001,19 +1023,22 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                     <p className="text-xs text-[var(--text-secondary)]">
                       2. Ingresá el código de 6 dígitos de tu aplicación
                     </p>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={mfaCode}
-                      onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
-                      placeholder="000000"
-                      className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition font-mono text-center tracking-widest"
-                    />
+                    <Field label="Código de verificación" required>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+                        placeholder="000000"
+                        className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition font-mono text-center tracking-widest"
+                      />
+                    </Field>
                     <button
+                      type="button"
                       onClick={() => verifyMfaMut.mutate(mfaCode)}
                       disabled={mfaCode.length !== 6 || verifyMfaMut.isPending}
-                      className="w-full py-2 rounded-md bg-primary hover:brightness-110 disabled:opacity-60 text-[var(--color-on-primary)] font-medium text-sm transition"
+                      className="w-full py-2 rounded-md bg-primary hover:brightness-110 disabled:opacity-60 text-[var(--color-on-primary)] font-medium text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition"
                     >
                       {verifyMfaMut.isPending ? "Verificando..." : "Verificar y habilitar"}
                     </button>
@@ -1021,12 +1046,12 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                 )}
 
                 {mfaError && (
-                  <p className="text-xs text-[var(--red-3,#e01b24)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2 mt-2">
+                  <p className="text-xs text-[var(--color-danger-text)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2 mt-2">
                     {mfaError}
                   </p>
                 )}
                 {mfaSuccess && !mfaQrCode && (
-                  <p className="text-xs text-[var(--green-5,#26a269)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2 mt-2">
+                  <p className="text-xs text-[var(--color-success-text)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2 mt-2">
                     {showDisableMfa
                       ? "MFA deshabilitado correctamente"
                       : "MFA habilitado correctamente"}
@@ -1038,15 +1063,13 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
               {/* Telegram Bot */}
               <div data-tour="userpanel-telegram">
-                <h3 className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                  Telegram Bot
-                </h3>
+                <SectionHeading>Telegram Bot</SectionHeading>
 
                 {tgStatus?.connected ? (
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 p-2 bg-[var(--gnome-green-3,#33d17a)]/10 rounded-md">
+                    <div className="flex items-center gap-2 p-2 bg-[var(--color-success)]/10 rounded-md">
                       <span className="text-sm">✅</span>
-                      <span className="text-xs font-medium text-[var(--gnome-green-5,#26a269)]">
+                      <span className="text-xs font-medium text-[var(--color-success-text)]">
                         Bot conectado
                       </span>
                     </div>
@@ -1062,9 +1085,10 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                       </a>
                     </p>
                     <button
+                      type="button"
                       onClick={() => setShowRegenTelegramConfirm(true)}
                       disabled={regenerateKeyMut.isPending}
-                      className="w-full py-1.5 rounded-md border border-[var(--red-3,#e01b24)]/30 text-[var(--red-3,#e01b24)] hover:bg-[var(--red-3,#e01b24)]/10 text-xs font-medium transition disabled:opacity-50"
+                      className="w-full py-1.5 rounded-md border border-[var(--color-danger)]/30 text-[var(--color-danger-text)] hover:bg-[var(--color-danger)]/10 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition disabled:opacity-50"
                     >
                       {regenerateKeyMut.isPending ? "Desconectando…" : "Desconectar bot"}
                     </button>
@@ -1080,13 +1104,16 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
                     {/* Deep link — one-click linking */}
                     <button
+                      type="button"
                       onClick={handleTelegramDeepLink}
                       disabled={deepLinkLoading}
-                      className="w-full py-2.5 rounded-lg bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 active:scale-[0.98] transition disabled:opacity-50"
+                      className="w-full py-2.5 rounded-lg bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition disabled:opacity-50"
                     >
                       {deepLinkLoading ? "Generando…" : "🔗 Vincular con Telegram"}
                     </button>
-                    {deepLinkError && <p className="text-xs text-red-500">{deepLinkError}</p>}
+                    {deepLinkError && (
+                      <p className="text-xs text-[var(--color-danger-text)]">{deepLinkError}</p>
+                    )}
 
                     {/* Fallback: manual key */}
                     <details className="group">
@@ -1099,8 +1126,9 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                             {tgKeyData?.telegram_key ?? "············"}
                           </span>
                           <button
+                            type="button"
                             onClick={handleCopyKey}
-                            className="px-3 py-2 rounded-md border border-[var(--border-color)] text-xs text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+                            className="px-3 py-2 rounded-md border border-[var(--border-color)] text-xs text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition"
                           >
                             {keyCopied ? "✓" : "Copiar"}
                           </button>
@@ -1118,9 +1146,10 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                           y enviá el código
                         </p>
                         <button
+                          type="button"
                           onClick={() => setShowRegenTelegramConfirm(true)}
                           disabled={regenerateKeyMut.isPending}
-                          className="w-full py-1.5 rounded-md border border-[var(--border-color)] text-xs text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition disabled:opacity-50"
+                          className="w-full py-1.5 rounded-md border border-[var(--border-color)] text-xs text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition disabled:opacity-50"
                         >
                           {regenerateKeyMut.isPending ? "Regenerando…" : "Regenerar clave"}
                         </button>
@@ -1133,15 +1162,17 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
               {/* Weekly Summary Settings */}
               {tgStatus?.connected && (
                 <div>
-                  <h3 className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                    Resumen Semanal
-                  </h3>
+                  <SectionHeading>Resumen Semanal</SectionHeading>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-[var(--text-primary)]">
                         Enviar resumen semanal
                       </span>
                       <button
+                        type="button"
+                        role="switch"
+                        aria-checked={settings?.weekly_summary_enabled !== "false"}
+                        aria-label="Enviar resumen semanal"
                         onClick={() => {
                           const current = settings?.weekly_summary_enabled !== "false";
                           settingMut.mutate({
@@ -1149,7 +1180,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                             value: current ? "false" : "true",
                           });
                         }}
-                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] ${
                           settings?.weekly_summary_enabled !== "false"
                             ? "bg-[var(--color-primary)]"
                             : "bg-[var(--text-tertiary)]"
@@ -1165,7 +1196,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                       </button>
                     </div>
                     {settings?.weekly_summary_enabled !== "false" && (
-                      <p className="text-[10px] text-[var(--text-tertiary)]">
+                      <p className="text-xs text-[var(--text-tertiary)]">
                         Se envía todos los domingos a las 22:30 (Argentina) por Telegram
                       </p>
                     )}
@@ -1175,15 +1206,17 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
               {/* AI Suggestions Settings */}
               <div>
-                <h3 className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                  Sugerencias IA
-                </h3>
+                <SectionHeading>Sugerencias IA</SectionHeading>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-[var(--text-primary)]">
                       Sugerir categorías con IA
                     </span>
                     <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings?.ai_suggestions_enabled !== "false"}
+                      aria-label="Sugerir categorías con IA"
                       onClick={() => {
                         const current = settings?.ai_suggestions_enabled !== "false";
                         settingMut.mutate({
@@ -1191,7 +1224,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                           value: current ? "false" : "true",
                         });
                       }}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] ${
                         settings?.ai_suggestions_enabled !== "false"
                           ? "bg-[var(--color-primary)]"
                           : "bg-[var(--text-tertiary)]"
@@ -1207,7 +1240,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                     </button>
                   </div>
                   {settings?.ai_suggestions_enabled !== "false" && (
-                    <p className="text-[10px] text-[var(--text-tertiary)]">
+                    <p className="text-xs text-[var(--text-tertiary)]">
                       Categorías sugeridas automáticamente al crear gastos
                     </p>
                   )}
@@ -1216,15 +1249,17 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
               {/* Budget Alerts Settings */}
               <div>
-                <h3 className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                  Alertas de Presupuesto
-                </h3>
+                <SectionHeading>Alertas de Presupuesto</SectionHeading>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-[var(--text-primary)]">
                       Alertas cuando se acerca al límite
                     </span>
                     <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings?.budget_alerts_enabled !== "false"}
+                      aria-label="Alertas cuando se acerca al límite"
                       onClick={() => {
                         const current = settings?.budget_alerts_enabled !== "false";
                         settingMut.mutate({
@@ -1232,7 +1267,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                           value: current ? "false" : "true",
                         });
                       }}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] ${
                         settings?.budget_alerts_enabled !== "false"
                           ? "bg-[var(--color-primary)]"
                           : "bg-[var(--text-tertiary)]"
@@ -1248,27 +1283,26 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                     </button>
                   </div>
                   {settings?.budget_alerts_enabled !== "false" && (
-                    <p className="text-[10px] text-[var(--text-tertiary)]">
+                    <p className="text-xs text-[var(--text-tertiary)]">
                       Recibí alertas cuando tus gastos cruzan los niveles configurados (75%, 90%,
                       100% por defecto)
                     </p>
                   )}
                   {settings?.budget_alerts_enabled !== "false" && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-[var(--text-primary)]">Canal de avisos</span>
+                    <Field label="Canal de avisos">
                       <select
                         value={String(settings?.notify_channel ?? "both")}
                         onChange={(e) =>
                           settingMut.mutate({ key: "notify_channel", value: e.target.value })
                         }
-                        className="px-2 py-1 rounded-md border border-[var(--border-color)] text-xs text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        className="w-full px-2 py-1.5 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30"
                       >
                         <option value="both">App + Telegram</option>
                         <option value="inapp">Solo app</option>
                         <option value="telegram">Solo Telegram</option>
                         <option value="none">Silenciar todo</option>
                       </select>
-                    </div>
+                    </Field>
                   )}
                 </div>
               </div>
@@ -1277,14 +1311,9 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
               {/* Change password */}
               <div>
-                <h3 className="text-xs font-medium text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                  Cambiar contraseña
-                </h3>
+                <SectionHeading>Cambiar contraseña</SectionHeading>
                 <form onSubmit={handleChangePw} className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                      Contraseña actual
-                    </label>
+                  <Field label="Contraseña actual" required>
                     <input
                       type="password"
                       name="current-password"
@@ -1295,14 +1324,14 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                         setPwSuccess(false);
                       }}
                       placeholder="••••••••"
-                      required
                       className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                      Nueva contraseña
-                    </label>
+                  </Field>
+                  <Field
+                    label="Nueva contraseña"
+                    help="Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo."
+                    required
+                  >
                     <input
                       type="password"
                       name="new-password"
@@ -1313,14 +1342,10 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                         setPwSuccess(false);
                       }}
                       placeholder="Mínimo 8 caracteres"
-                      required
                       className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                      Repetir nueva contraseña
-                    </label>
+                  </Field>
+                  <Field label="Repetir nueva contraseña" required>
                     <input
                       type="password"
                       name="new-password"
@@ -1331,18 +1356,17 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                         setPwSuccess(false);
                       }}
                       placeholder="••••••••"
-                      required
                       className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
                     />
-                  </div>
+                  </Field>
 
                   {pwError && (
-                    <p className="text-xs text-[var(--red-3,#e01b24)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
+                    <p className="text-xs text-[var(--color-danger-text)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
                       {pwError}
                     </p>
                   )}
                   {pwSuccess && (
-                    <p className="text-xs text-[var(--green-5,#26a269)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
+                    <p className="text-xs text-[var(--color-success-text)] bg-[var(--color-base)] border border-[var(--border-color)] rounded-md px-3 py-2">
                       Contraseña actualizada correctamente
                     </p>
                   )}
@@ -1360,9 +1384,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
               {/* Danger zone */}
               <hr className="border-[var(--border-color)]" />
               <div>
-                <h3 className="text-xs font-medium text-[var(--red-3,#e01b24)] uppercase tracking-wide mb-3">
-                  Zona de peligro
-                </h3>
+                <SectionHeading danger>Zona de peligro</SectionHeading>
                 <p className="text-xs text-[var(--text-tertiary)] mb-3">
                   Eliminar tu cuenta borrará permanentemente todos tus datos, gastos, tarjetas,
                   cuentas e inversiones. Esta acción no se puede deshacer.
@@ -1370,8 +1392,9 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
 
                 {deleteStep === "confirm" && (
                   <button
+                    type="button"
                     onClick={() => setShowDeleteConfirm(true)}
-                    className="w-full py-2 rounded-md border border-[var(--red-3,#e01b24)] text-[var(--red-3,#e01b24)] text-sm font-medium hover:bg-[var(--red-3,#e01b24)]/10 transition"
+                    className="w-full py-2 rounded-md border border-[var(--color-danger)] text-[var(--color-danger-text)] text-sm font-medium hover:bg-[var(--color-danger)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition"
                   >
                     Eliminar cuenta
                   </button>
@@ -1380,10 +1403,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                 {deleteStep !== "confirm" && (
                   <div className="space-y-3">
                     {deleteStep === "email" && (
-                      <div>
-                        <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                          Confirmá tu email
-                        </label>
+                      <Field label="Confirmá tu email" error={deleteError || undefined} required>
                         <input
                           type="email"
                           value={deleteEmail}
@@ -1392,16 +1412,17 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                             if (e.key === "Enter") handleDeleteAccount();
                           }}
                           placeholder={user?.email}
-                          className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-[var(--red-3,#e01b24)]/30 focus:border-[var(--red-3,#e01b24)] transition"
+                          className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30 focus:border-[var(--color-danger)] transition"
                         />
-                      </div>
+                      </Field>
                     )}
 
                     {deleteStep === "password" && (
-                      <div>
-                        <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                          Ingresá tu contraseña
-                        </label>
+                      <Field
+                        label="Ingresá tu contraseña"
+                        error={deleteError || undefined}
+                        required
+                      >
                         <input
                           type="password"
                           value={deletePassword}
@@ -1410,20 +1431,17 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                             if (e.key === "Enter") handleDeleteAccount();
                           }}
                           placeholder="••••••••"
-                          className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-[var(--red-3,#e01b24)]/30 focus:border-[var(--red-3,#e01b24)] transition"
+                          className="w-full px-3 py-2 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-[var(--color-danger)]/30 focus:border-[var(--color-danger)] transition"
                         />
-                      </div>
-                    )}
-
-                    {deleteError && (
-                      <p className="text-xs text-[var(--red-3,#e01b24)]">{deleteError}</p>
+                      </Field>
                     )}
 
                     <div className="flex gap-2">
                       <button
+                        type="button"
                         onClick={handleDeleteAccount}
                         disabled={deleteAccountMut.isPending}
-                        className="flex-1 py-2 rounded-md bg-[var(--red-3,#e01b24)] text-white text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
+                        className="flex-1 py-2 rounded-md bg-[var(--color-danger)] text-white text-sm font-medium hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 disabled:opacity-60 transition"
                       >
                         {deleteStep === "email"
                           ? "Siguiente"
@@ -1434,13 +1452,14 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                             : "Siguiente"}
                       </button>
                       <button
+                        type="button"
                         onClick={() => {
                           setDeleteStep("confirm");
                           setDeleteEmail("");
                           setDeletePassword("");
                           setDeleteError("");
                         }}
-                        className="py-2 px-4 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+                        className="py-2 px-4 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition"
                       >
                         Cancelar
                       </button>
@@ -1455,10 +1474,11 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
         </div>
 
         {/* Account actions */}
-        <div className="px-5 py-4 border-t border-[var(--border-color)] space-y-2">
+        <div className="px-4 py-4 border-t border-[var(--border-color)] space-y-2">
           {/* Admin only — the entry used to sit in the sidebar */}
           {user?.is_admin && adminSlug && (
             <button
+              type="button"
               onClick={() => {
                 navigate(`/x/${adminSlug}`);
                 onClose();
@@ -1491,14 +1511,16 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
             </button>
           )}
           <button
+            type="button"
             onClick={handleLogoutAll}
-            className="mb-2 w-full py-2.5 rounded-md border border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] text-sm font-medium transition-colors"
+            className="mb-2 w-full py-2.5 rounded-md border border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition-colors"
           >
             Cerrar sesión en todos los dispositivos
           </button>
           <button
+            type="button"
             onClick={() => setShowLogoutConfirm(true)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-md border border-[var(--red-3,#e01b24)]/30 text-[var(--red-3,#e01b24)] hover:bg-[var(--red-3,#e01b24)]/10 text-sm font-medium transition-colors"
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-md border border-[var(--color-danger)]/30 text-[var(--color-danger-text)] hover:bg-[var(--color-danger)]/10 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition-colors"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path
