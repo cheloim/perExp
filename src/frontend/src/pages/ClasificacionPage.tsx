@@ -13,6 +13,8 @@ import {
 import type { Category, Tag } from "../types";
 import { Select } from "../components/ui/Select";
 import TagChip from "../components/ui/TagChip";
+import QueryState from "../components/ui/QueryState";
+import { SkeletonRow } from "../components/ui/Skeleton";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import SymbolicIcon from "../components/SymbolicIcon";
 import { TAG_PALETTE } from "../utils/palette";
@@ -247,6 +249,16 @@ function TagForm({
   );
 }
 
+function SectionSkeleton() {
+  return (
+    <div className="space-y-1 py-1">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <SkeletonRow key={i} />
+      ))}
+    </div>
+  );
+}
+
 export default function ClasificacionPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -269,14 +281,27 @@ export default function ClasificacionPage() {
     }
   }, [successMsg]);
 
-  const { data: categories = [], isLoading } = useQuery({
+  const {
+    data: categoriesData,
+    isLoading,
+    isError: categoriesError,
+    refetch: refetchCategories,
+  } = useQuery({
     queryKey: ["categories"],
     queryFn: getCategories,
   });
-  const { data: tags = [], isLoading: tagsLoading } = useQuery({
+  const {
+    data: tagsData,
+    isLoading: tagsLoading,
+    isError: tagsError,
+    refetch: refetchTags,
+  } = useQuery({
     queryKey: ["tags"],
     queryFn: getTags,
   });
+
+  const categories = useMemo(() => categoriesData ?? [], [categoriesData]);
+  const tags = useMemo(() => tagsData ?? [], [tagsData]);
 
   const parentCats = categories.filter((c) => !c.parent_id);
   const childCats = categories.filter((c) => !!c.parent_id);
@@ -499,15 +524,21 @@ export default function ClasificacionPage() {
               + Nueva
             </button>
           </div>
-          {isLoading ? (
-            <div className="flex items-center justify-center h-20">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
-            </div>
-          ) : filteredCats.length === 0 ? (
-            <p className="text-tertiary text-sm text-center py-4">
-              {q ? "Sin resultados." : "No hay categorías aún."}
-            </p>
-          ) : (
+          <QueryState
+            isLoading={isLoading}
+            isError={categoriesError}
+            hasData={categoriesData !== undefined}
+            onRetry={refetchCategories}
+            errorMessage="No pudimos cargar las categorías."
+            isEmpty={!categoriesError && filteredCats.length === 0}
+            emptyTitle={q ? "Sin resultados" : "No hay categorías aún"}
+            emptyDescription={
+              q
+                ? `No encontramos categorías para "${search.trim()}".`
+                : "Creá tu primera categoría para clasificar tus gastos."
+            }
+            skeleton={<SectionSkeleton />}
+          >
             <div className="flex flex-wrap gap-1.5">
               {filteredCats.map(({ cat, depth }) =>
                 inlineEditId === cat.id ? (
@@ -541,7 +572,7 @@ export default function ClasificacionPage() {
                 ),
               )}
             </div>
-          )}
+          </QueryState>
         </section>
       )}
 
@@ -562,19 +593,25 @@ export default function ClasificacionPage() {
               + Nueva cuenta
             </button>
           </div>
-          {tagsLoading ? (
-            <div className="flex items-center justify-center h-20">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
-            </div>
-          ) : filteredCuentas.length === 0 ? (
-            <p className="text-tertiary text-sm text-center py-4">
-              {q ? "Sin resultados." : "No hay cuentas aún. Creá tu primera cuenta."}
-            </p>
-          ) : (
+          <QueryState
+            isLoading={tagsLoading}
+            isError={tagsError}
+            hasData={tagsData !== undefined}
+            onRetry={refetchTags}
+            errorMessage="No pudimos cargar las cuentas y etiquetas."
+            isEmpty={!tagsError && filteredCuentas.length === 0}
+            emptyTitle={q ? "Sin resultados" : "No hay cuentas aún"}
+            emptyDescription={
+              q
+                ? `No encontramos cuentas para "${search.trim()}".`
+                : "Creá tu primera cuenta para agrupar tus gastos."
+            }
+            skeleton={<SectionSkeleton />}
+          >
             <div className="flex flex-wrap gap-1.5">
               {filteredCuentas.map((tag) => renderChip(tag))}
             </div>
-          )}
+          </QueryState>
         </section>
       )}
 
@@ -595,19 +632,25 @@ export default function ClasificacionPage() {
               + Nuevo tag
             </button>
           </div>
-          {tagsLoading ? (
-            <div className="flex items-center justify-center h-20">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
-            </div>
-          ) : filteredOtros.length === 0 ? (
-            <p className="text-tertiary text-sm text-center py-4">
-              {q ? "Sin resultados." : "No hay etiquetas aún. Creá tu primera etiqueta."}
-            </p>
-          ) : (
+          <QueryState
+            isLoading={tagsLoading}
+            isError={tagsError}
+            hasData={tagsData !== undefined}
+            onRetry={refetchTags}
+            errorMessage="No pudimos cargar las cuentas y etiquetas."
+            isEmpty={!tagsError && filteredOtros.length === 0}
+            emptyTitle={q ? "Sin resultados" : "No hay etiquetas aún"}
+            emptyDescription={
+              q
+                ? `No encontramos etiquetas para "${search.trim()}".`
+                : "Creá tu primera etiqueta para clasificar gastos."
+            }
+            skeleton={<SectionSkeleton />}
+          >
             <div className="flex flex-wrap gap-1.5">
               {filteredOtros.map((tag) => renderChip(tag))}
             </div>
-          )}
+          </QueryState>
         </section>
       )}
 
