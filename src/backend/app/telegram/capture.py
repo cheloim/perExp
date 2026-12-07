@@ -43,6 +43,7 @@ async def handle_expense_image(update: Update, context: ContextTypes.DEFAULT_TYP
     try:
         allowed = bot_module().check_rate_limit(f"capture:{user_id}", "capture")[0]
     except Exception:
+        logger.warning("Could not check Telegram image capture rate limit; allowing capture")
         allowed = True
     if not allowed:
         await msg.reply_text(
@@ -460,8 +461,11 @@ async def _handle_bank_notification(
                 f"Intentá registrar el gasto manualmente.",
                 parse_mode="HTML",
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning(
+                "[TELEGRAM_CAPTURE] could not send bank save error message error_type=%s",
+                type(exc).__name__,
+            )
         return ConversationHandler.END
     finally:
         db.close()

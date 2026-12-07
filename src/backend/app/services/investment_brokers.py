@@ -6,7 +6,11 @@ and transaction boundaries belong to ``investment_sync`` / ``investment_cash``.
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
 
 IOL_TYPE_MAP = {
     "ACCIONES": "Acción",
@@ -143,7 +147,8 @@ def fetch_iol_portfolio(username: str, password: str) -> tuple[list[dict], list[
                         "current_price": effective_price,
                     }
                 )
-        except Exception:
+        except Exception as e:
+            logger.warning("IOL portfolio fetch failed for market %s: %s", mercado, e)
             continue
 
     return raw, successful_markets

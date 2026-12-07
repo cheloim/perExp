@@ -122,7 +122,8 @@ def send_photo_to_chat(chat_id: str, image_bytes: bytes, caption: str = None) ->
             future = asyncio.run_coroutine_threadsafe(_send(), loop)
             try:
                 return future.result(timeout=30)
-            except Exception:
+            except Exception as e:
+                logger.warning(f"[TELEGRAM] Photo send failed for {chat_id}: {e}")
                 return False
 
     # Fallback: use direct Telegram Bot API (for celery workers)
@@ -161,7 +162,8 @@ def send_document_to_chat(
             future = asyncio.run_coroutine_threadsafe(_send(), loop)
             try:
                 return future.result(timeout=30)
-            except Exception:
+            except Exception as e:
+                logger.warning(f"[TELEGRAM] Document send failed for {chat_id}: {e}")
                 return False
 
     return _send_document_via_api(chat_id, image_bytes, caption, filename)

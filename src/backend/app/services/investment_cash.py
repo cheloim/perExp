@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 
 from sqlalchemy.orm import Session
 
 from app.models import Setting
 from app.services.investment_brokers import fetch_iol_cash, fetch_ppi_cash
 from app.services.investment_settings import get_user_creds
+
+logger = logging.getLogger(__name__)
 
 MANUAL_CASH_KEY = "manual_cash_balances"
 
@@ -37,6 +40,7 @@ def get_cash_balances(db: Session, user_id: int) -> dict:
                 balances["iol"]["ars"] = cash["ars"]
                 balances["iol"]["usd"] = cash["usd"]
         except Exception as e:
+            logger.warning("Could not fetch IOL cash balances: %s", e)
             balances["iol"]["error"] = str(e)
 
     # ── PPI ──────────────────────────────────────────────────────────────────
@@ -53,7 +57,8 @@ def get_cash_balances(db: Session, user_id: int) -> dict:
                 balances["ppi"]["usd"] = cash["usd"]
         except (_JDE, ValueError):
             balances["ppi"]["error"] = "API de PPI no disponible (intenta de nuevo más tarde)"
-        except Exception:
+        except Exception as e:
+            logger.warning("Could not fetch PPI cash balances: %s", e)
             balances["ppi"]["error"] = "Error al obtener saldos de PPI (intenta de nuevo más tarde)"
 
     return balances
@@ -71,7 +76,8 @@ def get_manual_cash_balances(db: Session, user_id: int) -> dict:
         return {}
     try:
         return json.loads(row.value)
-    except Exception:
+    except Exception as e:
+        logger.warning("Invalid manual cash JSON for user %s: %s", user_id, e)
         return {}
 
 
@@ -101,6 +107,6 @@ def delete_manual_cash_balance(db: Session, user_id: int, broker: str) -> dict:
         current.pop(broker, None)
         row.value = json.dumps(current)
         db.commit()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Could not delete manual cash balance for user %s: %s", user_id, e)
     return {}
