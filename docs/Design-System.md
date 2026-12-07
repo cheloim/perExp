@@ -91,6 +91,7 @@ usa la misma idea con `budgetStatusFromBackend()` y un texto para lectores de pa
 | `Dialog`        | cerrado, abierto, Escape, backdrop, foco atrapado                           | `<Dialog isOpen={open} onClose={close} title="Editar gasto">…</Dialog>`                                  |
 | `EmptyState`    | con/sin acción, `symbolic`, `illustration`                                  | `<EmptyState icon="cash" title="Sin gastos" action={{ label: "Cargar", onClick }} />`                    |
 | `Field`         | default, help, error, required                                              | `<Field label="Monto" error={errors.monto}><input /></Field>`; cablea `aria-invalid`/`aria-describedby`. |
+| `FilterChip`    | seleccionado/no, `count`, dot, `sm`/`md`, disabled                          | `<FilterChip selected={f === "all"} onClick={...} count={3}>Todos</FilterChip>`                          |
 | `Money`         | ARS, USD, negativo, `sm`/`md`/`lg`                                          | `<Money amount={1234.5} />` → `$ 1.234,50`; `MoneyTotals` nunca suma monedas distintas.                  |
 | `PageState`     | `loading`, `error`, `empty`, `success`                                      | `<PageState state="loading" skeleton={<SkeletonCard />} />`                                              |
 | `Popover`       | cerrado, abierto, `align=left/center/right`                                 | `<Popover isOpen={open} content={<Menu />} onClose={close}><button /></Popover>`                         |
