@@ -129,7 +129,12 @@ export default function NotificationCenterModal({ isOpen, onClose, onOpenDetail 
               </p>
             </div>
           ) : (
-            <NotificationsList variant="page" filter={filter} onOpenDetail={onOpenDetail} />
+            <NotificationsList
+              variant="page"
+              filter={filter}
+              onOpenDetail={onOpenDetail}
+              onAfterActivate={onClose}
+            />
           )}
         </div>
 
