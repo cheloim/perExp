@@ -40,7 +40,7 @@ export default function MobileNav({ tabs, showMore, onToggleMore }: MobileNavPro
           end={tab.exact}
           aria-label={tab.label}
           className={({ isActive }) => `
-            flex flex-col items-center gap-1 p-2 min-w-[64px] text-[10px] font-medium transition-colors
+            flex flex-col items-center gap-1 p-2 min-w-[64px] text-xs font-medium transition-colors
             ${isActive ? "text-primary" : "text-[var(--color-sidebar-icon)]"}
           `}
         >
@@ -58,7 +58,7 @@ export default function MobileNav({ tabs, showMore, onToggleMore }: MobileNavPro
           aria-expanded={showMore}
           aria-haspopup="menu"
           aria-label="Más opciones de navegación"
-          className="flex flex-col items-center gap-1 p-2 min-w-[64px] text-[10px] font-medium transition-colors text-[var(--color-sidebar-icon)]"
+          className="flex flex-col items-center gap-1 p-2 min-w-[64px] text-xs font-medium transition-colors text-[var(--color-sidebar-icon)]"
         >
           <span className="w-5 h-5 mb-0.5">{sidebarIcons.more}</span>
           <span className="truncate w-full text-center">Más</span>
