@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import InvestmentsPage from "./InvestmentsPage";
@@ -191,6 +191,44 @@ describe("InvestmentsPage filters", () => {
     expect(typeChip).toHaveAttribute("aria-pressed", "true");
     expect(firstCellTexts()).toHaveLength(1);
     expect(firstCellTexts()[0]).toContain("GGAL");
+  });
+});
+
+describe("InvestmentsPage query states", () => {
+  it("shows the error state and retries the investments query", async () => {
+    vi.mocked(getInvestments).mockRejectedValue(new Error("network"));
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("No pudimos cargar las inversiones.");
+    expect(screen.getByRole("heading", { name: "Inversiones" })).toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
+
+    await waitFor(() => expect(getInvestments).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the empty state and opens the new-investment dialog from its action", async () => {
+    vi.mocked(getInvestments).mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByText("Sin inversiones registradas")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar tu primera inversión" }));
+
+    expect(screen.getByRole("dialog", { name: "Nueva inversión" })).toBeInTheDocument();
+  });
+
+  it("shows a loading skeleton instead of the empty table", () => {
+    vi.mocked(getInvestments).mockReturnValue(new Promise<Investment[]>(() => {}));
+
+    renderPage();
+
+    expect(screen.getByRole("heading", { name: "Inversiones" })).toBeInTheDocument();
+    expect(screen.queryByText("Sin inversiones registradas")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText("Valor total del portafolio")).not.toBeInTheDocument();
   });
 });
 
