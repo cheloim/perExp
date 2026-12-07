@@ -29,7 +29,7 @@ redis>=8.1.0
 
 # PDF/image generation
 playwright>=1.61.0
-jinja2>=3.1.0
+jinja2>=3.1.6
 markdown>=3.7
 
 # Email (password recovery)
