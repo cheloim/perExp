@@ -1,6 +1,7 @@
 """Admin use cases: user management and direct notifications."""
 
 import json
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -21,6 +22,8 @@ from app.models import (
 )
 from app.services.auth import get_current_admin, revoke_all_refresh_tokens
 from app.services.rate_limit import is_account_locked
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -278,8 +281,8 @@ def toggle_admin(
         from app.services.grafana_sync import sync_user_to_grafana
 
         sync_user_to_grafana(u.email, u.full_name, u.is_admin)
-    except Exception:
-        pass  # non-critical
+    except Exception as e:
+        logger.warning("Could not sync admin status for %s to Grafana: %s", u.email, e)
 
     _audit_admin(
         db, admin, "admin_toggle_admin", request, target=u, details={"is_admin": u.is_admin}

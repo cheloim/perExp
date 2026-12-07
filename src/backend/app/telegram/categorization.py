@@ -9,7 +9,7 @@ from app.services.bot_reports import build_cat_levels as _build_cat_levels
 from app.services.categorization import auto_categorize, llm_categorize
 from app.telegram.constants import DEBUG_CAT
 from app.telegram.formatting import _confirm_text
-from app.telegram.runtime import bot_module
+from app.telegram.runtime import bot_module, logger
 
 
 def _cat_debug_str(result: dict | None, description: str, categories: list) -> str:
@@ -91,5 +91,8 @@ async def _enhance_with_llm(
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(confirm_keyboard),
         )
-    except Exception:
-        pass  # Message already edited by user confirming, or Telegram error
+    except Exception as exc:
+        logger.warning(
+            "[TELEGRAM_CATEGORIZATION] background llm categorization failed error_type=%s",
+            type(exc).__name__,
+        )

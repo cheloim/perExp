@@ -1,13 +1,11 @@
 {
   "files": {
     "src/backend/app/metrics.py": 5,
-    "src/backend/app/routers/admin.py": 10,
     "src/backend/app/routers/analysis.py": 2,
     "src/backend/app/routers/auth.py": 1,
     "src/backend/app/routers/expenses.py": 1,
     "src/backend/app/routers/health.py": 2,
     "src/backend/app/routers/import_jobs.py": 1,
-    "src/backend/app/routers/investments.py": 8,
     "src/backend/app/routers/notifications.py": 1,
     "src/backend/app/routers/whatsapp_webhook.py": 4,
     "src/backend/app/services/cache.py": 2,
@@ -23,7 +21,6 @@
     "src/backend/app/services/telegram_oidc.py": 1,
     "src/backend/app/tasks/cleanup_import_jobs.py": 1,
     "src/backend/app/tasks/heartbeat.py": 1,
-    "src/backend/app/tasks/monthly_report.py": 2,
-    "src/backend/app/telegram_bot.py": 5
+    "src/backend/app/tasks/monthly_report.py": 2
   }
 }

@@ -15,7 +15,7 @@ from app.telegram.constants import (
     WAITING_EDIT_VALUE,
 )
 from app.telegram.formatting import _escape_html, _format_amount
-from app.telegram.runtime import bot_module
+from app.telegram.runtime import bot_module, logger
 
 
 async def handle_undo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -378,7 +378,10 @@ async def handle_edit_value(update: Update, context: ContextTypes.DEFAULT_TYPE) 
                 else:
                     parsed_date = pd.to_datetime(raw, dayfirst=True).date()
                 changes["date"] = parsed_date
-            except Exception:
+            except Exception as exc:
+                logger.debug(
+                    "Invalid date input in Telegram edit flow error_type=%s", type(exc).__name__
+                )
                 await update.message.reply_text("Fecha inválida. Formato: DD/MM o YYYY-MM-DD")
                 return WAITING_EDIT_VALUE
 

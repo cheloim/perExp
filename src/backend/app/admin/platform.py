@@ -48,8 +48,8 @@ def system_health(admin: User = Depends(get_current_admin), db: Session = Depend
         redis_ok = True
         info = r.info("memory")
         redis_memory = info.get("used_memory_human")
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin system health: Redis check failed: %s", e)
 
     # DB
     db_ok = False
@@ -58,8 +58,8 @@ def system_health(admin: User = Depends(get_current_admin), db: Session = Depend
         db.execute(text("SELECT 1"))
         users_count = db.query(User).count()
         db_ok = True
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin system health: database check failed: %s", e)
 
     # Celery workers
     celery_workers = []
@@ -69,8 +69,8 @@ def system_health(admin: User = Depends(get_current_admin), db: Session = Depend
         inspector = celery_app.control.inspect(timeout=2.0)
         active = inspector.active() or {}
         celery_workers = list(active.keys())
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin system health: Celery inspect failed: %s", e)
 
     # Celery Beat
     beat_status = "unknown"
@@ -83,7 +83,8 @@ def system_health(admin: User = Depends(get_current_admin), db: Session = Depend
             beat_status = "ok"
         else:
             beat_status = "no_heartbeat"
-    except Exception:
+    except Exception as e:
+        logger.warning("Admin system health: Celery beat heartbeat check failed: %s", e)
         beat_status = "error"
 
     # Telegram bot
@@ -98,8 +99,8 @@ def system_health(admin: User = Depends(get_current_admin), db: Session = Depend
         from app.metrics import get_usage_stats
 
         metrics_summary = get_usage_stats(window=300)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin system health: metrics summary failed: %s", e)
 
     return {
         "redis": {"connected": redis_ok, "latency_ms": redis_latency, "memory": redis_memory},
@@ -148,16 +149,16 @@ def metrics_system(admin: User = Depends(get_current_admin), db: Session = Depen
             "checked_out": pool.checkedout(),
             "overflow": pool.overflow(),
         }
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin metrics: DB pool status failed: %s", e)
 
     # Celery queue depth via Redis LLEN
     queue_depth = 0
     try:
         r = _get_redis()
         queue_depth = r.llen("celery")
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin metrics: Redis queue depth check failed: %s", e)
 
     # Redis status
     redis_ok = False
@@ -170,8 +171,8 @@ def metrics_system(admin: User = Depends(get_current_admin), db: Session = Depen
         r.ping()
         redis_latency = int((time.time() - start) * 1000)
         redis_ok = True
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin metrics: Redis ping failed: %s", e)
 
     # Celery workers
     celery_workers = []
@@ -181,8 +182,8 @@ def metrics_system(admin: User = Depends(get_current_admin), db: Session = Depen
         inspector = celery_app.control.inspect(timeout=2.0)
         active = inspector.active() or {}
         celery_workers = list(active.keys())
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Admin metrics: Celery inspect failed: %s", e)
 
     return {
         "usage": usage,

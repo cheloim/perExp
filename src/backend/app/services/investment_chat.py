@@ -7,12 +7,15 @@ the question; the model streams text frames terminated by ``[DONE]``.
 from __future__ import annotations
 
 import json
+import logging
 
 from fastapi.responses import StreamingResponse
 
 from app.prompts import INVESTMENTS_SYSTEM_PROMPT
 from app.services.chat_context import to_llm_messages
 from app.services.llm import get_client, is_configured
+
+logger = logging.getLogger(__name__)
 
 
 def _error_stream(message: str) -> StreamingResponse:
@@ -49,6 +52,7 @@ def investments_chat_response(body: dict) -> StreamingResponse:
         except Exception:
             # Marked as an error frame: the text is not a reply, and the client
             # must not store it in the thread as if the model had said it.
+            logger.exception("Investment chat stream failed")
             yield f"data: {json.dumps({'error': True, 'text': 'Error al procesar la solicitud'})}\n\n"
         yield "data: [DONE]\n\n"
 

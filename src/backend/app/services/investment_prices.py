@@ -7,9 +7,12 @@ are not cached because they feed a manual refresh action.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 from app.models import Investment
+
+logger = logging.getLogger(__name__)
 
 
 def fetch_yahoo_quote(symbol: str, currency: str = "ARS") -> dict | None:
@@ -41,7 +44,8 @@ def fetch_yahoo_quote(symbol: str, currency: str = "ARS") -> dict | None:
             "price": meta.get("regularMarketPrice"),
             "currency": meta.get("currency", "USD"),
         }
-    except Exception:
+    except Exception as e:
+        logger.warning("Yahoo quote fetch failed for %s: %s", yf_symbol, e)
         return None
 
 
@@ -112,5 +116,6 @@ def fetch_yahoo_history(ticker: str, range_str: str, interval: str) -> list[dict
                 }
             )
         return formatted
-    except Exception:
+    except Exception as e:
+        logger.warning("Yahoo history fetch failed for %s: %s", ticker, e)
         return []
