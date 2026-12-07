@@ -287,9 +287,10 @@ export default function CategoryTreemap({
           const isHovered = hovered === r.data.name;
           const isFaded = selectedCategoryName !== null && !isSelected && !isHovered;
           const textColor = getContrastTextColor(r.data.color);
-          const showLabel = w >= 24 && h >= 12;
+          const showLabel = w >= 48 && h >= 28;
+          const showAmount = w >= 64 && h >= 40;
           const clipId = `clip-${r.data.category_id ?? r.data.name.replace(/[^a-zA-Z0-9]/g, "-")}`;
-          const maxChars = Math.floor(w / 6);
+          const maxChars = Math.max(1, Math.floor((w - 12) / 7));
           const amountStr = formatMoney(r.data.total, "ARS");
 
           return (
@@ -324,10 +325,10 @@ export default function CategoryTreemap({
               {showLabel && (
                 <text
                   x={r.x0 + 6}
-                  y={r.y0 + h / 2}
+                  y={showAmount ? r.y0 + h / 2 - 6 : r.y0 + h / 2}
                   dy="0.35em"
                   fill={textColor}
-                  fontSize={h > 40 ? 12 : 10}
+                  fontSize={12}
                   fontWeight={600}
                   className="pointer-events-none select-none"
                   opacity={isFaded ? 0.3 : 1}
@@ -338,12 +339,12 @@ export default function CategoryTreemap({
                     : r.data.name}
                 </text>
               )}
-              {showLabel && h >= 26 && w >= 40 && (
+              {showAmount && (
                 <text
                   x={r.x0 + 6}
-                  y={r.y0 + h / 2 + 14}
+                  y={r.y0 + h / 2 + 10}
                   fill={textColor}
-                  fontSize={10}
+                  fontSize={12}
                   fontWeight={400}
                   className="pointer-events-none select-none"
                   opacity={isFaded ? 0.3 : 0.8}
