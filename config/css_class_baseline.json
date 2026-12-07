@@ -4,7 +4,7 @@
       "small_text": 1
     },
     "src/frontend/src/components/ExpenseModals.tsx": {
-      "small_text": 2
+      "small_text": 1
     },
     "src/frontend/src/components/ImpersonationBanner.tsx": {
       "undefined_vars": 4
@@ -33,23 +33,14 @@
     "src/frontend/src/components/ui/MultiSelect.tsx": {
       "small_text": 1
     },
-    "src/frontend/src/pages/CategoryDashboard.tsx": {
-      "small_text": 1
-    },
     "src/frontend/src/pages/ChangesPage.tsx": {
       "undefined_vars": 5
-    },
-    "src/frontend/src/pages/ClasificacionPage.tsx": {
-      "small_text": 1
     },
     "src/frontend/src/pages/GuideAIAnalysisPage.tsx": {
       "small_text": 6
     },
     "src/frontend/src/pages/GuidePage.tsx": {
       "small_text": 3
-    },
-    "src/frontend/src/pages/InstallmentsPage.tsx": {
-      "small_text": 6
     },
     "src/frontend/src/pages/InvestmentsPage.tsx": {
       "small_text": 6
