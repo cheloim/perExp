@@ -75,6 +75,19 @@ beforeEach(() => {
 });
 
 describe("CategoryDashboard query states", () => {
+  it("does not render zero KPIs while the summary is loading", () => {
+    h.getMyGroup.mockResolvedValue(null);
+    h.getDashboard.mockReturnValue(new Promise(() => {}));
+    h.getCategoryTrend.mockResolvedValue({ rows: [], categories: [] });
+    h.getTopMerchants.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(screen.queryByText("$ 0,00")).not.toBeInTheDocument();
+    expect(screen.queryByText("Transacciones")).not.toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+  });
+
   it("keeps the previous data and the other cards when a refetch fails", async () => {
     h.getMyGroup.mockResolvedValue(null);
     h.getDashboard.mockResolvedValueOnce(SUMMARY).mockRejectedValueOnce(new Error("network"));

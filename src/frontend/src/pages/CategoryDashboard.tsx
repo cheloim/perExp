@@ -18,6 +18,7 @@ import CategoryLegend from "../components/CategoryLegend";
 import FilterChip from "../components/ui/FilterChip";
 import Money from "../components/ui/Money";
 import QueryState from "../components/ui/QueryState";
+import { SkeletonCard } from "../components/ui/Skeleton";
 
 const MONTH_NAMES = [
   "Ene",
@@ -303,56 +304,64 @@ export default function CategoryDashboard() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div
-          className="card p-4 transition-all duration-200"
-          style={
-            activeSelection
-              ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
-              : undefined
-          }
-        >
-          <p className="text-xs font-medium text-[var(--text-primary)] mb-1">
-            {activeSelection ? activeSelection.name : "Total"}
-          </p>
-          <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-bold text-[var(--text-primary)]">
-              {formatMoney(displayTotal, "ARS")}
+      {isLoading && summary === undefined ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-busy="true">
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+        </div>
+      ) : summary !== undefined ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div
+            className="card p-4 transition-all duration-200"
+            style={
+              activeSelection
+                ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
+                : undefined
+            }
+          >
+            <p className="text-xs font-medium text-[var(--text-primary)] mb-1">
+              {activeSelection ? activeSelection.name : "Total"}
             </p>
-            {pctChange !== null && (
-              <span
-                className={`text-xs font-medium ${pctChange >= 0 ? "text-danger" : "text-success"}`}
-              >
-                {pctChange >= 0 ? "↑" : "↓"} {Math.abs(pctChange).toFixed(0)}%
-              </span>
-            )}
+            <div className="flex items-baseline gap-2">
+              <p className="text-2xl font-bold text-[var(--text-primary)]">
+                {formatMoney(displayTotal, "ARS")}
+              </p>
+              {pctChange !== null && (
+                <span
+                  className={`text-xs font-medium ${pctChange >= 0 ? "text-danger" : "text-success"}`}
+                >
+                  {pctChange >= 0 ? "↑" : "↓"} {Math.abs(pctChange).toFixed(0)}%
+                </span>
+              )}
+            </div>
+          </div>
+          <div
+            className="card p-4 transition-all duration-200"
+            style={
+              activeSelection
+                ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
+                : undefined
+            }
+          >
+            <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Transacciones</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)]">{displayCount}</p>
+          </div>
+          <div
+            className="card p-4 transition-all duration-200"
+            style={
+              activeSelection
+                ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
+                : undefined
+            }
+          >
+            <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Promedio</p>
+            <p className="text-2xl font-bold text-[var(--text-primary)]">
+              {formatMoney(displayAvg, "ARS")}
+            </p>
           </div>
         </div>
-        <div
-          className="card p-4 transition-all duration-200"
-          style={
-            activeSelection
-              ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
-              : undefined
-          }
-        >
-          <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Transacciones</p>
-          <p className="text-2xl font-bold text-[var(--text-primary)]">{displayCount}</p>
-        </div>
-        <div
-          className="card p-4 transition-all duration-200"
-          style={
-            activeSelection
-              ? { borderTopColor: activeSelection.color, borderTopWidth: "2px" }
-              : undefined
-          }
-        >
-          <p className="text-xs font-medium text-[var(--text-primary)] mb-1">Promedio</p>
-          <p className="text-2xl font-bold text-[var(--text-primary)]">
-            {formatMoney(displayAvg, "ARS")}
-          </p>
-        </div>
-      </div>
+      ) : null}
 
       {/* Person filter chips */}
       {members.length > 1 && (
