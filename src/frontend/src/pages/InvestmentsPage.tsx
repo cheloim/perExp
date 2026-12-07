@@ -24,6 +24,12 @@ import { InvestmentDetailModal } from "../components/InvestmentDetailModal";
 
 // Parses "1.234,56" or "1234,56" or "1234.56" → 1234.56
 import { CurrencyInput } from "../components/ui/CurrencyInput";
+import Dialog from "../components/ui/Dialog";
+import FilterChip from "../components/ui/FilterChip";
+import Money from "../components/ui/Money";
+import PageState from "../components/ui/PageState";
+import { QueryErrorBanner } from "../components/ui/QueryState";
+import { SkeletonCard } from "../components/ui/Skeleton";
 
 const INVESTMENT_TYPES = [
   "Acción",
@@ -74,9 +80,13 @@ function PnlChip({
   const displayCurrency = showInUsd && usdRate && currency === "ARS" ? "USD" : currency;
   return (
     <div className={`flex flex-col items-end gap-0.5`}>
-      <span className={`text-sm font-semibold ${pos ? "text-success" : "text-danger"}`}>
+      <span
+        className={`inline-flex items-center gap-0.5 text-sm font-semibold ${
+          pos ? "text-success" : "text-danger"
+        }`}
+      >
         {pos ? "+" : ""}
-        {formatMoney(displayPnl, displayCurrency)}
+        <Money amount={displayPnl} currency={displayCurrency} />
       </span>
       {pnl_pct !== null && (
         <span className={`text-xs ${pos ? "text-success" : "text-danger"}`}>{fmtPct(pnl_pct)}</span>
@@ -162,18 +172,28 @@ function InvestmentModal({
   const isValid = (form.ticker?.trim().length ?? 0) > 0 && (form.quantity ?? 0) > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-modal-backdrop">
-      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative card w-full max-w-lg max-h-[90vh] overflow-auto p-6 space-y-4 animate-modal-content">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            {initial ? "Editar inversión" : "Nueva inversión"}
-          </h2>
-          <button onClick={onClose} className="text-tertiary hover:text-[var(--text-primary)]">
-            ✕
+    <Dialog
+      isOpen
+      onClose={onClose}
+      title={initial ? "Editar inversión" : "Nueva inversión"}
+      size="lg"
+      footer={
+        <div className="flex gap-3">
+          <button type="button" onClick={onClose} className="gnome-btn-secondary flex-1">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => onSave(form)}
+            disabled={!isValid}
+            className="gnome-btn-primary flex-1 disabled:opacity-60"
+          >
+            Guardar
           </button>
         </div>
-
+      }
+    >
+      <div className="space-y-4">
         {/* Broker + Type */}
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -307,21 +327,8 @@ function InvestmentModal({
             ⚠️ No se encontró el symbol. No se podrá actualizar el precio automáticamente.
           </p>
         )}
-
-        <div className="flex gap-3 pt-2">
-          <button onClick={onClose} className="gnome-btn-secondary flex-1">
-            Cancelar
-          </button>
-          <button
-            onClick={() => onSave(form)}
-            disabled={!isValid}
-            className="gnome-btn-primary flex-1 disabled:opacity-60"
-          >
-            Guardar
-          </button>
-        </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -387,18 +394,29 @@ function CredentialsModal({
   const hasChanges = iolUser || iolPass || ppiKey || ppiSec;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-modal-backdrop">
-      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative card w-full max-w-md p-6 space-y-5 animate-modal-content">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            Configuración de brokers
-          </h2>
-          <button onClick={onClose} className="text-tertiary hover:text-[var(--text-primary)]">
-            ✕
+    <Dialog
+      isOpen
+      onClose={onClose}
+      title="Configuración de brokers"
+      size="md"
+      closeLabel="Cerrar configuración"
+      footer={
+        <div className="flex gap-3">
+          <button type="button" onClick={onClose} className="gnome-btn-secondary flex-1">
+            Cerrar
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!hasChanges || saving}
+            className="gnome-btn-primary flex-1 disabled:opacity-40"
+          >
+            {saving ? "Guardando..." : "Guardar"}
           </button>
         </div>
-
+      }
+    >
+      <div className="space-y-5">
         {saved && (
           <div className="bg-success/10 border border-success/30 rounded-lg px-3 py-2 text-xs text-success font-medium">
             ✓ Credenciales guardadas correctamente
@@ -412,7 +430,7 @@ function CredentialsModal({
 
         {/* IOL */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-tertiary uppercase tracking-wider">
               InvertirOnline
             </p>
@@ -422,8 +440,10 @@ function CredentialsModal({
               </span>
               {iolOk && (
                 <button
+                  type="button"
                   onClick={() => setConfirmDelete("iol")}
-                  className="text-[10px] px-2 py-0.5 rounded border border-red-300 text-red-600 hover:bg-red-50 transition-colors"
+                  aria-label="Borrar credenciales de InvertirOnline"
+                  className="inline-flex min-h-8 items-center rounded border border-[var(--color-danger)]/30 px-2.5 text-xs font-medium text-[var(--color-danger-text)] transition-colors hover:bg-[var(--color-danger)]/10"
                 >
                   ✕ Borrar
                 </button>
@@ -450,7 +470,7 @@ function CredentialsModal({
 
         {/* PPI */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-tertiary uppercase tracking-wider">
               Portfolio Personal
             </p>
@@ -460,8 +480,10 @@ function CredentialsModal({
               </span>
               {ppiOk && (
                 <button
+                  type="button"
                   onClick={() => setConfirmDelete("ppi")}
-                  className="text-[10px] px-2 py-0.5 rounded border border-red-300 text-red-600 hover:bg-red-50 transition-colors"
+                  aria-label="Borrar credenciales de Portfolio Personal"
+                  className="inline-flex min-h-8 items-center rounded border border-[var(--color-danger)]/30 px-2.5 text-xs font-medium text-[var(--color-danger-text)] transition-colors hover:bg-[var(--color-danger)]/10"
                 >
                   ✕ Borrar
                 </button>
@@ -485,52 +507,41 @@ function CredentialsModal({
             autoComplete="new-password"
           />
         </div>
+      </div>
 
-        <div className="flex gap-3 pt-1">
-          <button onClick={onClose} className="gnome-btn-secondary flex-1">
-            Cerrar
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={!hasChanges || saving}
-            className="gnome-btn-primary flex-1 disabled:opacity-40"
-          >
-            {saving ? "Guardando..." : "Guardar"}
-          </button>
-        </div>
-
-        {/* Delete confirmation dialog */}
-        {confirmDelete && (
-          <div className="absolute inset-0 bg-black/50 rounded-lg flex items-center justify-center z-10">
-            <div className="card p-5 mx-4 max-w-sm space-y-4">
-              <p className="text-sm text-[var(--text-primary)] font-medium">
-                ¿Borrar configuración de {confirmDelete === "iol" ? "IOL" : "PPI"}?
-              </p>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Se eliminarán las credenciales y todos los inversiones de este broker. Esta acción
-                no se puede deshacer.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmDelete(null)}
-                  className="gnome-btn-secondary flex-1"
-                  disabled={saving}
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={() => handleDeleteBroker(confirmDelete)}
-                  className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-medium transition-colors disabled:opacity-40"
-                  disabled={saving}
-                >
-                  {saving ? "Borrando..." : "Borrar todo"}
-                </button>
-              </div>
+      {/* Delete confirmation dialog */}
+      {confirmDelete && (
+        <div className="absolute inset-0 bg-black/50 rounded-lg flex items-center justify-center z-10">
+          <div className="card p-5 mx-4 max-w-sm space-y-4">
+            <p className="text-sm text-[var(--text-primary)] font-medium">
+              ¿Borrar configuración de {confirmDelete === "iol" ? "IOL" : "PPI"}?
+            </p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Se eliminarán las credenciales y todos los inversiones de este broker. Esta acción no
+              se puede deshacer.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(null)}
+                className="gnome-btn-secondary flex-1"
+                disabled={saving}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteBroker(confirmDelete)}
+                className="gnome-btn-danger flex-1"
+                disabled={saving}
+              >
+                {saving ? "Borrando..." : "Borrar todo"}
+              </button>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </Dialog>
   );
 }
 
@@ -655,7 +666,12 @@ export default function InvestmentsPage() {
     return () => clearInterval(timer);
   }, [fetchUsdRateIfNeeded]);
 
-  const { data: investments = [], isLoading } = useQuery({
+  const {
+    data: investments = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["investments"],
     queryFn: () => getInvestments(),
   });
@@ -884,11 +900,24 @@ export default function InvestmentsPage() {
         : { field, dir: "desc" },
     );
 
+  const sortAria = (field: SortField): "ascending" | "descending" | "none" =>
+    sort.field === field ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
+
   // ── USD conversion helper ────────────────────────────────────────────────────
   const toDisplay = useCallback(
     (amount: number, currency: string) => {
       if (!showInUsd || !usdRate || currency === "USD") return formatMoney(amount, currency);
       return formatMoney(amount / usdRate.rate, "USD");
+    },
+    [showInUsd, usdRate],
+  );
+
+  const toDisplayMoney = useCallback(
+    (amount: number, currency: string) => {
+      if (!showInUsd || !usdRate || currency === "USD") {
+        return <Money amount={amount} currency={currency} />;
+      }
+      return <Money amount={amount / usdRate.rate} currency="USD" />;
     },
     [showInUsd, usdRate],
   );
@@ -912,6 +941,7 @@ export default function InvestmentsPage() {
     byType[inv.type || "Otro"] = (byType[inv.type || "Otro"] ?? 0) + v;
   }
   const totalValue = Object.values(byType).reduce((s, v) => s + v, 0);
+  const byTypeEntries = Object.entries(byType).sort((a, b) => b[1] - a[1]);
 
   const brokers = [...new Set(investments.map((i) => i.broker).filter(Boolean))];
 
@@ -946,16 +976,23 @@ export default function InvestmentsPage() {
     );
 
   const SortIcon = ({ field }: { field: SortField }) => {
-    if (sort.field !== field) return <span className="ml-1 text-tertiary">↕</span>;
+    if (sort.field !== field)
+      return (
+        <span aria-hidden="true" className="ml-1 text-tertiary">
+          ↕
+        </span>
+      );
     return (
-      <span className="ml-1 text-[var(--text-primary)]">{sort.dir === "asc" ? "↑" : "↓"}</span>
+      <span aria-hidden="true" className="ml-1 text-[var(--text-primary)]">
+        {sort.dir === "asc" ? "↑" : "↓"}
+      </span>
     );
   };
 
   return (
     <div className="flex flex-col min-h-0 h-full">
-      {/* Header section */}
-      <div className="space-y-6 px-6 pt-6 pb-4">
+      {/* Header: stays visible in every query state */}
+      <div className="px-6 pt-6">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold text-primary">Inversiones</h1>
@@ -1020,277 +1057,332 @@ export default function InvestmentsPage() {
             </button>
           </div>
         </div>
+      </div>
 
-        {/* Hero portfolio value */}
-        <div className="card p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-[var(--text-secondary)] font-medium uppercase tracking-wider mb-1">
-                Valor total del portafolio
-              </p>
-              <p className="text-3xl font-bold text-[var(--text-primary)]">
-                {toDisplay(totalArsValue + totalUsdValue, showInUsd ? "USD" : "ARS")}
-              </p>
-              <p className="text-xs text-[var(--text-secondary)] mt-1">
-                {toDisplay(totalArsValue, "ARS")} + {formatMoney(totalUsdValue, "USD")}
-              </p>
+      {isLoading && investments.length === 0 ? (
+        <PageState
+          state="loading"
+          className="px-6 pb-6 pt-6"
+          skeleton={
+            <div className="space-y-6">
+              <SkeletonCard lines={2} />
+              <SkeletonCard lines={4} />
             </div>
-            <div className="text-right">
-              {(totalArsPnl !== 0 || totalUsdPnl !== 0) && (
-                <p
-                  className={`text-lg font-bold ${
-                    (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
-                      ? totalArsPnl + totalUsdPnl >= 0
-                        ? "text-success"
-                        : "text-danger"
-                      : "text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {toDisplay(totalArsPnl + totalUsdPnl, showInUsd ? "USD" : "ARS")}
+          }
+        />
+      ) : isError && investments.length === 0 ? (
+        <PageState
+          state="error"
+          className="px-6 pb-6 pt-6"
+          onRetry={refetch}
+          errorMessage="No pudimos cargar las inversiones."
+        />
+      ) : investments.length === 0 ? (
+        <PageState
+          state="empty"
+          className="px-6 pb-6 pt-6"
+          emptyTitle="Sin inversiones registradas"
+          emptyDescription="Cargá tu primera operación para empezar a seguir tu cartera."
+          emptyAction={{
+            label: "Agregar tu primera inversión",
+            onClick: () => setEditing(null),
+          }}
+        />
+      ) : (
+        <PageState state="success" className="space-y-6 px-6 pb-6 pt-6">
+          {isError && (
+            <QueryErrorBanner
+              message="No pudimos actualizar las inversiones. Mostramos los últimos datos disponibles."
+              onRetry={refetch}
+            />
+          )}
+
+          {/* Hero portfolio value */}
+          <div className="card p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-[var(--text-secondary)] font-medium uppercase tracking-wider mb-1">
+                  Valor total del portafolio
+                </p>
+                <p className="text-3xl font-bold text-[var(--text-primary)]">
+                  {toDisplay(totalArsValue + totalUsdValue, showInUsd ? "USD" : "ARS")}
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                  {toDisplay(totalArsValue, "ARS")} + {formatMoney(totalUsdValue, "USD")}
+                </p>
+              </div>
+              <div className="text-right">
+                {(totalArsPnl !== 0 || totalUsdPnl !== 0) && (
+                  <p
+                    className={`text-lg font-bold ${
+                      (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
+                        ? totalArsPnl + totalUsdPnl >= 0
+                          ? "text-success"
+                          : "text-danger"
+                        : "text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {toDisplay(totalArsPnl + totalUsdPnl, showInUsd ? "USD" : "ARS")}
+                  </p>
+                )}
+                <p className="text-xs text-[var(--text-secondary)]">P&L total</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Resumen de cartera - GNOME 50 style */}
+          <div className="card p-4">
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs text-[var(--text-secondary)] font-medium uppercase tracking-wider">
+                Resumen de cartera
+              </p>
+              {usdRate && (
+                <p className="text-xs text-[var(--text-tertiary)]">
+                  1 USD = {formatMoney(usdRate.rate, "ARS")}
                 </p>
               )}
-              <p className="text-xs text-[var(--text-secondary)]">P&L total</p>
             </div>
-          </div>
-        </div>
 
-        {/* Resumen de cartera - GNOME 50 style */}
-        <div className="card p-4">
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-xs text-[var(--text-secondary)] font-medium uppercase tracking-wider">
-              Resumen de cartera
-            </p>
-            {usdRate && (
-              <p className="text-xs text-[var(--text-tertiary)]">
-                1 USD = {formatMoney(usdRate.rate, "ARS")}
-              </p>
-            )}
-          </div>
-
-          {/* Broker pills + TOTAL */}
-          <div className="flex items-center justify-between gap-2 mb-3">
-            {/* Broker pills */}
-            <div className="flex flex-wrap items-center gap-1">
-              {brokerData.map((b) => {
-                const isSelected = brokerFilter === b.broker;
-                const isOpen = brokerDropdownOpen === b.broker;
-                return (
-                  <div key={b.broker} className="relative" data-broker-dropdown>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isSelected) {
-                          setBrokerFilter(null);
-                        } else {
-                          setBrokerFilter(b.broker);
-                        }
-                      }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                        isSelected
-                          ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                          : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:bg-[var(--color-base)]"
-                      }`}
-                    >
-                      <span>{isSelected ? "●" : "○"}</span>
-                      <span>{b.broker}</span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setBrokerDropdownOpen(isOpen ? null : b.broker);
-                        }}
-                        className="ml-0.5 text-xs hover:opacity-70"
+            {/* Broker pills + TOTAL */}
+            <div className="flex items-center justify-between gap-2 mb-3">
+              {/* Broker pills */}
+              <div className="flex flex-wrap items-center gap-1">
+                {brokerData.map((b) => {
+                  const isSelected = brokerFilter === b.broker;
+                  const isOpen = brokerDropdownOpen === b.broker;
+                  return (
+                    <div key={b.broker} className="relative" data-broker-dropdown>
+                      <div
+                        className={`flex items-center rounded-full text-sm font-medium transition-all ${
+                          isSelected
+                            ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                            : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:bg-[var(--color-base)]"
+                        }`}
                       >
-                        ▼
-                      </button>
-                    </button>
-                    {/* Dropdown */}
-                    {isOpen && (
-                      <div className="absolute top-full left-0 mt-1 w-48 bg-[var(--color-surface)] border border-[var(--border-color)] rounded-lg shadow-lg py-1 z-20">
                         <button
-                          onClick={() => {
-                            setBrokerDropdownOpen(null);
-                            setEditing(null);
-                          }}
-                          className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2"
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setBrokerFilter(isSelected ? null : b.broker)}
+                          className="flex items-center gap-1.5 rounded-l-full py-1.5 pl-3 pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
                         >
-                          <span className="text-[var(--text-tertiary)]">+</span> Agregar inversión
+                          <span aria-hidden="true">{isSelected ? "●" : "○"}</span>
+                          <span>{b.broker}</span>
                         </button>
-                        {(b.broker === "InvertirOnline" || b.broker === "Portfolio Personal") && (
+                        <button
+                          type="button"
+                          aria-label={`Opciones de ${b.broker}`}
+                          aria-expanded={isOpen}
+                          onClick={() => setBrokerDropdownOpen(isOpen ? null : b.broker)}
+                          className="rounded-r-full py-1.5 pl-0.5 pr-3 text-xs hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                        >
+                          ▼
+                        </button>
+                      </div>
+                      {/* Dropdown */}
+                      {isOpen && (
+                        <div className="absolute top-full left-0 mt-1 w-48 bg-[var(--color-surface)] border border-[var(--border-color)] rounded-lg shadow-lg py-1 z-20">
                           <button
                             onClick={() => {
                               setBrokerDropdownOpen(null);
-                              setShowCreds(true);
+                              setEditing(null);
                             }}
                             className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2"
                           >
-                            <span className="text-[var(--text-tertiary)]">⚙</span> Configurar
+                            <span className="text-[var(--text-tertiary)]">+</span> Agregar inversión
                           </button>
-                        )}
-                        <button
-                          onClick={() => {
-                            setBrokerDropdownOpen(null);
-                            if (
-                              b.broker === "InvertirOnline" ||
-                              b.broker === "Portfolio Personal"
-                            ) {
-                              syncBrokerMut.mutate(b.broker);
-                            } else {
-                              syncAllMut.mutate();
-                            }
-                          }}
-                          disabled={syncAllMut.isPending || syncBrokerMut.isPending}
-                          className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2 disabled:opacity-50"
-                        >
-                          <span className="text-[var(--text-tertiary)]">↻</span> Sincronizar
-                        </button>
-                        <div className="border-t border-[var(--border-color)] my-1" />
-                        <div className="px-3 py-2 text-xs text-[var(--text-tertiary)]">
-                          <p className="font-medium text-[var(--text-secondary)] mb-1">
-                            Saldo disponible
-                          </p>
-                          {cashBalances?.iol.configured && b.broker === "InvertirOnline" && (
-                            <p>
-                              ARS:{" "}
-                              {cashBalances.iol.ars !== null
-                                ? formatMoney(cashBalances.iol.ars, "ARS")
-                                : "—"}{" "}
-                              | USD:{" "}
-                              {cashBalances.iol.usd !== null
-                                ? formatMoney(cashBalances.iol.usd, "USD")
-                                : "—"}
+                          {(b.broker === "InvertirOnline" || b.broker === "Portfolio Personal") && (
+                            <button
+                              onClick={() => {
+                                setBrokerDropdownOpen(null);
+                                setShowCreds(true);
+                              }}
+                              className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2"
+                            >
+                              <span className="text-[var(--text-tertiary)]">⚙</span> Configurar
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              setBrokerDropdownOpen(null);
+                              if (
+                                b.broker === "InvertirOnline" ||
+                                b.broker === "Portfolio Personal"
+                              ) {
+                                syncBrokerMut.mutate(b.broker);
+                              } else {
+                                syncAllMut.mutate();
+                              }
+                            }}
+                            disabled={syncAllMut.isPending || syncBrokerMut.isPending}
+                            className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2 disabled:opacity-50"
+                          >
+                            <span className="text-[var(--text-tertiary)]">↻</span> Sincronizar
+                          </button>
+                          <div className="border-t border-[var(--border-color)] my-1" />
+                          <div className="px-3 py-2 text-xs text-[var(--text-tertiary)]">
+                            <p className="font-medium text-[var(--text-secondary)] mb-1">
+                              Saldo disponible
                             </p>
-                          )}
-                          {cashBalances?.ppi.configured && b.broker === "Portfolio Personal" && (
-                            <p>
-                              ARS:{" "}
-                              {cashBalances.ppi.ars !== null
-                                ? formatMoney(cashBalances.ppi.ars, "ARS")
-                                : "—"}{" "}
-                              | USD:{" "}
-                              {cashBalances.ppi.usd !== null
-                                ? formatMoney(cashBalances.ppi.usd, "USD")
-                                : "—"}
-                            </p>
-                          )}
-                          {b.broker !== "InvertirOnline" && b.broker !== "Portfolio Personal" && (
-                            <p className="text-[var(--text-tertiary)]">No disponible</p>
-                          )}
+                            {cashBalances?.iol.configured && b.broker === "InvertirOnline" && (
+                              <p>
+                                ARS:{" "}
+                                {cashBalances.iol.ars !== null
+                                  ? formatMoney(cashBalances.iol.ars, "ARS")
+                                  : "—"}{" "}
+                                | USD:{" "}
+                                {cashBalances.iol.usd !== null
+                                  ? formatMoney(cashBalances.iol.usd, "USD")
+                                  : "—"}
+                              </p>
+                            )}
+                            {cashBalances?.ppi.configured && b.broker === "Portfolio Personal" && (
+                              <p>
+                                ARS:{" "}
+                                {cashBalances.ppi.ars !== null
+                                  ? formatMoney(cashBalances.ppi.ars, "ARS")
+                                  : "—"}{" "}
+                                | USD:{" "}
+                                {cashBalances.ppi.usd !== null
+                                  ? formatMoney(cashBalances.ppi.usd, "USD")
+                                  : "—"}
+                              </p>
+                            )}
+                            {b.broker !== "InvertirOnline" && b.broker !== "Portfolio Personal" && (
+                              <p className="text-[var(--text-tertiary)]">No disponible</p>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
-            {/* TOTAL - right side, info only, clickeable to clear filter */}
-            <div className="flex-shrink-0">
-              <button
-                onClick={() => {
-                  setBrokerFilter(null);
-                  setBrokerDropdownOpen(null);
-                }}
-                className={`flex flex-col items-end px-3 py-1.5 rounded-lg transition-all ${
-                  brokerFilter === null ? "bg-transparent" : "hover:bg-[var(--color-base-alt)]"
-                }`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-[var(--text-tertiary)] uppercase">Total</span>
-                  {brokerFilter !== null && (
-                    <span className="text-[10px] text-[var(--color-primary)]">●</span>
-                  )}
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-lg font-bold text-[var(--text-primary)]">
-                    {toDisplay(totalArsValue, "ARS")}
-                  </span>
-                  <span className="text-xs text-[var(--text-tertiary)]">ARS</span>
-                </div>
-                <div
-                  className={`text-xs font-medium ${
-                    (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
-                      ? totalArsPnl + totalUsdPnl >= 0
-                        ? "text-success"
-                        : "text-danger"
-                      : "text-[var(--text-secondary)]"
+              {/* TOTAL - right side, info only, clickeable to clear filter */}
+              <div className="flex-shrink-0">
+                <button
+                  onClick={() => {
+                    setBrokerFilter(null);
+                    setBrokerDropdownOpen(null);
+                  }}
+                  className={`flex flex-col items-end px-3 py-1.5 rounded-lg transition-all ${
+                    brokerFilter === null ? "bg-transparent" : "hover:bg-[var(--color-base-alt)]"
                   }`}
                 >
-                  {toDisplay(totalArsPnl, "ARS")} + {formatMoney(totalUsdPnl, "USD")} P&L
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Info del broker seleccionado debajo */}
-          {brokerFilter &&
-            (() => {
-              const b = brokerData.find((x) => x.broker === brokerFilter);
-              if (!b) return null;
-              const arsCost = b.arsValue - b.arsPnl;
-              const arsPnlPct = arsCost > 0 ? (b.arsPnl / arsCost) * 100 : 0;
-              return (
-                <div className="flex items-center gap-4 px-2 py-2 bg-[var(--color-base-alt)] rounded-lg">
-                  <div>
-                    <p className="text-[10px] text-[var(--text-tertiary)] uppercase">Valor ARS</p>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {toDisplay(b.arsValue, "ARS")}
-                    </p>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-[var(--text-tertiary)] uppercase">Total</span>
+                    {brokerFilter !== null && (
+                      <span aria-hidden="true" className="text-xs text-[var(--color-primary)]">
+                        ●
+                      </span>
+                    )}
                   </div>
-                  {b.usdValue > 0 && (
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-lg font-bold text-[var(--text-primary)]">
+                      {toDisplay(totalArsValue, "ARS")}
+                    </span>
+                    <span className="text-xs text-[var(--text-tertiary)]">ARS</span>
+                  </div>
+                  <div
+                    className={`text-xs font-medium ${
+                      (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
+                        ? totalArsPnl + totalUsdPnl >= 0
+                          ? "text-success"
+                          : "text-danger"
+                        : "text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {toDisplay(totalArsPnl, "ARS")} + {formatMoney(totalUsdPnl, "USD")} P&L
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Info del broker seleccionado debajo */}
+            {brokerFilter &&
+              (() => {
+                const b = brokerData.find((x) => x.broker === brokerFilter);
+                if (!b) return null;
+                const arsCost = b.arsValue - b.arsPnl;
+                const arsPnlPct = arsCost > 0 ? (b.arsPnl / arsCost) * 100 : 0;
+                return (
+                  <div className="flex flex-wrap items-center gap-4 px-2 py-2 bg-[var(--color-base-alt)] rounded-lg">
                     <div>
-                      <p className="text-[10px] text-[var(--text-tertiary)] uppercase">Valor USD</p>
+                      <p className="text-xs text-[var(--text-tertiary)] uppercase">Valor ARS</p>
                       <p className="text-sm font-semibold text-[var(--text-primary)]">
-                        {formatMoney(b.usdValue, "USD")}
+                        {toDisplayMoney(b.arsValue, "ARS")}
                       </p>
                     </div>
-                  )}
-                  <div>
-                    <p className="text-[10px] text-[var(--text-tertiary)] uppercase">P&L</p>
-                    <p
-                      className={`text-sm font-semibold ${
-                        b.arsPnl >= 0 ? "text-success" : "text-danger"
-                      }`}
-                    >
-                      {b.arsPnl >= 0 ? "+" : ""}
-                      {toDisplay(b.arsPnl, "ARS")} ({arsPnlPct >= 0 ? "+" : ""}
-                      {arsPnlPct.toFixed(1)}%)
-                    </p>
+                    {b.usdValue > 0 && (
+                      <div>
+                        <p className="text-xs text-[var(--text-tertiary)] uppercase">Valor USD</p>
+                        <p className="text-sm font-semibold text-[var(--text-primary)]">
+                          <Money amount={b.usdValue} currency="USD" />
+                        </p>
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-xs text-[var(--text-tertiary)] uppercase">P&L</p>
+                      <p
+                        className={`text-sm font-semibold ${
+                          b.arsPnl >= 0 ? "text-success" : "text-danger"
+                        }`}
+                      >
+                        {b.arsPnl >= 0 ? "+" : ""}
+                        {toDisplayMoney(b.arsPnl, "ARS")} ({arsPnlPct >= 0 ? "+" : ""}
+                        {arsPnlPct.toFixed(1)}%)
+                      </p>
+                    </div>
                   </div>
-                </div>
-              );
-            })()}
-        </div>
+                );
+              })()}
+          </div>
 
-        {/* Composición — bar chart */}
-        {totalValue > 0 && (
-          <div className="card p-4">
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-xs text-tertiary font-medium uppercase tracking-wider">
-                Composición por tipo
-              </p>
-              {typeFilter && (
-                <button
-                  onClick={() => setTypeFilter(null)}
-                  className="text-xs text-secondary hover:text-[var(--text-primary)]"
-                >
-                  × {typeFilter}
-                </button>
-              )}
-            </div>
-            <div className="space-y-2.5">
-              {Object.entries(byType)
-                .sort((a, b) => b[1] - a[1])
-                .map(([type, val]) => {
+          {/* Composición — bar chart */}
+          {totalValue > 0 && (
+            <div className="card p-4">
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-xs text-tertiary font-medium uppercase tracking-wider">
+                  Composición por tipo
+                </p>
+                {typeFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setTypeFilter(null)}
+                    className="text-xs text-secondary hover:text-[var(--text-primary)]"
+                  >
+                    × {typeFilter}
+                  </button>
+                )}
+              </div>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-[var(--text-secondary)]">Tipo:</span>
+                {byTypeEntries.map(([type]) => (
+                  <FilterChip
+                    key={type}
+                    size="sm"
+                    selected={typeFilter === type}
+                    dotColor={TYPE_COLORS[type] || "#94a3b8"}
+                    onClick={() => setTypeFilter(typeFilter === type ? null : type)}
+                  >
+                    {type}
+                  </FilterChip>
+                ))}
+              </div>
+              <div className="space-y-2.5">
+                {byTypeEntries.map(([type, val]) => {
                   const pctVal = (val / totalValue) * 100;
                   const color = TYPE_COLORS[type] || "#94a3b8";
                   const active = typeFilter === type;
                   return (
-                    <div
+                    <button
                       key={type}
-                      className={`flex items-center gap-3 rounded cursor-pointer px-1 py-0.5 transition-colors ${
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setTypeFilter(active ? null : type)}
+                      className={`flex w-full items-center gap-3 rounded px-1 py-0.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${
                         active ? "bg-base-alt" : "hover:bg-base-alt"
                       }`}
-                      onClick={() => setTypeFilter(active ? null : type)}
                     >
                       <span className="text-xs text-tertiary w-20 flex-shrink-0 text-right">
                         {type}
@@ -1309,201 +1401,238 @@ export default function InvestmentsPage() {
                         {pctVal.toFixed(1)}%
                       </span>
                       <span className="text-xs text-tertiary w-32 flex-shrink-0 text-right hidden sm:block">
-                        {toDisplay(val, "ARS")}
+                        {toDisplayMoney(val, "ARS")}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Person filter chips */}
-        {persons.length > 1 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs text-[var(--text-secondary)]">Persona:</span>
-            {persons.map((p) => (
-              <button
-                key={p}
-                onClick={() => setPersonFilter(personFilter === p ? null : p)}
-                className={`text-xs px-2.5 py-1 rounded-full border transition-all ${
-                  personFilter === p
-                    ? "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-[var(--color-primary)]"
-                    : "bg-transparent text-[var(--text-secondary)] border-[var(--border-color)] hover:bg-[var(--color-base-alt)]"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+          {/* Person filter chips */}
+          {persons.length > 1 && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs text-[var(--text-secondary)]">Persona:</span>
+              {persons.map((p) => (
+                <FilterChip
+                  key={p}
+                  size="sm"
+                  selected={personFilter === p}
+                  onClick={() => setPersonFilter(personFilter === p ? null : p)}
+                >
+                  {p}
+                </FilterChip>
+              ))}
+            </div>
+          )}
 
-      {/* Table area */}
-      <div className="px-6 pb-6 pt-4">
-        {/* Holdings table */}
-        <div className="card flex flex-col">
-          <div className="overflow-y-auto overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-[var(--color-surface)] border-b border-[var(--border-color)] sticky top-0 z-10 flex-none">
-                <tr>
-                  <th
-                    className="px-3 py-3 text-left text-secondary font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap"
-                    onClick={() => toggleSort("name")}
-                  >
-                    Activo <SortIcon field="name" />
-                  </th>
-                  <th
-                    className="px-2 py-3 text-left text-secondary font-medium cursor-pointer hover:text-[var(--text-primary)]"
-                    onClick={() => toggleSort("type")}
-                  >
-                    Tipo <SortIcon field="type" />
-                  </th>
-                  <th
-                    className="px-2 py-3 text-left text-secondary font-medium cursor-pointer hover:text-[var(--text-primary)]"
-                    onClick={() => toggleSort("broker")}
-                  >
-                    Broker <SortIcon field="broker" />
-                  </th>
-                  <th className="px-2 py-3 text-right text-secondary font-medium whitespace-nowrap">
-                    Precio actual
-                  </th>
-                  <th
-                    className="px-2 py-3 text-right text-secondary font-medium cursor-pointer hover:text-[var(--text-primary)] whitespace-nowrap"
-                    onClick={() => toggleSort("current_value")}
-                  >
-                    Valor actual <SortIcon field="current_value" />
-                  </th>
-                  <th
-                    className="px-2 py-3 text-right text-secondary font-medium cursor-pointer hover:text-[var(--text-primary)]"
-                    onClick={() => toggleSort("pnl")}
-                  >
-                    P&L <SortIcon field="pnl" />
-                  </th>
-                  <th className="px-1 py-3 text-center text-secondary font-medium w-16">Acc.</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-color">
-                {isLoading ? (
+          {/* Holdings table */}
+          <div className="card flex flex-col">
+            <div className="overflow-y-auto overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[var(--color-surface)] border-b border-[var(--border-color)] sticky top-0 z-10 flex-none">
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-tertiary">
-                      Cargando...
-                    </td>
-                  </tr>
-                ) : sorted.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-10 text-center">
-                      <p className="text-tertiary mb-3">Sin inversiones registradas</p>
-                      <button
-                        onClick={() => setEditing(null)}
-                        className="text-xs px-4 py-2 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:brightness-110 active:scale-95 transition-all font-medium"
-                      >
-                        Agregar tu primera inversión
-                      </button>
-                    </td>
-                  </tr>
-                ) : (
-                  sorted.map((inv, idx) => (
-                    <tr
-                      key={inv.ticker || inv.name || idx}
-                      className="hover:bg-base-alt/30 transition-colors"
+                    <th
+                      scope="col"
+                      aria-sort={sortAria("name")}
+                      className="px-3 py-3 text-left text-secondary font-medium whitespace-nowrap"
                     >
-                      <td
-                        className="px-3 py-3 cursor-pointer"
-                        onClick={() => {
-                          setViewing(inv.investments[0]);
-                          setViewingAggregated(inv);
-                        }}
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("name")}
+                        className="font-medium hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
                       >
-                        <div>
-                          {inv.ticker && (
-                            <span className="text-xs font-bold font-mono text-[var(--text-primary)] mr-2">
-                              {inv.ticker}
-                            </span>
-                          )}
-                          <span className="text-[var(--text-primary)] font-medium">
-                            {inv.name || "—"}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-2 py-3">
-                        <span
-                          className="px-2 py-0.5 rounded text-xs font-medium"
-                          style={{
-                            backgroundColor: (TYPE_COLORS[inv.type] || "#94a3b8") + "20",
-                            color: TYPE_COLORS[inv.type] || "#94a3b8",
-                          }}
+                        Activo <SortIcon field="name" />
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={sortAria("type")}
+                      className="px-2 py-3 text-left text-secondary font-medium"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("type")}
+                        className="font-medium hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                      >
+                        Tipo <SortIcon field="type" />
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={sortAria("broker")}
+                      className="px-2 py-3 text-left text-secondary font-medium"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("broker")}
+                        className="font-medium hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                      >
+                        Broker <SortIcon field="broker" />
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-2 py-3 text-right text-secondary font-medium whitespace-nowrap"
+                    >
+                      Precio actual
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={sortAria("current_value")}
+                      className="px-2 py-3 text-right text-secondary font-medium whitespace-nowrap"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("current_value")}
+                        className="font-medium hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                      >
+                        Valor actual <SortIcon field="current_value" />
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={sortAria("pnl")}
+                      className="px-2 py-3 text-right text-secondary font-medium"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("pnl")}
+                        className="font-medium hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                      >
+                        P&L <SortIcon field="pnl" />
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-1 py-3 text-center text-secondary font-medium w-16"
+                    >
+                      Acc.
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-color">
+                  {sorted.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center">
+                        <p className="text-tertiary mb-3">Sin inversiones registradas</p>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(null)}
+                          className="text-xs px-4 py-2 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:brightness-110 active:scale-95 transition-all font-medium"
                         >
-                          {inv.type || "—"}
-                        </span>
-                      </td>
-                      <td className="px-2 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {inv.user_name && (
-                            <span className="inline-block px-1.5 py-0.5 rounded text-xs bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
-                              {inv.user_name}
-                            </span>
-                          )}
-                          {inv.brokers.map((b) => (
-                            <span
-                              key={b}
-                              className="inline-block px-1.5 py-0.5 rounded text-xs bg-base-alt text-tertiary"
-                            >
-                              {b}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-2 py-3 text-right text-secondary text-sm">
-                        {inv.current_price !== null
-                          ? toDisplay(inv.current_price, inv.currency)
-                          : "—"}
-                      </td>
-                      <td className="px-2 py-3 text-right font-semibold text-[var(--text-primary)]">
-                        {inv.current_value !== null ? (
-                          toDisplay(inv.current_value, inv.currency)
-                        ) : (
-                          <span className="text-tertiary font-normal">—</span>
-                        )}
-                      </td>
-                      <td className="px-2 py-3 text-right">
-                        <PnlChip
-                          pnl={inv.pnl}
-                          pnl_pct={inv.pnl_pct}
-                          currency={inv.currency}
-                          showInUsd={showInUsd}
-                          usdRate={usdRate ?? undefined}
-                        />
-                      </td>
-                      <td className="px-1 py-3">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            onClick={() => setEditing(inv.investments[0])}
-                            className="text-[var(--text-primary)] hover:brightness-110 p-1"
-                          >
-                            ✏️
-                          </button>
-                          <button
-                            onClick={() => setDeleteConfirmId(inv.investments[0].id)}
-                            className="text-danger hover:brightness-110 p-1"
-                          >
-                            🗑️
-                          </button>
-                        </div>
+                          Agregar tu primera inversión
+                        </button>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    sorted.map((inv, idx) => (
+                      <tr
+                        key={inv.ticker || inv.name || idx}
+                        className="hover:bg-base-alt/30 transition-colors"
+                      >
+                        <td
+                          className="px-3 py-3 cursor-pointer"
+                          onClick={() => {
+                            setViewing(inv.investments[0]);
+                            setViewingAggregated(inv);
+                          }}
+                        >
+                          <div>
+                            {inv.ticker && (
+                              <span className="text-xs font-bold font-mono text-[var(--text-primary)] mr-2">
+                                {inv.ticker}
+                              </span>
+                            )}
+                            <span className="text-[var(--text-primary)] font-medium">
+                              {inv.name || "—"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-2 py-3">
+                          <span
+                            className="px-2 py-0.5 rounded text-xs font-medium"
+                            style={{
+                              backgroundColor: (TYPE_COLORS[inv.type] || "#94a3b8") + "20",
+                              color: TYPE_COLORS[inv.type] || "#94a3b8",
+                            }}
+                          >
+                            {inv.type || "—"}
+                          </span>
+                        </td>
+                        <td className="px-2 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {inv.user_name && (
+                              <span className="inline-block px-1.5 py-0.5 rounded text-xs bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
+                                {inv.user_name}
+                              </span>
+                            )}
+                            {inv.brokers.map((b) => (
+                              <span
+                                key={b}
+                                className="inline-block px-1.5 py-0.5 rounded text-xs bg-base-alt text-tertiary"
+                              >
+                                {b}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-2 py-3 text-right text-secondary text-sm">
+                          {inv.current_price !== null
+                            ? toDisplayMoney(inv.current_price, inv.currency)
+                            : "—"}
+                        </td>
+                        <td className="px-2 py-3 text-right font-semibold text-[var(--text-primary)]">
+                          {inv.current_value !== null ? (
+                            toDisplayMoney(inv.current_value, inv.currency)
+                          ) : (
+                            <span className="text-tertiary font-normal">—</span>
+                          )}
+                        </td>
+                        <td className="px-2 py-3 text-right">
+                          <PnlChip
+                            pnl={inv.pnl}
+                            pnl_pct={inv.pnl_pct}
+                            currency={inv.currency}
+                            showInUsd={showInUsd}
+                            usdRate={usdRate ?? undefined}
+                          />
+                        </td>
+                        <td className="px-1 py-3">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditing(inv.investments[0])}
+                              aria-label={`Editar ${inv.ticker || inv.name}`}
+                              className="inline-flex h-8 w-8 items-center justify-center text-[var(--text-primary)] hover:brightness-110"
+                            >
+                              ✏️
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteConfirmId(inv.investments[0].id)}
+                              aria-label={`Eliminar ${inv.ticker || inv.name}`}
+                              className="inline-flex h-8 w-8 items-center justify-center text-[var(--color-danger-text)] hover:brightness-110"
+                            >
+                              🗑️
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-        {sorted.length > 0 && (
-          <div className="flex-shrink-0 px-4 py-2 border-t border-border-color text-xs text-tertiary text-right">
-            {sorted.length} posiciones
-          </div>
-        )}
-      </div>
+          {sorted.length > 0 && (
+            <div className="flex-shrink-0 px-4 py-2 border-t border-border-color text-xs text-tertiary text-right">
+              {sorted.length} posiciones
+            </div>
+          )}
+        </PageState>
+      )}
 
       {editing !== undefined && (
         <InvestmentModal

@@ -3,6 +3,7 @@ import { DetailModal } from "./DetailModal";
 import { getInvestmentHistory } from "../api/client";
 import type { Investment } from "../types";
 import { formatMoney } from "../utils/format";
+import Money from "./ui/Money";
 
 interface InvestmentDetailModalProps {
   isOpen: boolean;
@@ -47,8 +48,8 @@ function EvolutionRow({
     <div className="flex items-center justify-between py-1.5">
       <span className="text-xs text-[var(--text-tertiary)]">{label}</span>
       <div className="flex items-center gap-2">
-        <span className="text-xs text-[var(--text-primary)] font-medium">
-          {formatMoney(price, currency)}
+        <span className="text-[var(--text-primary)] font-medium">
+          <Money amount={price} currency={currency} />
         </span>
         <span className={`text-xs font-medium ${isPositive ? "text-success" : "text-danger"}`}>
           {isPositive ? "+" : ""}
@@ -259,9 +260,11 @@ export function InvestmentDetailModal({
             <div className="mt-4">
               <p className="text-[var(--text-tertiary)] text-xs uppercase mb-2">
                 Evolución (vs precio actual{" "}
-                {investment.current_price !== null
-                  ? formatMoney(investment.current_price, currency)
-                  : "—"}
+                {investment.current_price !== null ? (
+                  <Money amount={investment.current_price} currency={currency} />
+                ) : (
+                  "—"
+                )}
                 )
               </p>
               {loading ? (
@@ -296,9 +299,11 @@ export function InvestmentDetailModal({
           <div className="border-t border-[var(--border-color)] pt-3">
             <p className="text-[var(--text-tertiary)] text-xs uppercase mb-2">
               Evolución (vs precio actual{" "}
-              {investment.current_price !== null
-                ? formatMoney(investment.current_price, currency)
-                : "—"}
+              {investment.current_price !== null ? (
+                <Money amount={investment.current_price} currency={currency} />
+              ) : (
+                "—"
+              )}
               )
             </p>
             {loading ? (

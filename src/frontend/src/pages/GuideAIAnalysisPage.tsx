@@ -212,13 +212,13 @@ export default function GuideAIAnalysisPage() {
               </p>
               <div className="space-y-2">
                 <div className="flex gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center text-[10px] font-bold text-[var(--color-primary)]">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center text-xs font-bold text-[var(--color-primary)]">
                     V
                   </span>
                   <p className="text-xs">"¿Cuánto gasté en supermercado este mes?"</p>
                 </div>
                 <div className="flex gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success)]/10 flex items-center justify-center text-[10px]">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success)]/10 flex items-center justify-center text-xs">
                     🤖
                   </span>
                   <p className="text-xs">
@@ -236,13 +236,13 @@ export default function GuideAIAnalysisPage() {
               </p>
               <div className="space-y-2">
                 <div className="flex gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center text-[10px] font-bold text-[var(--color-primary)]">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center text-xs font-bold text-[var(--color-primary)]">
                     V
                   </span>
                   <p className="text-xs">"¿Cómo vienen mis gastos comparado con el mes pasado?"</p>
                 </div>
                 <div className="flex gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success)]/10 flex items-center justify-center text-[10px]">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success)]/10 flex items-center justify-center text-xs">
                     🤖
                   </span>
                   <p className="text-xs">
@@ -258,13 +258,13 @@ export default function GuideAIAnalysisPage() {
               <p className="text-xs font-semibold text-[var(--text-primary)]">Ejemplo 3: Consejo</p>
               <div className="space-y-2">
                 <div className="flex gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center text-[10px] font-bold text-[var(--color-primary)]">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center text-xs font-bold text-[var(--color-primary)]">
                     V
                   </span>
                   <p className="text-xs">"¿Dónde podría ahorrar?"</p>
                 </div>
                 <div className="flex gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success)]/10 flex items-center justify-center text-[10px]">
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-[var(--color-success)]/10 flex items-center justify-center text-xs">
                     🤖
                   </span>
                   <p className="text-xs">

@@ -114,7 +114,7 @@ export default function QuickSummary() {
   const expenses = monthExpenses.filter((e) => !e.is_income);
 
   const kpiBtn = (kpi: KpiSelection) =>
-    `rounded-xl p-3 flex items-center gap-3 cursor-pointer active:scale-[0.97] transition-all ${
+    `min-w-0 rounded-xl p-3 text-left cursor-pointer active:scale-[0.97] transition-all ${
       selectedKpi === kpi
         ? "border-2 border-[var(--color-primary)] bg-[var(--color-primary)]/10"
         : "border border-[var(--border-color)]"
@@ -132,32 +132,42 @@ export default function QuickSummary() {
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-3">
         <button type="button" className={kpiBtn("gasto")} onClick={() => setSelectedKpi("gasto")}>
-          <SymbolicIcon name="card" size={20} className="flex-shrink-0 opacity-60" />
-          <div className="min-w-0">
-            <div className="text-[10px] text-[var(--text-tertiary)]">Gasto mes</div>
-            <div className="text-base font-bold truncate text-[var(--text-primary)]">
-              {formatMoney(arsTotal, "ARS")}
-            </div>
-            {usdTotal > 0 && (
-              <div className="text-[10px] opacity-60">+ {formatMoney(usdTotal, "USD")}</div>
-            )}
+          <div className="flex items-center gap-2 text-[var(--text-tertiary)]">
+            <SymbolicIcon name="card" size={18} className="flex-shrink-0 opacity-60" />
+            <span className="text-xs">Gasto mes</span>
           </div>
+          <div
+            className="mt-1 text-base font-bold truncate text-[var(--text-primary)] tabular-nums"
+            title={formatMoney(arsTotal, "ARS")}
+          >
+            {formatMoney(arsTotal, "ARS")}
+          </div>
+          {usdTotal > 0 && (
+            <div
+              className="text-sm text-[var(--text-tertiary)] truncate tabular-nums"
+              title={formatMoney(usdTotal, "USD")}
+            >
+              + {formatMoney(usdTotal, "USD")}
+            </div>
+          )}
         </button>
         <button
           type="button"
           className={kpiBtn("comparativa")}
           onClick={() => setSelectedKpi("comparativa")}
         >
-          <SymbolicIcon
-            name="chart-bar"
-            size={20}
-            className="text-[var(--text-tertiary)] flex-shrink-0"
-          />
-          <div className="min-w-0">
-            <div className="text-[10px] text-[var(--text-secondary)]">
+          <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+            <SymbolicIcon
+              name="chart-bar"
+              size={18}
+              className="text-[var(--text-tertiary)] flex-shrink-0"
+            />
+            <span className="text-xs leading-snug">
               {useMtd ? "vs mismo día mes ant." : "vs mes anterior"}
-            </div>
-            <div className={`text-base font-bold truncate ${momClass}`}>{momLabel}</div>
+            </span>
+          </div>
+          <div className={`mt-1 text-base font-bold truncate tabular-nums ${momClass}`}>
+            {momLabel}
           </div>
         </button>
       </div>
@@ -167,10 +177,10 @@ export default function QuickSummary() {
         /* Category comparison panel */
         catComparison.length > 0 && (
           <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-3">
-            <div className="text-[10px] font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
+            <div className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
               Comparativa por categoría
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {catComparison.map((cat) => {
                 const isUp = cat.changePct > 0;
                 const isNeutral = Math.abs(cat.changePct) < 1;
@@ -181,30 +191,49 @@ export default function QuickSummary() {
                     : "var(--gnome-green-5)";
 
                 return (
-                  <div key={cat.id} className="flex items-center gap-2">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: cat.color }}
-                    />
-                    <span className="text-[11px] text-[var(--text-primary)] font-medium flex-1 truncate">
-                      {toUpperCase(cat.name)}
-                    </span>
-                    <span className="text-[11px] text-[var(--text-secondary)] text-right w-16">
-                      {formatMoney(cat.current, "ARS")}
-                    </span>
-                    <span className="text-[10px] text-[var(--text-tertiary)] text-right w-14">
-                      {cat.previous > 0 ? formatMoney(cat.previous, "ARS") : "—"}
-                    </span>
-                    <span
-                      className="text-[11px] font-semibold text-right w-12"
-                      style={{ color: arrowColor }}
-                    >
-                      {isNeutral
-                        ? "≈"
-                        : isUp
-                          ? `↑${Math.abs(Math.round(cat.changePct))}%`
-                          : `↓${Math.abs(Math.round(cat.changePct))}%`}
-                    </span>
+                  <div key={cat.id} className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: cat.color }}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className="text-xs text-[var(--text-primary)] font-medium flex-1 min-w-0 truncate"
+                        title={toUpperCase(cat.name)}
+                      >
+                        {toUpperCase(cat.name)}
+                      </span>
+                      <span
+                        className="text-xs font-semibold text-right tabular-nums"
+                        style={{ color: arrowColor }}
+                      >
+                        {isNeutral
+                          ? "≈"
+                          : isUp
+                            ? `↑${Math.abs(Math.round(cat.changePct))}%`
+                            : `↓${Math.abs(Math.round(cat.changePct))}%`}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pl-[18px]">
+                      <span
+                        className="text-sm font-semibold text-[var(--text-primary)] tabular-nums"
+                        title={formatMoney(cat.current, "ARS")}
+                      >
+                        {formatMoney(cat.current, "ARS")}
+                      </span>
+                      <span
+                        className="text-sm text-[var(--text-secondary)] tabular-nums min-w-0 truncate"
+                        title={
+                          cat.previous > 0
+                            ? `Antes: ${formatMoney(cat.previous, "ARS")}`
+                            : "Sin datos del mes anterior"
+                        }
+                      >
+                        <span className="text-xs text-[var(--text-tertiary)]">antes </span>
+                        {cat.previous > 0 ? formatMoney(cat.previous, "ARS") : "—"}
+                      </span>
+                    </div>
                   </div>
                 );
               })}
@@ -217,7 +246,7 @@ export default function QuickSummary() {
           {/* Top categories */}
           {topCats.length > 0 && (
             <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-4">
-              <div className="text-[11px] font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
+              <div className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
                 Top Categorías
               </div>
               <div className="space-y-2.5">
@@ -230,10 +259,13 @@ export default function QuickSummary() {
                       className="w-3 h-3 rounded-full flex-shrink-0"
                       style={{ backgroundColor: cat.category_color || "#6b7280" }}
                     />
-                    <span className="text-xs text-[var(--text-primary)] font-medium w-16 truncate">
+                    <span
+                      className="text-xs text-[var(--text-primary)] font-medium flex-1 min-w-0 truncate"
+                      title={toUpperCase(cat.category_name)}
+                    >
                       {toUpperCase(cat.category_name)}
                     </span>
-                    <div className="flex-1 h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden">
+                    <div className="w-10 flex-shrink-0 h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full"
                         style={{
@@ -242,7 +274,10 @@ export default function QuickSummary() {
                         }}
                       />
                     </div>
-                    <span className="text-xs text-[var(--text-secondary)] font-semibold whitespace-nowrap">
+                    <span
+                      className="text-sm text-[var(--text-secondary)] font-semibold max-w-[45%] truncate tabular-nums"
+                      title={formatMoney(cat.total, "ARS")}
+                    >
                       {formatMoney(cat.total, "ARS")}
                     </span>
                   </div>
@@ -263,7 +298,7 @@ export default function QuickSummary() {
               .slice(0, 3);
             return topCuentas.length > 0 ? (
               <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-4">
-                <div className="text-[11px] font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
+                <div className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
                   Top Cuentas
                 </div>
                 <div className="space-y-2.5">
@@ -273,10 +308,16 @@ export default function QuickSummary() {
                         className="w-3 h-3 rounded-full flex-shrink-0"
                         style={{ backgroundColor: t.tag_color }}
                       />
-                      <span className="text-xs text-[var(--text-primary)] font-medium flex-1 truncate">
+                      <span
+                        className="text-xs text-[var(--text-primary)] font-medium flex-1 min-w-0 truncate"
+                        title={t.tag_name}
+                      >
                         {t.tag_name}
                       </span>
-                      <span className="text-xs text-[var(--text-secondary)] font-semibold whitespace-nowrap">
+                      <span
+                        className="text-sm text-[var(--text-secondary)] font-semibold whitespace-nowrap tabular-nums"
+                        title={formatMoney(t.current_amount, "ARS")}
+                      >
                         {formatMoney(t.current_amount, "ARS")}
                       </span>
                     </div>
@@ -291,7 +332,7 @@ export default function QuickSummary() {
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 px-1">
                 <SymbolicIcon name="list" size={14} className="text-[var(--color-primary)]" />
-                <span className="text-[11px] font-semibold text-[var(--color-primary)] uppercase tracking-wider">
+                <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
                   Transacciones de {monthLabel(currentMonth).split(" ")[0]}
                 </span>
               </div>
@@ -314,14 +355,20 @@ export default function QuickSummary() {
                     )}
                   </span>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+                    <div
+                      className="text-xs font-medium text-[var(--text-primary)] truncate"
+                      title={exp.description}
+                    >
                       {exp.description}
                     </div>
-                    <div className="text-[10px] text-[var(--text-tertiary)]">
+                    <div className="text-xs text-[var(--text-tertiary)]">
                       {toUpperCase(exp.category_name ?? "Sin cat.")}
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                  <span
+                    className="text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap tabular-nums"
+                    title={formatMoney(exp.amount, exp.currency)}
+                  >
                     {formatMoney(exp.amount, exp.currency)}
                   </span>
                 </div>
