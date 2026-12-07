@@ -14,6 +14,9 @@ import {
 import { getDashboard, getCategoryTrend, getTopMerchants, getMyGroup } from "../api/client";
 import { currencyTooltipFormatter, formatMoney, MonthSelector, toUpperCase } from "../utils/format";
 import CategoryTreemap from "../components/CategoryTreemap";
+import CategoryLegend from "../components/CategoryLegend";
+import FilterChip from "../components/ui/FilterChip";
+import Money from "../components/ui/Money";
 
 const MONTH_NAMES = [
   "Ene",
@@ -272,7 +275,7 @@ export default function CategoryDashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -347,34 +350,35 @@ export default function CategoryDashboard() {
 
       {/* Person filter chips */}
       {members.length > 1 && (
-        <div className="flex items-center gap-2 flex-wrap px-1">
+        <div
+          role="group"
+          aria-label="Filtrar por persona"
+          className="flex items-center gap-2 flex-wrap px-1"
+        >
           <span className="text-xs text-[var(--text-secondary)]">Persona:</span>
           {members.map((m) => (
-            <button
+            <FilterChip
               key={m.id}
+              selected={personFilter === m.name}
               onClick={() => setPersonFilter(personFilter === m.name ? null : m.name)}
-              className={`text-xs px-2.5 py-1 rounded-full border transition-all ${
-                personFilter === m.name
-                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-[var(--color-primary)]"
-                  : "bg-transparent text-[var(--text-secondary)] border-[var(--border-color)] hover:bg-[var(--color-base-alt)]"
-              }`}
             >
               {m.name}
-            </button>
+            </FilterChip>
           ))}
         </div>
       )}
 
       {/* Two-column: Treemap + Trend chart */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Treemap */}
-        <div className="card p-5 flex flex-col">
+        <div className="card p-6 flex flex-col lg:col-span-7">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base font-semibold text-primary">Gastos por categoría</h2>
             {selectedCategoryName && (
               <button
+                type="button"
                 onClick={() => setSelectedCategoryName(null)}
-                className="text-xs px-2.5 py-1 rounded-full border border-[var(--color-primary)] text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition"
+                className="text-sm font-medium text-[var(--color-primary)] hover:underline"
               >
                 Limpiar selección
               </button>
@@ -402,6 +406,14 @@ export default function CategoryDashboard() {
               />
             </div>
           )}
+          {!isLoading && !summaryError && (
+            <CategoryLegend
+              categories={categories}
+              grandTotal={grandTotal}
+              selectedCategoryName={selectedCategoryName}
+              onSelect={handleCategorySelect}
+            />
+          )}
           <table className="sr-only">
             <caption>Gastos por categoría</caption>
             <thead>
@@ -422,10 +434,7 @@ export default function CategoryDashboard() {
             </tbody>
           </table>
           {activeSelection ? (
-            <div
-              className="mt-3 p-3 rounded-lg bg-[var(--color-base-alt)] border-l-2"
-              style={{ borderLeftColor: activeSelection.color }}
-            >
+            <div className="mt-3 p-3 rounded-lg bg-[var(--color-base-alt)] border border-[var(--border-color)]">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <span
@@ -484,26 +493,23 @@ export default function CategoryDashboard() {
         </div>
 
         {/* Trend chart + Top Comercios */}
-        <div className="flex flex-col gap-6">
-          <div className="card p-5">
+        <div className="flex flex-col gap-6 lg:col-span-5">
+          <div className="card p-6">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-semibold text-primary">
                 Tendencia — {trendRangeLabel}
               </h2>
               <div className="flex items-center gap-1">
                 {[3, 6, 12].map((n) => (
-                  <button
+                  <FilterChip
                     key={n}
+                    size="sm"
+                    selected={trendMonths === n}
                     onClick={() => setTrendMonths(n)}
-                    aria-label={`${n} meses`}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                      trendMonths === n
-                        ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                        : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:brightness-95"
-                    }`}
                   >
-                    {n}m
-                  </button>
+                    <span aria-hidden="true">{n}m</span>
+                    <span className="sr-only">{n} meses</span>
+                  </FilterChip>
                 ))}
               </div>
             </div>
@@ -550,7 +556,7 @@ export default function CategoryDashboard() {
                   />
                   <XAxis
                     dataKey="month"
-                    tick={{ fontSize: 11, fill: "var(--chart-text)" }}
+                    tick={{ fontSize: 12, fill: "var(--chart-text)" }}
                     tickFormatter={(v: string) => {
                       const [y, m] = String(v).split("-");
                       return `${MONTH_NAMES[parseInt(m) - 1]} ${y.slice(2)}`;
@@ -562,7 +568,7 @@ export default function CategoryDashboard() {
                         notation: "compact",
                       }).format(v)
                     }
-                    tick={{ fontSize: 11, fill: "var(--chart-text)" }}
+                    tick={{ fontSize: 12, fill: "var(--chart-text)" }}
                     width={52}
                   />
                   <Tooltip
@@ -579,13 +585,13 @@ export default function CategoryDashboard() {
                     }}
                   />
                   <Legend
-                    wrapperStyle={{ fontSize: 10, paddingTop: 8 }}
+                    wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
                     iconType="circle"
-                    iconSize={6}
+                    iconSize={8}
                     onClick={(e) => handleCategorySelect(e.value as string)}
                     formatter={(value: string) => (
                       <span
-                        className={`cursor-pointer text-[10px] ${
+                        className={`cursor-pointer text-xs ${
                           selectedCategoryName && selectedCategoryName !== value
                             ? "opacity-40"
                             : "text-[var(--text-secondary)]"
@@ -626,7 +632,7 @@ export default function CategoryDashboard() {
           </div>
 
           {/* Top Comercios */}
-          <div className="card p-5 flex-1">
+          <div className="card p-6 flex-1">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-semibold text-primary">
                 Top Comercios
@@ -636,27 +642,21 @@ export default function CategoryDashboard() {
                   </span>
                 )}
               </h2>
-              <div className="flex items-center gap-1">
-                <button
+              <div role="group" aria-label="Ordenar comercios" className="flex items-center gap-1">
+                <FilterChip
+                  size="sm"
+                  selected={merchantTab === "amount"}
                   onClick={() => setMerchantTab("amount")}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                    merchantTab === "amount"
-                      ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                      : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:brightness-95"
-                  }`}
                 >
                   Por monto
-                </button>
-                <button
+                </FilterChip>
+                <FilterChip
+                  size="sm"
+                  selected={merchantTab === "count"}
                   onClick={() => setMerchantTab("count")}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-                    merchantTab === "count"
-                      ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                      : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:brightness-95"
-                  }`}
                 >
                   Por frecuencia
-                </button>
+                </FilterChip>
               </div>
             </div>
 
@@ -708,10 +708,12 @@ export default function CategoryDashboard() {
                           }}
                         />
                       </div>
-                      <span className="text-xs text-[var(--text-tertiary)] flex-shrink-0 w-24 text-right">
-                        {merchantTab === "amount"
-                          ? formatMoney(m.total_amount, m.currency)
-                          : `${m.count}×`}
+                      <span className="flex-shrink-0 w-24 text-right text-[var(--text-tertiary)]">
+                        {merchantTab === "amount" ? (
+                          <Money amount={m.total_amount} currency={m.currency} />
+                        ) : (
+                          <span className="text-sm">{m.count}×</span>
+                        )}
                       </span>
                     </div>
                   );
