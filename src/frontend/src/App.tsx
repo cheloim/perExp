@@ -231,6 +231,12 @@ function MainLayout() {
   const [newExpenseOpen, setNewExpenseOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
+  // Any navigation dismisses the notification panel. The rail stays usable
+  // while it is open, so a route change means the user moved on.
+  useEffect(() => {
+    setNotificationsOpen(false);
+  }, [location.pathname]);
+
   // Keep the short-lived access token fresh while the app is open. The 401
   // retry covers API calls; this also keeps the SSE token from going stale.
   useEffect(() => startTokenRefreshLoop(), []);
