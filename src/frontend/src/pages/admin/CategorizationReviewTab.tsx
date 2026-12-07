@@ -14,6 +14,14 @@ import {
 import type { CategorizationReview, CategorizationReviewDetail, ReviewFilters } from "../../types";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import EmptyState from "../../components/ui/EmptyState";
+import Field from "../../components/ui/Field";
+import Table, {
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "../../components/ui/Table";
 import ReviewEvidence from "./ReviewEvidence";
 import { showToast } from "../../utils/toast";
 import { downloadCsv } from "../../utils/csv";
@@ -289,7 +297,7 @@ export default function CategorizationReviewTab() {
               {job?.last_run ?? "Sin datos"}
               {job?.last_status ? ` · ${job.last_status}` : ""}
             </p>
-            <p className="text-[11px] text-[var(--text-tertiary)]">
+            <p className="text-xs text-[var(--text-tertiary)]">
               Un escaneo manual no actualiza esta fecha.
             </p>
           </div>
@@ -303,7 +311,7 @@ export default function CategorizationReviewTab() {
               .map(([name, count]) => (
                 <span
                   key={name}
-                  className="rounded-full border border-[var(--border-color)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]"
+                  className="rounded-full border border-[var(--border-color)] px-2 py-0.5 text-xs text-[var(--text-secondary)]"
                 >
                   {SIGNAL_OPTIONS.find((option) => option.value === name)?.label ?? name}: {count}
                 </span>
@@ -314,11 +322,9 @@ export default function CategorizationReviewTab() {
 
       <div className="card p-4 space-y-3">
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-[var(--text-secondary)]">
-            Estado
+          <Field label="Estado">
             <select
-              aria-label="Filtrar por estado"
-              className="input text-xs mt-1 block"
+              className="input text-xs"
               value={status}
               onChange={(event) => {
                 setStatus(event.target.value);
@@ -331,13 +337,11 @@ export default function CategorizationReviewTab() {
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
 
-          <label className="text-xs text-[var(--text-secondary)]">
-            Usuario
+          <Field label="Usuario">
             <select
-              aria-label="Filtrar por usuario"
-              className="input text-xs mt-1 block"
+              className="input text-xs"
               value={userId}
               onChange={(event) => {
                 setUserId(event.target.value);
@@ -351,47 +355,41 @@ export default function CategorizationReviewTab() {
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
 
-          <label className="text-xs text-[var(--text-secondary)]">
-            Score mínimo
+          <Field label="Score mínimo">
             <input
-              aria-label="Score mínimo"
               type="number"
               min="0"
               max="1"
               step="0.05"
-              className="input text-xs mt-1 block w-20"
+              className="input text-xs w-20"
               value={minScore}
               onChange={(event) => {
                 setMinScore(event.target.value);
                 resetPage();
               }}
             />
-          </label>
+          </Field>
 
-          <label className="text-xs text-[var(--text-secondary)]">
-            Score máximo
+          <Field label="Score máximo">
             <input
-              aria-label="Score máximo"
               type="number"
               min="0"
               max="1"
               step="0.05"
-              className="input text-xs mt-1 block w-20"
+              className="input text-xs w-20"
               value={maxScore}
               onChange={(event) => {
                 setMaxScore(event.target.value);
                 resetPage();
               }}
             />
-          </label>
+          </Field>
 
-          <label className="text-xs text-[var(--text-secondary)]">
-            Señal
+          <Field label="Señal">
             <select
-              aria-label="Filtrar por señal"
-              className="input text-xs mt-1 block"
+              className="input text-xs"
               value={signal}
               onChange={(event) => {
                 setSignal(event.target.value);
@@ -405,35 +403,31 @@ export default function CategorizationReviewTab() {
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
 
-          <label className="text-xs text-[var(--text-secondary)]">
-            Gasto desde
+          <Field label="Gasto desde">
             <input
-              aria-label="Fecha desde"
               type="date"
-              className="input text-xs mt-1 block"
+              className="input text-xs"
               value={dateFrom}
               onChange={(event) => {
                 setDateFrom(event.target.value);
                 resetPage();
               }}
             />
-          </label>
+          </Field>
 
-          <label className="text-xs text-[var(--text-secondary)]">
-            Gasto hasta
+          <Field label="Gasto hasta">
             <input
-              aria-label="Fecha hasta"
               type="date"
-              className="input text-xs mt-1 block"
+              className="input text-xs"
               value={dateTo}
               onChange={(event) => {
                 setDateTo(event.target.value);
                 resetPage();
               }}
             />
-          </label>
+          </Field>
 
           <form
             className="flex items-end gap-2"
@@ -443,17 +437,15 @@ export default function CategorizationReviewTab() {
               resetPage();
             }}
           >
-            <label className="text-xs text-[var(--text-secondary)]">
-              Comercio
+            <Field label="Comercio">
               <input
-                aria-label="Buscar comercio"
                 type="search"
                 placeholder="Buscar en la lista"
-                className="input text-xs mt-1 block"
+                className="input text-xs"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
               />
-            </label>
+            </Field>
             <button type="submit" className="gnome-btn-secondary-round text-xs">
               Buscar
             </button>
@@ -461,19 +453,17 @@ export default function CategorizationReviewTab() {
         </div>
 
         <div className="flex flex-wrap items-end gap-2 border-t border-[var(--border-color)] pt-3">
-          <label className="text-xs text-[var(--text-secondary)]">
-            Aceptar en masa desde score
+          <Field label="Aceptar en masa desde score">
             <input
-              aria-label="Umbral de aceptación masiva"
               type="number"
               min="0.5"
               max="1"
               step="0.05"
-              className="input text-xs mt-1 block w-20"
+              className="input text-xs w-20"
               value={threshold}
               onChange={(event) => setThreshold(event.target.value)}
             />
-          </label>
+          </Field>
           <button
             type="button"
             className="gnome-btn-secondary-round text-xs"
@@ -491,11 +481,9 @@ export default function CategorizationReviewTab() {
           </button>
 
           <div className="ml-auto flex items-end gap-2">
-            <label className="text-xs text-[var(--text-secondary)]">
-              Escanear usuario
+            <Field label="Escanear usuario">
               <select
-                aria-label="Usuario a escanear"
-                className="input text-xs mt-1 block"
+                className="input text-xs"
                 value={scanUserId}
                 onChange={(event) => setScanUserId(event.target.value)}
               >
@@ -506,10 +494,11 @@ export default function CategorizationReviewTab() {
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+            </Field>
+            <label className="flex min-h-8 items-center gap-1 text-xs text-[var(--text-secondary)]">
               <input
                 type="checkbox"
+                className="h-4 w-4"
                 checked={useLlm}
                 onChange={(event) => setUseLlm(event.target.checked)}
               />
@@ -525,7 +514,7 @@ export default function CategorizationReviewTab() {
             </button>
           </div>
         </div>
-        <p className="text-[11px] text-[var(--text-tertiary)]">
+        <p className="text-xs text-[var(--text-tertiary)]">
           El escaneo es forward-only: revisa los gastos creados en la ventana reciente del job. No
           reprocesa histórico.
         </p>
@@ -541,20 +530,22 @@ export default function CategorizationReviewTab() {
             description="Si el detector nunca corrió para este usuario, revisá que la flag categorization_review_enabled esté activa."
           />
         ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-[var(--border-color)] text-left text-[var(--text-tertiary)]">
-                <th className="p-2">Fecha</th>
-                <th className="p-2">Comercio</th>
-                <th className="p-2">Monto</th>
-                <th className="p-2">Categoría</th>
-                <th className="p-2">Score</th>
-                <th className="p-2">Estado</th>
-                <th className="p-2">Acciones</th>
-                <th className="p-2" />
-              </tr>
-            </thead>
-            <tbody>
+          <Table caption="Revisiones de categorización" captionHidden className="text-xs">
+            <TableHead>
+              <TableRow className="border-b border-[var(--border-color)] text-left text-[var(--text-tertiary)]">
+                <TableHeaderCell className="p-2">Fecha</TableHeaderCell>
+                <TableHeaderCell className="p-2">Comercio</TableHeaderCell>
+                <TableHeaderCell className="p-2">Monto</TableHeaderCell>
+                <TableHeaderCell className="p-2">Categoría</TableHeaderCell>
+                <TableHeaderCell className="p-2">Score</TableHeaderCell>
+                <TableHeaderCell className="p-2">Estado</TableHeaderCell>
+                <TableHeaderCell className="p-2">Acciones</TableHeaderCell>
+                <TableHeaderCell className="p-2">
+                  <span className="sr-only">Evidencia</span>
+                </TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {items.map((review) => (
                 <ReviewRow
                   key={review.id}
@@ -573,8 +564,8 @@ export default function CategorizationReviewTab() {
                   busy={acceptMut.isPending || rejectMut.isPending || investigateMut.isPending}
                 />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
       </div>
 
@@ -660,75 +651,76 @@ function ReviewRow({
 }: ReviewRowProps) {
   const pending = review.status === "pending";
   const needsCategory = review.suggested_category_id === null;
+  const label = review.description ?? review.id;
 
   return (
     <>
-      <tr className="border-b border-[var(--border-color)] align-top">
-        <td className="p-2 whitespace-nowrap">{formatDate(review.date)}</td>
-        <td className="p-2">{review.description ?? "—"}</td>
-        <td className="p-2 whitespace-nowrap">
+      <TableRow className="border-b border-[var(--border-color)] align-top">
+        <TableCell className="p-2 whitespace-nowrap">{formatDate(review.date)}</TableCell>
+        <TableCell className="p-2">{review.description ?? "—"}</TableCell>
+        <TableCell className="p-2 whitespace-nowrap text-sm">
           {review.amount === null ? "—" : formatMoney(review.amount, review.currency)}
-        </td>
-        <td className="p-2">
+        </TableCell>
+        <TableCell className="p-2">
           {review.current_category_name ?? "—"}
           {" → "}
           {review.suggested_category_name ?? "sin sugerencia"}
-        </td>
-        <td className="p-2">{review.score.toFixed(2)}</td>
-        <td className="p-2">{STATUS_LABELS[review.status] ?? review.status}</td>
-        <td className="p-2">
+        </TableCell>
+        <TableCell className="p-2">{review.score.toFixed(2)}</TableCell>
+        <TableCell className="p-2">{STATUS_LABELS[review.status] ?? review.status}</TableCell>
+        <TableCell className="p-2">
           <div className="flex flex-wrap gap-1">
             <button
               type="button"
-              className="gnome-btn-primary-round text-[11px] disabled:opacity-50"
+              className="gnome-btn-primary-round text-xs disabled:opacity-50"
               disabled={!pending || busy}
               onClick={needsCategory ? onExpand : onAccept}
-              aria-label={`Aceptar ${review.description ?? review.id}`}
+              aria-label={needsCategory ? `Elegir categoría para ${label}` : `Aceptar ${label}`}
             >
               {needsCategory ? "Elegir…" : "Aceptar"}
             </button>
             <button
               type="button"
-              className="gnome-btn-secondary-round text-[11px] disabled:opacity-50"
+              className="gnome-btn-secondary-round text-xs disabled:opacity-50"
               disabled={!pending || busy}
               onClick={onReject}
-              aria-label={`Rechazar ${review.description ?? review.id}`}
+              aria-label={`Rechazar ${label}`}
             >
               Rechazar
             </button>
             <button
               type="button"
-              className="gnome-btn-secondary-round text-[11px] disabled:opacity-50"
+              className="gnome-btn-secondary-round text-xs disabled:opacity-50"
               disabled={!pending || busy}
               onClick={onInvestigate}
-              aria-label={`Investigar ${review.description ?? review.id}`}
+              aria-label={`Investigar ${label}`}
             >
               Investigar
             </button>
           </div>
-        </td>
-        <td className="p-2">
+        </TableCell>
+        <TableCell className="p-2">
           <button
             type="button"
-            className="gnome-btn-secondary-round text-[11px]"
+            className="gnome-btn-secondary-round text-xs"
             onClick={onToggle}
             aria-expanded={expanded}
-            aria-label={`Ver evidencia ${review.id}`}
+            aria-label={`${expanded ? "Ocultar" : "Ver"} evidencia ${review.id}`}
           >
             {expanded ? "Ocultar" : "Ver"}
           </button>
-        </td>
-      </tr>
+        </TableCell>
+      </TableRow>
       {expanded && (
-        <tr className="border-b border-[var(--border-color)] bg-[var(--bg-secondary)]">
-          <td colSpan={8} className="p-3">
+        <TableRow className="border-b border-[var(--border-color)] bg-[var(--bg-secondary)]">
+          <TableCell colSpan={8} className="p-3">
             {detailLoading || !detail ? (
               <p className="text-xs text-[var(--text-secondary)]">Cargando evidencia…</p>
             ) : (
               <ReviewEvidence review={detail} onAcceptWithCategory={onAcceptWithCategory} />
             )}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       )}
     </>
   );
