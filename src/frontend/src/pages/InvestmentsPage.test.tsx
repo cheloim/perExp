@@ -1,0 +1,232 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+import InvestmentsPage from "./InvestmentsPage";
+import {
+  getCashBalances,
+  getInvestments,
+  getManualCashBalances,
+  getSettings,
+  getUsdRate,
+  lookupSymbol,
+  lookupSymbols,
+} from "../api/client";
+import type { Investment } from "../types";
+
+vi.mock("../api/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/client")>();
+  return {
+    ...actual,
+    getInvestments: vi.fn(),
+    getSettings: vi.fn(),
+    getCashBalances: vi.fn(),
+    getManualCashBalances: vi.fn(),
+    lookupSymbols: vi.fn(),
+    lookupSymbol: vi.fn(),
+    getUsdRate: vi.fn(),
+    createInvestment: vi.fn(),
+    updateInvestment: vi.fn(),
+    deleteInvestment: vi.fn(),
+    syncIOL: vi.fn(),
+    syncPPI: vi.fn(),
+    refreshManualPrices: vi.fn(),
+    putSetting: vi.fn(),
+    deleteBrokerSettings: vi.fn(),
+    getInvestmentHistory: vi.fn(),
+  };
+});
+
+function investment(overrides: Partial<Investment>): Investment {
+  return {
+    id: 1,
+    ticker: "GGAL",
+    name: "Grupo Galicia",
+    type: "Bono",
+    broker: "InvertirOnline",
+    quantity: 10,
+    avg_cost: 10,
+    current_price: 10,
+    currency: "ARS",
+    notes: "",
+    updated_at: null,
+    cost_basis: 100,
+    current_value: 100,
+    pnl: 0,
+    pnl_pct: 0,
+    user_name: "Ana",
+    ...overrides,
+  };
+}
+
+const INVESTMENTS: Investment[] = [
+  investment({ id: 1, ticker: "GGAL", name: "Grupo Galicia", current_value: 100, pnl: 0 }),
+  investment({
+    id: 2,
+    ticker: "AAPL",
+    name: "Apple",
+    type: "Acción",
+    broker: "Portfolio Personal",
+    quantity: 5,
+    avg_cost: 20,
+    current_price: 40,
+    cost_basis: 100,
+    current_value: 200,
+    pnl: 100,
+    pnl_pct: 100,
+    user_name: "Beto",
+  }),
+];
+
+function renderPage() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <InvestmentsPage />
+    </QueryClientProvider>,
+  );
+}
+
+async function waitForTable() {
+  await screen.findByRole("table");
+  await screen.findByText("GGAL");
+}
+
+function firstCellTexts() {
+  return screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("cell")[0]?.textContent ?? "");
+}
+
+beforeEach(() => {
+  vi.mocked(getInvestments).mockReset();
+  vi.mocked(getSettings).mockReset();
+  vi.mocked(getCashBalances).mockReset();
+  vi.mocked(getManualCashBalances).mockReset();
+  vi.mocked(lookupSymbols).mockReset();
+  vi.mocked(lookupSymbol).mockReset();
+  vi.mocked(getUsdRate).mockReset();
+
+  vi.mocked(getInvestments).mockResolvedValue(INVESTMENTS);
+  vi.mocked(getSettings).mockResolvedValue({
+    iol_configured: "true",
+    ppi_configured: "true",
+  });
+  vi.mocked(getCashBalances).mockResolvedValue({
+    iol: { ars: 0, usd: 0, configured: false },
+    ppi: { ars: 0, usd: 0, configured: false },
+  });
+  vi.mocked(getManualCashBalances).mockResolvedValue({});
+  vi.mocked(lookupSymbols).mockResolvedValue({});
+  vi.mocked(lookupSymbol).mockResolvedValue(null);
+  vi.mocked(getUsdRate).mockResolvedValue({ rate: 1000, date: "2026-12-07", source: "test" });
+});
+
+describe("InvestmentsPage table headers", () => {
+  it("sorts by current value and exposes aria-sort on the header", async () => {
+    renderPage();
+    await waitForTable();
+
+    const valueHeader = screen.getByRole("columnheader", { name: "Valor actual" });
+    expect(valueHeader).toHaveAttribute("aria-sort", "descending");
+    expect(firstCellTexts()[0]).toContain("AAPL");
+
+    fireEvent.click(within(valueHeader).getByRole("button", { name: "Valor actual" }));
+
+    expect(valueHeader).toHaveAttribute("aria-sort", "ascending");
+    expect(firstCellTexts()[0]).toContain("GGAL");
+
+    fireEvent.click(within(valueHeader).getByRole("button", { name: "Valor actual" }));
+
+    expect(valueHeader).toHaveAttribute("aria-sort", "descending");
+    expect(firstCellTexts()[0]).toContain("AAPL");
+  });
+
+  it("moves aria-sort when another column becomes the sort field", async () => {
+    renderPage();
+    await waitForTable();
+
+    const valueHeader = screen.getByRole("columnheader", { name: "Valor actual" });
+    const nameHeader = screen.getByRole("columnheader", { name: "Activo" });
+
+    fireEvent.click(within(nameHeader).getByRole("button", { name: "Activo" }));
+
+    expect(nameHeader).toHaveAttribute("aria-sort", "descending");
+    expect(valueHeader).toHaveAttribute("aria-sort", "none");
+    expect(firstCellTexts()[0]).toContain("GGAL");
+  });
+});
+
+describe("InvestmentsPage filters", () => {
+  it("filters by person with a chip that exposes its pressed state", async () => {
+    renderPage();
+    await waitForTable();
+
+    const ana = screen.getByRole("button", { name: "Ana" });
+    expect(ana).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(ana);
+
+    expect(ana).toHaveAttribute("aria-pressed", "true");
+    expect(firstCellTexts()).toHaveLength(1);
+    expect(firstCellTexts()[0]).toContain("GGAL");
+
+    fireEvent.click(ana);
+
+    expect(ana).toHaveAttribute("aria-pressed", "false");
+    expect(firstCellTexts()).toHaveLength(2);
+  });
+
+  it("filters by investment type with a chip", async () => {
+    renderPage();
+    await waitForTable();
+
+    const chips = screen.getAllByRole("button", { name: "Bono" });
+    const typeChip = chips.find((chip) => chip.hasAttribute("aria-pressed"))!;
+    fireEvent.click(typeChip);
+
+    expect(typeChip).toHaveAttribute("aria-pressed", "true");
+    expect(firstCellTexts()).toHaveLength(1);
+    expect(firstCellTexts()[0]).toContain("GGAL");
+  });
+});
+
+describe("InvestmentsPage broker modals", () => {
+  it("opens the new-investment form as a modal dialog and closes it with Escape", async () => {
+    renderPage();
+    await waitForTable();
+
+    fireEvent.click(screen.getByRole("button", { name: /Nueva inversión/ }));
+
+    const dialog = screen.getByRole("dialog", { name: "Nueva inversión" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens broker settings as a modal dialog and exposes the delete actions", async () => {
+    renderPage();
+    await waitForTable();
+
+    fireEvent.click(screen.getByRole("button", { name: /Config/ }));
+
+    const dialog = screen.getByRole("dialog", { name: "Configuración de brokers" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(
+      within(dialog).getByRole("button", { name: "Borrar credenciales de InvertirOnline" }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Borrar credenciales de Portfolio Personal" }),
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
