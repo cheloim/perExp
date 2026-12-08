@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Bar, XAxis, Tooltip, ResponsiveContainer, Cell, ComposedChart, Line } from "recharts";
+import { Bar, XAxis, Tooltip, ResponsiveContainer, Cell, BarChart } from "recharts";
 import {
   getInstallmentsDashboard,
   getInstallmentsMonthlyLoad,
@@ -12,15 +12,18 @@ import {
   deleteRecurringExpense,
   updateRecurringExpense,
 } from "../api/client";
-import { formatMoney, formatDateDMY, MONTHS_ES_SHORT } from "../utils/format";
+import { formatMoney, formatMoneyTotals, formatDateDMY, MONTHS_ES_SHORT } from "../utils/format";
 import AutoDetectedBanner from "../components/AutoDetectedBanner";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DetailModal } from "../components/DetailModal";
+import ChartCard from "../components/ui/ChartCard";
 import FilterChip from "../components/ui/FilterChip";
-import Money, { MoneyTotals } from "../components/ui/Money";
+import PageHeader from "../components/ui/PageHeader";
 import PageState from "../components/ui/PageState";
 import { QueryErrorBanner } from "../components/ui/QueryState";
-import { SkeletonCard, SkeletonRow } from "../components/ui/Skeleton";
+import Skeleton, { SkeletonCard, SkeletonRow } from "../components/ui/Skeleton";
+import SummaryBar from "../components/ui/SummaryBar";
+import type { SummaryItem } from "../components/ui/SummaryBar";
 
 type PaymentItem = {
   id: string | number;
@@ -35,6 +38,12 @@ type PaymentItem = {
   recurring_id?: number;
   is_active?: boolean;
 };
+
+function monthShortLabel(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const name = MONTHS_ES_SHORT[monthNumber - 1] ?? month;
+  return `${name} ${year}`;
+}
 
 export default function InstallmentsPage() {
   const queryClient = useQueryClient();
@@ -161,7 +170,7 @@ export default function InstallmentsPage() {
     return allPayments;
   }, [allPayments, listFilter]);
 
-  // Category breakdown for horizontal bar chart
+  // Monthly commitment by category, from the same unified payment list.
   const categoryData = useMemo(() => {
     const catMap: Record<string, { name: string; currency: string; value: number; color: string }> =
       {};
@@ -177,7 +186,7 @@ export default function InstallmentsPage() {
           color: item.category_color || "var(--gnome-purple-3)",
         };
       }
-      catMap[key].value += item.amount * 12;
+      catMap[key].value += item.amount;
     }
     const total = Object.values(catMap).reduce((s, c) => s + c.value, 0);
     return Object.entries(catMap)
@@ -191,6 +200,51 @@ export default function InstallmentsPage() {
       }))
       .sort((a, b) => b.value - a.value);
   }, [allPayments]);
+
+  const pendingInstallments = activeGroups.reduce(
+    (total, group) => total + group.remaining_installments,
+    0,
+  );
+  const nextPayment = allPayments.find((payment) => payment.next_date) ?? null;
+  const nextPaymentDate = nextPayment?.next_date ?? null;
+  const nextPaymentLabel = nextPaymentDate
+    ? (() => {
+        const [, monthNumber, day] = nextPaymentDate.slice(0, 10).split("-").map(Number);
+        const monthName = MONTHS_ES_SHORT[monthNumber - 1];
+        return day && monthName ? `${day} ${monthName.toLowerCase()}` : nextPaymentDate;
+      })()
+    : "—";
+  const peakLoad = monthlyLoad.reduce<(typeof monthlyLoad)[number] | null>(
+    (peak, entry) => (!peak || entry.total > peak.total ? entry : peak),
+    null,
+  );
+
+  const summaryItems: SummaryItem[] = [
+    {
+      label: "Este mes",
+      value: formatMoney(currentMonthTotal, "ARS"),
+      meta: `${currentMonthCount} ${currentMonthCount === 1 ? "cuota" : "cuotas"}${
+        currentMonthUsd > 0 ? ` · incl. ${formatMoney(currentMonthUsd, "USD")}` : ""
+      }`,
+    },
+    {
+      label: "Pendiente",
+      value: formatMoneyTotals(pendingRows),
+      meta: `${pendingInstallments} cuotas en ${activeGroups.length} ${
+        activeGroups.length === 1 ? "grupo" : "grupos"
+      }`,
+    },
+    {
+      label: "Recurrentes",
+      value: formatMoneyTotals(activeRecurring),
+      meta: `${recurringCount} ${recurringCount === 1 ? "activa" : "activas"}`,
+    },
+    {
+      label: "Próximo pago",
+      value: nextPaymentLabel,
+      meta: nextPayment?.description ?? "Sin pagos pendientes",
+    },
+  ];
 
   // Scheduled expenses for selected group
   const { data: scheduledForGroup = [] } = useQuery({
@@ -255,12 +309,19 @@ export default function InstallmentsPage() {
         state="loading"
         skeleton={
           <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              {Array.from({ length: 3 }).map((_, i) => (
+            <div className="space-y-2">
+              <Skeleton className="h-8 w-48" variant="text" />
+              <Skeleton className="h-4 w-72 max-w-full" variant="text" />
+            </div>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
                 <SkeletonCard key={i} lines={2} />
               ))}
             </div>
-            <SkeletonCard lines={5} />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <SkeletonCard lines={6} />
+              <SkeletonCard lines={6} />
+            </div>
             <div className="space-y-1">
               {Array.from({ length: 5 }).map((_, i) => (
                 <SkeletonRow key={i} />
@@ -305,114 +366,144 @@ export default function InstallmentsPage() {
       <AutoDetectedBanner />
 
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-primary">Programados</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Cuotas y suscripciones de los próximos meses
-          </p>
-        </div>
-        <button
-          onClick={() => setShowCompleted(!showCompleted)}
-          aria-pressed={showCompleted}
-          className="gnome-btn-secondary-round text-sm"
+      <PageHeader
+        title="Programados"
+        subtitle="Cuotas y suscripciones de los próximos meses"
+        actions={
+          <button
+            onClick={() => setShowCompleted(!showCompleted)}
+            aria-pressed={showCompleted}
+            className="gnome-btn-secondary-round max-md:w-full"
+          >
+            {showCompleted ? "Ocultar completadas" : "Mostrar completadas"}
+          </button>
+        }
+      />
+
+      <SummaryBar items={summaryItems} ariaLabel="Resumen de pagos programados" />
+
+      {/* Charts */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <ChartCard
+          title="Carga mensual"
+          subtitle="Cuotas proyectadas · ARS"
+          className={categoryData.length === 0 ? "lg:col-span-2" : ""}
+          legend={
+            <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+              <li className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: "var(--chart-neutral, var(--text-tertiary))" }}
+                  aria-hidden="true"
+                />
+                Cuota mensual
+              </li>
+              <li className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: "var(--color-primary)" }}
+                  aria-hidden="true"
+                />
+                Mes actual
+              </li>
+            </ul>
+          }
+          footer={
+            peakLoad && peakLoad.total > 0
+              ? `Pico: ${monthShortLabel(peakLoad.month)} · ${formatMoney(peakLoad.total, "ARS")}`
+              : undefined
+          }
         >
-          {showCompleted ? "Ocultar completadas" : "Mostrar completadas"}
-        </button>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <div className="card p-5">
-          <p className="text-xs text-tertiary uppercase mb-1">Este mes</p>
-          <p className="text-lg font-bold text-[var(--color-success)]">{currentMonthCount}</p>
-          <Money
-            amount={currentMonthTotal}
-            currency="ARS"
-            size="md"
-            className="block text-tertiary mt-1"
-          />
-          {currentMonthUsd > 0 && (
-            <p className="text-sm text-tertiary">
-              incl. <Money amount={currentMonthUsd} currency="USD" size="md" />
+          {monthlyLoad.length === 0 ? (
+            <p className="flex h-[180px] items-center justify-center text-sm text-[var(--text-tertiary)]">
+              Sin pagos proyectados
             </p>
-          )}
-        </div>
-        <div className="card p-5">
-          <p className="text-xs text-tertiary uppercase mb-1">Pendiente</p>
-          <p className="text-lg font-bold text-[var(--color-primary)]">
-            <MoneyTotals items={pendingRows} size="lg" className="text-lg" />
-          </p>
-          <p className="text-xs text-tertiary mt-1">{activeGroups.length} grupos</p>
-        </div>
-        <div className="card p-5">
-          <p className="text-xs text-tertiary uppercase mb-1">Recurrentes</p>
-          <p className="text-lg font-bold text-[var(--gnome-purple-3)]">
-            <MoneyTotals items={activeRecurring} size="lg" className="text-lg" />
-          </p>
-          <p className="text-xs text-tertiary mt-1">{recurringCount} gastos/mes</p>
-        </div>
-      </div>
-
-      {/* Charts: BarChart (focus) + Horizontal bar (compact) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* BarChart: Tendencia mensual (2 columns - main focus) */}
-        <div className="lg:col-span-2 card p-5">
-          <h2 className="text-base font-semibold text-primary mb-3">Tendencia mensual</h2>
-          <ResponsiveContainer width="100%" height={200}>
-            <ComposedChart data={monthlyLoad} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
-              <XAxis
-                dataKey="month"
-                tick={{ fontSize: 12, fill: "var(--chart-text)" }}
-                tickFormatter={(v) => {
-                  const [, m] = v.split("-");
-                  return MONTHS_ES_SHORT[parseInt(m) - 1];
-                }}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--chart-tooltip-bg)",
-                  borderColor: "var(--chart-tooltip-border)",
-                  color: "var(--chart-tooltip-text)",
-                }}
-                formatter={(v) => [formatMoney(Number(v ?? 0), "ARS"), "Total (ARS)"]}
-              />
-              <Bar dataKey="total" radius={[4, 4, 0, 0]}>
-                {monthlyLoad.map((entry, index) => (
-                  <Cell
-                    key={index}
-                    fill={
-                      entry.is_current
-                        ? "var(--color-success)"
-                        : entry.is_past
-                          ? "var(--gnome-yellow-3)"
-                          : "var(--color-primary)"
-                    }
+          ) : (
+            <div className="min-w-0">
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={monthlyLoad} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 12, fill: "var(--chart-text)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => {
+                      const [, m] = String(v).split("-");
+                      return MONTHS_ES_SHORT[parseInt(m, 10) - 1];
+                    }}
                   />
-                ))}
-              </Bar>
-              <Line
-                type="monotone"
-                dataKey="total"
-                stroke="var(--gnome-purple-3)"
-                strokeWidth={2}
-                dot={{ r: 3, fill: "var(--gnome-purple-3)" }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--chart-tooltip-bg)",
+                      borderColor: "var(--chart-tooltip-border)",
+                      color: "var(--chart-tooltip-text)",
+                    }}
+                    labelFormatter={(v) => monthShortLabel(String(v))}
+                    formatter={(v) => [formatMoney(Number(v ?? 0), "ARS"), "Carga"]}
+                  />
+                  <Bar dataKey="total" radius={[4, 4, 0, 0]}>
+                    {monthlyLoad.map((entry, index) => (
+                      <Cell
+                        key={index}
+                        fill={
+                          entry.is_current
+                            ? "var(--color-primary)"
+                            : "var(--chart-neutral, var(--text-tertiary))"
+                        }
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+              <table className="sr-only">
+                <caption>Carga mensual de cuotas</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Mes</th>
+                    <th scope="col">Carga</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monthlyLoad.map((entry) => (
+                    <tr key={entry.month}>
+                      <th scope="row">{monthShortLabel(entry.month)}</th>
+                      <td>{formatMoney(entry.total, "ARS")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ChartCard>
 
-        {/* Horizontal Bar Chart: Compromisos por categoría (1 column - compact) */}
         {categoryData.length > 0 && (
-          <div className="card p-5">
-            <h2 className="text-base font-semibold text-primary mb-3">Por categoría</h2>
-            <div className="space-y-2">
+          <ChartCard
+            title="Por categoría"
+            subtitle="Compromisos mensuales"
+            footer={`${categoryData.length} ${
+              categoryData.length === 1 ? "categoría" : "categorías"
+            } · 100% de la carga mensual`}
+          >
+            <ul className="space-y-3" aria-label="Compromisos mensuales por categoría">
               {categoryData.map((cat) => (
-                <div key={cat.key} className="flex items-center gap-3 overflow-hidden">
-                  <span className="text-xs text-primary w-24 truncate flex-shrink-0">
-                    {cat.name}
-                  </span>
-                  <div className="flex-1 h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden min-w-0">
+                <li key={cat.key} className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                      style={{ backgroundColor: cat.color }}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]">
+                      {cat.name}
+                    </span>
+                    <span className="flex-shrink-0 text-xs tabular-nums text-[var(--text-tertiary)]">
+                      {cat.percentage}%
+                    </span>
+                    <span className="flex-shrink-0 text-sm tabular-nums text-[var(--text-primary)]">
+                      {formatMoney(cat.value, cat.currency)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-2 min-w-0 overflow-hidden rounded-full bg-[var(--color-base-alt)]">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -421,22 +512,22 @@ export default function InstallmentsPage() {
                       }}
                     />
                   </div>
-                  <Money
-                    amount={cat.value / 12}
-                    currency={cat.currency}
-                    className="flex-shrink-0 text-right text-tertiary"
-                  />
-                </div>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </ChartCard>
         )}
       </div>
 
       {/* Próximos pagos: Unified list sorted by date */}
       <div className="card p-5">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold text-primary">Próximos pagos</h2>
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-semibold text-primary">Próximos pagos</h2>
+            <p className="text-xs text-tertiary">
+              Mostrando {filteredPayments.length} de {allPayments.length} · por fecha
+            </p>
+          </div>
         </div>
 
         {/* Filter buttons */}

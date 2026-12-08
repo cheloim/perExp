@@ -269,7 +269,7 @@ test.describe("critical flows smoke", () => {
     await page.getByRole("button", { name: "Crear mi presupuesto" }).click();
 
     await expect.poll(() => monthlyIncome).toBe("500000");
-    await expect(page.getByText("DISPONIBLE", { exact: true })).toBeVisible();
+    await expect(page.getByText("Disponible", { exact: true })).toBeVisible();
     await expect(page.getByText("Necesidades").first()).toBeVisible();
   });
 
