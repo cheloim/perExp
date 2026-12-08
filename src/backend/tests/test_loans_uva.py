@@ -142,6 +142,79 @@ def _clear_overrides():
     app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def _clean_uva_cache(db):
+    """Committed UVA rows survive the per-test rollback; isolate them."""
+    db.query(UvaRate).delete()
+    db.commit()
+    yield
+    db.query(UvaRate).delete()
+    db.commit()
+
+
+def test_bootstrap_populates_an_empty_cache(db, monkeypatch):
+    monkeypatch.setattr(
+        loans,
+        "fetch_bcra_uva",
+        lambda: {
+            "date": date(2026, 12, 15),
+            "value": Decimal("2245.530000"),
+            "source": "BCRA",
+        },
+    )
+
+    loans.ensure_uva_rate_cached(db)
+
+    stored = db.query(UvaRate).filter(UvaRate.date == date(2026, 12, 15)).one()
+    assert stored.value == Decimal("2245.530000")
+
+
+def test_bootstrap_keeps_an_existing_cache(db, monkeypatch):
+    db.add(UvaRate(date=date(2026, 12, 5), value=Decimal("2229.300000"), source="BCRA"))
+    db.flush()
+    monkeypatch.setattr(
+        loans, "fetch_bcra_uva", lambda: (_ for _ in ()).throw(AssertionError("no fetch"))
+    )
+
+    loans.ensure_uva_rate_cached(db)
+
+    assert db.query(UvaRate).count() == 1
+
+
+def test_admin_can_refresh_the_uva_cache(db, monkeypatch):
+    admin = _user(db)
+    admin.is_admin = True
+    db.flush()
+    monkeypatch.setattr(
+        loans,
+        "fetch_bcra_uva",
+        lambda: {
+            "date": date(2026, 12, 15),
+            "value": Decimal("2245.530000"),
+            "source": "BCRA",
+        },
+    )
+    client = _client(db, admin)
+
+    response = client.post("/admin/system/uva/refresh")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["refreshed"] is True
+    assert body["value"] == 2245.53
+    assert body["date"] == "2026-12-15"
+    assert db.query(UvaRate).filter(UvaRate.date == date(2026, 12, 15)).count() == 1
+
+
+def test_non_admin_cannot_refresh_the_uva_cache(db):
+    user = _user(db)
+    client = _client(db, user)
+
+    response = client.post("/admin/system/uva/refresh")
+
+    assert response.status_code == 403
+
+
 def test_refresh_keeps_the_cached_value_when_bcra_fails(db, monkeypatch):
     db.add(UvaRate(date=date(2026, 12, 5), value=Decimal("2229.300000"), source="BCRA"))
     db.flush()

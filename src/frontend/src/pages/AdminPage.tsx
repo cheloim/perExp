@@ -38,7 +38,10 @@ import {
   setFeatureFlag,
   getMetricsUsage,
   getMetricsSystem,
+  refreshUvaRate,
 } from "../api/client";
+import { getUvaRate } from "../api/loans";
+import { formatMoney } from "../utils/money";
 import type { AdminUser, AuditLogEntry, LoginErrorsResponse, PlatformLog } from "../types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import CategorizationReviewTab from "./admin/CategorizationReviewTab";
@@ -1216,6 +1219,7 @@ function SystemTab() {
   const [taskRunStates, setTaskRunStates] = useState<
     Record<string, "idle" | "running" | "done" | "error">
   >({});
+  const [uvaMessage, setUvaMessage] = useState<string | null>(null);
 
   const { data: health } = useQuery({
     queryKey: ["admin-health"],
@@ -1231,6 +1235,33 @@ function SystemTab() {
   const { data: settingsData } = useQuery({
     queryKey: ["admin-settings"],
     queryFn: getAdminSettings,
+  });
+
+  const {
+    data: uva,
+    isLoading: uvaLoading,
+    isError: uvaError,
+  } = useQuery({
+    queryKey: ["uva-rate"],
+    queryFn: getUvaRate,
+    retry: false,
+  });
+
+  const refreshUvaMut = useMutation({
+    mutationFn: refreshUvaRate,
+    onSuccess: (data) => {
+      setUvaMessage(
+        data.refreshed
+          ? `UVA actualizada: ${formatMoney(data.value)} (${data.date}).`
+          : `BCRA no respondió. Se mantiene el último valor: ${formatMoney(data.value)} (${data.date}).`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["uva-rate"] });
+      queryClient.invalidateQueries({ queryKey: ["loans"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: () => {
+      setUvaMessage("No se pudo actualizar la UVA. Revisá la conexión con BCRA.");
+    },
   });
 
   const updateSettingMut = useMutation({
@@ -1317,6 +1348,51 @@ function SystemTab() {
             <span className="text-sm">{health?.celery?.worker_count ?? 0} workers</span>
           </div>
         </div>
+      </div>
+
+      {/* UVA value */}
+      <div className="card p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-2">
+              Valor UVA BCRA
+            </h3>
+            {uvaLoading ? (
+              <p className="text-sm text-[var(--text-secondary)]">Consultando…</p>
+            ) : uva ? (
+              <p className="text-lg font-semibold text-[var(--text-primary)] tabular-nums">
+                {formatMoney(uva.value)}
+                <span className="ml-2 text-xs font-normal text-[var(--text-tertiary)]">
+                  {uva.date}
+                </span>
+              </p>
+            ) : (
+              <p className="text-sm text-[var(--text-secondary)]">Sin valor cacheado</p>
+            )}
+            <p className="mt-1 text-xs text-[var(--text-tertiary)]">
+              Se actualiza automáticamente el día 1 de cada mes. Este botón fuerza una consulta
+              manual a BCRA.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => refreshUvaMut.mutate()}
+            disabled={refreshUvaMut.isPending}
+            className="gnome-btn-primary-strong text-sm disabled:opacity-50"
+          >
+            {refreshUvaMut.isPending ? "Actualizando…" : "Actualizar UVA"}
+          </button>
+        </div>
+        {uvaMessage && (
+          <p className="mt-3 text-xs text-[var(--text-secondary)]" role="status">
+            {uvaMessage}
+          </p>
+        )}
+        {uvaError && !uvaMessage && (
+          <p className="mt-3 text-xs text-[var(--color-danger-text)]" role="alert">
+            No hay valor UVA disponible. Probá actualizarlo manualmente.
+          </p>
+        )}
       </div>
 
       {/* Tasks */}

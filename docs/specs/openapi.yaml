@@ -4067,6 +4067,22 @@ paths:
       responses:
         '200':
           description: List scheduled tasks
+  /admin/system/uva/refresh:
+    post:
+      tags:
+        - admin
+      summary: Refresh the UVA value from BCRA
+      description: Fetch the latest BCRA UVA value and update the cache used by loans. Admin-only; the monthly task keeps it fresh automatically.
+      operationId: refresh_uva_admin_system_uva_refresh_post
+      responses:
+        '200':
+          description: Updated UVA value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UvaRefreshResponse'
+        '503':
+          description: BCRA unavailable and no cached value
   /admin/system/settings:
     get:
       tags:
@@ -6490,6 +6506,24 @@ components:
         fetched_at:
           type: string
           format: date-time
+
+    UvaRefreshResponse:
+      type: object
+      required: [date, value, source, fetched_at, refreshed]
+      properties:
+        date:
+          type: string
+          format: date
+        value:
+          type: number
+        source:
+          type: string
+        fetched_at:
+          type: string
+          format: date-time
+          nullable: true
+        refreshed:
+          type: boolean
 
     InviteRequest:
       properties:

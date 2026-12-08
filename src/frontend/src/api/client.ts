@@ -1171,6 +1171,18 @@ export const generateAllReports = (month: string) =>
 
 export const getSystemHealth = () => api.get("/admin/system/health").then((r) => r.data);
 
+export interface UvaRefreshResponse {
+  date: string;
+  value: number;
+  source: string;
+  fetched_at: string | null;
+  refreshed: boolean;
+}
+
+/** Admin-only: force a fresh BCRA UVA value. */
+export const refreshUvaRate = () =>
+  api.post<UvaRefreshResponse>("/admin/system/uva/refresh").then((r) => r.data);
+
 export const getMetricsUsage = () => api.get("/admin/metrics/usage").then((r) => r.data);
 
 export const getMetricsSystem = () => api.get("/admin/metrics/system").then((r) => r.data);

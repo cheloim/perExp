@@ -185,7 +185,9 @@ export default function LoanDetail({
           value={formatLoanAmount(loan, loan.current_balance)}
           detail={
             isUva
-              ? `${formatMoneyArs(loan.current_balance_ars ?? 0)} · valor BCRA`
+              ? loan.current_balance_ars != null
+                ? `${formatMoneyArs(loan.current_balance_ars)} · valor BCRA`
+                : "Sin valuación UVA"
               : "Capital pendiente"
           }
         />
