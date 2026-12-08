@@ -319,6 +319,7 @@ def test_accepted_group_member_can_read_but_not_write(db):
 
 
 def test_uva_response_uses_cached_rate(db, test_user):
+    db.query(UvaRate).delete()
     db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
     db.flush()
     client = _client(db, test_user)
