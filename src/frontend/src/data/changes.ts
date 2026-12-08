@@ -16,9 +16,61 @@ export interface ChangeVersion {
   previous?: string;
 }
 
-export const LATEST_VERSION = "v1.7";
+export const LATEST_VERSION = "v1.8";
 
 export const CHANGES: ChangeVersion[] = [
+  {
+    version: "v1.8",
+    date: "8 de Diciembre, 2026",
+    title: "Créditos, UVA y una deuda más clara",
+    summary:
+      "Sumamos el seguimiento de créditos hipotecarios, prendarios y personales: cronograma francés, UVAs con valuación BCRA, pago de cuotas, precancelación, proyección y un KPI propio de deuda.",
+    previous: "v1.7",
+    features: [
+      {
+        title: "🏦 Créditos en un solo lugar",
+        icon: "bank",
+        color: "#3584e4",
+        description:
+          "Hipotecarios, prendarios y personales con saldo, cuota, TNA/TEA, progreso y próximo vencimiento. Todo el panel en una sola página, con filtros por tipo y créditos cerrados.",
+      },
+      {
+        title: "📅 Cronograma y cuotas",
+        icon: "installments",
+        color: "#2ec27e",
+        description:
+          "Sistema francés para créditos nuevos o ya comenzados: cargá el saldo actual, las cuotas restantes y las pagas. Las cuotas se marcan como pagas y el próximo vencimiento avanza solo.",
+      },
+      {
+        title: "📈 UVA sin sorpresas",
+        icon: "chart-bar",
+        color: "#e5a50a",
+        description:
+          "Los créditos UVA se muestran en UVAs y sólo las próximas 5 cuotas se estiman en pesos con el valor BCRA. El valor se actualiza el día 1 de cada mes y las fechas de vencimiento no cambian.",
+      },
+      {
+        title: "💸 Precancelación y proyección",
+        icon: "cash",
+        color: "#8b5cf6",
+        description:
+          "Simulá un adelanto de capital: mantenés el plazo y baja la cuota; si el saldo llega a 0, se eliminan las cuotas restantes. La proyección compara el saldo con y sin adelantos mensuales y estima el ahorro de intereses.",
+      },
+      {
+        title: "🧾 Carga guiada",
+        icon: "sparkles",
+        color: "#e66100",
+        description:
+          "El formulario se adapta: si cargás cuotas pagas, pasa a crédito en curso y pide saldo, cuotas restantes y próximo vencimiento. Entidad con búsqueda, resumen lateral y comisión con exención por 25% del plazo o 180 días.",
+      },
+      {
+        title: "👨‍👩‍👧 Deuda compartida",
+        icon: "users",
+        color: "#9141ac",
+        description:
+          "El grupo familiar puede ver los créditos; sólo el dueño los edita. El Dashboard suma un KPI propio de deuda y la página muestra el avance de cada crédito.",
+      },
+    ],
+  },
   {
     version: "v1.7",
     date: "15 de Noviembre, 2026",
