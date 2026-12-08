@@ -62,13 +62,12 @@ de **14 px** en un monto. Los ticks de un eje de gráfico son metadata y pueden 
 los montos de filas, leyendas, tablas y KPI van a 14 px o más. `adw-dim-label` aplica
 opacidad parcial: queda prohibido por debajo de 14 px y no se usa en montos ni estados.
 
-La app usa **Inter** desde Google Fonts (`--font-family`). El mock de fase 2 permite
-comparar seis familias: **Adwaita Sans** (GNOME 50), **Inter** (producción),
-**Cantarell**, **Source Sans 3**, **Public Sans** e **IBM Plex Sans**. La recomendación es mantener Inter en
-producción por legibilidad, `tnum`, cobertura y peso cero de migración; Source Sans 3 y Public Sans son las
-mejores alternativas si se busca salir de Inter/GNOME; IBM Plex Sans es la opción más
-técnica. Adwaita Sans requiere
-self-host/fallback y una decisión GNOME-first; Cantarell no es ideal para tablas densas.
+La app y el mock usan **Source Sans 3** desde Google Fonts (`--font-family`), con
+**Inter** como fallback. El mock permite comparar además **Adwaita Sans** (GNOME 50),
+**Cantarell**, **Public Sans** e **IBM Plex Sans**. Source Sans 3 es la elección de
+producto: compacta, clara y fuera del look GNOME. Public Sans es la alternativa más
+neutra; IBM Plex Sans la más técnica. Adwaita Sans requiere self-host/fallback y una
+decisión GNOME-first; Cantarell no es ideal para tablas densas.
 
 El gate `config/scripts/validate_css_classes.py` cuenta `text-[<12px]` y
 `adw-dim-label` chico por archivo. Las pantallas núcleo (`Dashboard`, `ExpensesPage`,

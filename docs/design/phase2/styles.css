@@ -8,8 +8,8 @@
   color-scheme: light;
 
   --font-sans:
-    "Adwaita Sans", "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system, "Segoe UI",
-    sans-serif;
+    "Source Sans 3", "Source Sans Pro", "Inter", "Cantarell", "Ubuntu", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
 
   /* Escala única de pantallas y cards (fase 2). No se sobreescribe por página. */
   --type-page-title: 1.75rem; /* 28 px */
@@ -84,6 +84,12 @@
     0 4px 8px rgb(28 27 31 / 8%),
     0 2px 12px rgb(28 27 31 / 3%);
   --focus-ring: 0 0 0 4px rgba(53, 132, 228, 0.2);
+}
+
+html[data-font="adwaita"] {
+  --font-sans:
+    "Adwaita Sans", "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system, "Segoe UI",
+    sans-serif;
 }
 
 html[data-font="inter"] {

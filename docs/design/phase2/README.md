@@ -51,17 +51,14 @@ full-page mobile baja la barra fija al final) y `&rail=1` (sidebar en rail de 64
 
 ## Tipografía
 
-El mock usa **Adwaita Sans** por default, la fuente de sistema de GNOME 50. El header del
-viewer tiene un switch **Adwaita Sans / Inter** para comparar el impacto sin cambiar el
-código; también se puede fijar con `?font=inter`.
+El mock usa **Source Sans 3** por default, la fuente elegida para producción. El header del
+viewer permite comparar todas las familias sin cambiar el código; también se puede fijar
+con `?font=source-sans`, `?font=public-sans`, etc.
 
-- **Adwaita Sans**: default del mock. Es la fuente que el sistema GNOME reporta como
-  default (`Adwaita Sans 11`).
-- **Inter**: se sigue cargando desde Google Fonts y es el fallback cuando Adwaita Sans no
-  está instalada; además es la fuente actual de producción.
-- **Producción**: sigue en Inter. Migrar a Adwaita Sans es una decisión de producto aparte:
-  requiere self-host o un fallback explícito para navegadores que no la tengan y repetir
-  las capturas en todas las plataformas.
+- **Source Sans 3**: default del mock y elección para producción.
+- **Inter**: fallback cargado desde Google Fonts.
+- **Adwaita Sans / Cantarell**: referencias GNOME.
+- **Public Sans / IBM Plex Sans**: alternativas no-GNOME.
 - Antes el mock declaraba Inter pero no la cargaba; en Linux caía en Cantarell. El switch
   ahora hace explícito qué fuente se está mirando.
 
@@ -72,23 +69,22 @@ El switch del viewer permite comparar seis familias. La muestra mide el texto
 
 | Fuente | Muestra 100 px | Perfil | A favor | En contra | Veredicto |
 | --- | ---: | --- | --- | --- | --- |
-| **Inter** | 674 | Sans de UI, x-height alto, neutra | Excelente a 12–14 px, `tnum`, ya cargada en producción, cross-platform | Menos “GNOME”; puede sentirse genérica | **Recomendada para producción** |
-| **Source Sans 3** | 570 | Humanista compacta, profesional | Más contenido por fila, clara, buena para tablas densas, OFL | Más compacta: a 12 px se percibe un poco más chica; hay que cargarla/self-hostear | **Mejor alternativa** si se busca densidad y un tono más humanista |
+| **Inter** | 674 | Sans de UI, x-height alto, neutra | Excelente a 12–14 px, `tnum`, cross-platform | Menos “GNOME”; puede sentirse genérica | **Fallback de producción** |
+| **Source Sans 3** | 570 | Humanista compacta, profesional | Más contenido por fila, clara, buena para tablas densas, OFL | Más compacta: a 12 px se percibe un poco más chica; hay que cargarla/self-hostear | **Elegida para producción** |
 | **Adwaita Sans** | 678 | Humanista, GNOME 50 | Cohesión total con GNOME/Adwaita, buena en español | Necesita self-host/fallback; algo más ancha; no es universal | **Recomendada sólo si el producto será GNOME-first** |
 | **Cantarell** | 624 | Humanista, GNOME clásico | Cálida, reconocible, disponible en el sistema | Menos precisa en tablas y números pequeños; menos pesos; no es una mejora para datos densos | **No la elegiría para este sitio** |
 | **Public Sans** | 664 | Humanista/neutra, institucional | Muy clara y sobria, `tnum`, buen x-height, licencia OFL, look profesional fuera de GNOME | Menos compacta que Source Sans 3; requiere cargarla | **Mejor opción adicional fuera de GNOME**; si querés algo más neutro que Source Sans 3 |
 | **IBM Plex Sans** | 643 | Técnica/corporativa | Personalidad propia, buena en datos, `tnum`, OFL | Más “tech/corporativa”; menos neutra para un producto personal | **Alternativa si buscás una identidad más técnica** |
 
-- Las cuatro mantienen **dígitos tabulares**: `1.111` y `8.888` miden lo mismo con
+- Las seis mantienen **dígitos tabulares**: `1.111` y `8.888` miden lo mismo con
   `font-variant-numeric: tabular-nums`; `1.234,56` y `8.765,43` también.
-- Las cuatro cubren español, acentos y signos de moneda; la diferencia es óptica, no de
+- Las seis cubren español, acentos y signos de moneda; la diferencia es óptica, no de
   cobertura.
-- **Recomendación**: mantener **Inter** en producción si priorizamos cero migración y
-  legibilidad densa. Si querés salir del look GNOME con un cambio visible, **Source Sans 3**
-  y **Public Sans** son las dos finalistas: Source Sans 3 es más compacta/humanista;
-  Public Sans es más neutra y con mayor x-height. **IBM Plex Sans** es la opción con más
-  personalidad técnica. **Adwaita Sans** queda GNOME-first; **Cantarell** no la recomiendo
-  para tablas.
+- **Decisión**: **Source Sans 3** en producción, con **Inter** como fallback. Es la opción
+  elegida por el usuario: compacta, clara y fuera del look GNOME.
+- **Public Sans** es la alternativa no-GNOME más cercana si se quiere más cuerpo/neutralidad;
+  **IBM Plex Sans** queda para una identidad más técnica. **Adwaita Sans** queda GNOME-first;
+  **Cantarell** no la recomiendo para tablas.
 
 ## Escala única (desktop / mobile)
 
