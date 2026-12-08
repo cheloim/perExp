@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 
@@ -8,6 +8,7 @@ const SIZE_CLASS = {
   md: "max-w-md",
   lg: "max-w-lg",
   xl: "max-w-xl",
+  "2xl": "max-w-4xl",
 } as const;
 
 export interface DialogProps {
@@ -24,6 +25,10 @@ export interface DialogProps {
   /** Accessible name for the close button. */
   closeLabel?: string;
   className?: string;
+  /** Padding and layout classes for the scrollable body. */
+  bodyClassName?: string;
+  /** Field to focus on open instead of the dialog container. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -43,6 +48,8 @@ export default function Dialog({
   size = "lg",
   closeLabel = "Cerrar",
   className = "",
+  bodyClassName = "p-5",
+  initialFocusRef,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -81,8 +88,9 @@ export default function Dialog({
   const trapRef = useFocusTrap(isOpen, onClose);
 
   useEffect(() => {
-    if (isOpen) dialogRef.current?.focus();
-  }, [isOpen]);
+    if (!isOpen) return;
+    (initialFocusRef?.current ?? dialogRef.current)?.focus();
+  }, [isOpen, initialFocusRef]);
 
   const setDialogRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -96,7 +104,7 @@ export default function Dialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-modal-backdrop bg-black/60"
+      className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 animate-modal-backdrop"
       onClick={onClose}
     >
       <div
@@ -109,7 +117,7 @@ export default function Dialog({
         className={`relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--color-surface)] shadow-xl animate-modal-content focus:outline-none ${SIZE_CLASS[size]} ${className}`.trim()}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-color)] px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-color)] px-5 py-4">
           <div className="min-w-0 flex-1">
             <h2
               id={titleId}
@@ -132,7 +140,7 @@ export default function Dialog({
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        <div className={`flex-1 overflow-y-auto ${bodyClassName}`.trim()}>{children}</div>
         {footer && (
           <div className="flex-shrink-0 border-t border-[var(--border-color)] px-5 py-3">
             {footer}

@@ -211,7 +211,7 @@ function ReportsTab() {
       {/* Generate Modal */}
       {showGenerateModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+          className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setShowGenerateModal(false)}
         >
           <div

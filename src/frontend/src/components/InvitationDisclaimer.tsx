@@ -22,7 +22,7 @@ export default function InvitationDisclaimer({ notificationId, inviterName, onCl
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-base-container/60">
+    <div className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center">
       <div className="bg-surface border border-border-color rounded-xl shadow-2xl w-full max-w-sm mx-4 p-6">
         <div className="flex items-center gap-3 mb-4">
           <span className="text-2xl">⚠️</span>

@@ -48,6 +48,19 @@ describe("LoanFormModal", () => {
     expect(uva).toHaveAttribute("aria-checked", "true");
   });
 
+  it("moves selection and focus across the loan type cards with the arrow keys", () => {
+    renderModal();
+
+    const mortgage = screen.getByRole("radio", { name: /Hipotecario/ });
+    const collateral = screen.getByRole("radio", { name: /Prendario/ });
+
+    mortgage.focus();
+    fireEvent.keyDown(mortgage, { key: "ArrowRight" });
+
+    expect(collateral).toHaveAttribute("aria-checked", "true");
+    expect(collateral).toHaveFocus();
+  });
+
   it("filters the entity combobox and selects with the keyboard", () => {
     renderModal();
     const input = screen.getByRole("combobox", { name: "Entidad" });

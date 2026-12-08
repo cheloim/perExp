@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Loan, LoanType } from "../../types/loans";
 import EmptyState from "../ui/EmptyState";
 import FilterChip from "../ui/FilterChip";
+import ProgressBar from "../ui/ProgressBar";
 import {
   formatDateShort,
   formatLoanAmount,
@@ -159,11 +160,11 @@ export default function LoanListPanel({
                 </div>
               </dl>
 
-              <progress
-                className="loan-progress mt-2 w-full"
+              <ProgressBar
+                className="mt-2"
                 value={loan.paid_installments}
                 max={loan.term_total}
-                aria-label={`Cuotas pagadas de ${typeLabel(loan.type)} ${loan.entity}`}
+                label={`Cuotas pagadas de ${typeLabel(loan.type)} ${loan.entity}`}
               />
               <div className="mt-1 flex justify-between gap-2 text-xs text-[var(--text-tertiary)]">
                 <span>

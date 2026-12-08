@@ -22,6 +22,7 @@ Todos están definidos en `:root` (`index.css:91`) y se adaptan con `prefers-col
 | Estado       | `--color-success`, `--color-warning`, `--color-danger`, `--color-error`   | Puntos, barras e íconos (nunca texto) |
 | Estado texto | `--color-success-text`, `--color-warning-text`, `--color-danger-text`     | Texto sobre cualquier superficie      |
 | Paleta       | `--gnome-{red,green,yellow,blue,purple,orange}-1..7`                      | Solo para gráficos y categorías       |
+| Modal        | `--dialog-backdrop`, `--dialog-backdrop-blur`                             | Fondo y blur de los diálogos          |
 
 ### Regla de contraste
 
@@ -85,23 +86,25 @@ usa la misma idea con `budgetStatusFromBackend()` y un texto para lectores de pa
 
 `src/frontend/src/components/ui/`
 
-| Componente      | Estados                                                                     | Ejemplo / nota                                                                                           |
-| --------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `CurrencyInput` | vacío, escribiendo, blur, focus                                             | `<CurrencyInput value={amount} onChange={setAmount} />`; acepta `id` y usa `inputMode="decimal"`.        |
-| `Dialog`        | cerrado, abierto, Escape, backdrop, foco atrapado                           | `<Dialog isOpen={open} onClose={close} title="Editar gasto">…</Dialog>`                                  |
-| `EmptyState`    | con/sin acción, `symbolic`, `illustration`                                  | `<EmptyState icon="cash" title="Sin gastos" action={{ label: "Cargar", onClick }} />`                    |
-| `Field`         | default, help, error, required                                              | `<Field label="Monto" error={errors.monto}><input /></Field>`; cablea `aria-invalid`/`aria-describedby`. |
-| `FilterChip`    | seleccionado/no, `count`, dot, `sm`/`md`, disabled                          | `<FilterChip selected={f === "all"} onClick={...} count={3}>Todos</FilterChip>`                          |
-| `Money`         | ARS, USD, negativo, `sm`/`md`/`lg`                                          | `<Money amount={1234.5} />` → `$ 1.234,50`; `MoneyTotals` nunca suma monedas distintas.                  |
-| `PageState`     | `loading`, `error`, `empty`, `success`                                      | `<PageState state="loading" skeleton={<SkeletonCard />} />`                                              |
-| `Popover`       | cerrado, abierto, `align=left/center/right`                                 | `<Popover isOpen={open} content={<Menu />} onClose={close}><button /></Popover>`                         |
-| `QueryState`    | loading, error, empty, success, error con datos previos                     | `<QueryState isLoading={q.isLoading} isError={q.isError} onRetry={q.refetch}>{data}</QueryState>`        |
-| `Select`        | cerrado, abierto, búsqueda, grupos, disabled, valor custom                  | `<Select value={value} onChange={setValue} options={options} />`; ver deuda #517.                        |
-| `Skeleton`      | `default`, `text`, `circle`; `SkeletonCard`, `SkeletonRow`, `SkeletonChart` | `<Skeleton className="h-4 w-1/3" variant="text" />`; `aria-hidden`, decorativo.                          |
-| `Sparkline`     | con datos (≥2 puntos), sin datos (no renderiza), con/sin `label`            | `<Sparkline data={[1, 3, 2]} label="Tendencia de octubre" />`                                            |
-| `Table`         | estática, ordenable, caption visible/oculta, scope fila/columna             | `<Table caption="Gastos"><TableHead>…</TableHead></Table>`                                               |
-| `TagChip`       | con/sin acción, editar/eliminar, jerarquía (`depth`)                        | `<TagChip label="Supermercado" color="#26a269" onActivate={...} onEdit={...} onDelete={...} />`          |
-| `formatMoney`   | ARS, USD, negativo, totales multi-moneda                                    | Utilidad en `utils/money.ts`; notación única `$ 1.234,50` / `U$S 1.234,50`.                              |
+| Componente       | Estados                                                                     | Ejemplo / nota                                                                                           |
+| ---------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `CurrencyInput`  | vacío, escribiendo, blur, focus                                             | `<CurrencyInput value={amount} onChange={setAmount} />`; acepta `id` y usa `inputMode="decimal"`.        |
+| `Dialog`         | cerrado, abierto, Escape, backdrop, foco atrapado                           | `<Dialog isOpen={open} onClose={close} title="Editar gasto">…</Dialog>`                                  |
+| `EmptyState`     | con/sin acción, `symbolic`, `illustration`                                  | `<EmptyState icon="cash" title="Sin gastos" action={{ label: "Cargar", onClick }} />`                    |
+| `Field`          | default, help, error, required                                              | `<Field label="Monto" error={errors.monto}><input /></Field>`; cablea `aria-invalid`/`aria-describedby`. |
+| `FilterChip`     | seleccionado/no, `count`, dot, `sm`/`md`, disabled                          | `<FilterChip selected={f === "all"} onClick={...} count={3}>Todos</FilterChip>`                          |
+| `Money`          | ARS, USD, negativo, `sm`/`md`/`lg`                                          | `<Money amount={1234.5} />` → `$ 1.234,50`; `MoneyTotals` nunca suma monedas distintas.                  |
+| `PageState`      | `loading`, `error`, `empty`, `success`                                      | `<PageState state="loading" skeleton={<SkeletonCard />} />`                                              |
+| `Popover`        | cerrado, abierto, `align=left/center/right`                                 | `<Popover isOpen={open} content={<Menu />} onClose={close}><button /></Popover>`                         |
+| `ProgressBar`    | valor/max, label accesible                                                  | `<ProgressBar value={12} max={240} label="Cuotas pagadas" />`; usa `.progress-bar`.                      |
+| `QueryState`     | loading, error, empty, success, error con datos previos                     | `<QueryState isLoading={q.isLoading} isError={q.isError} onRetry={q.refetch}>{data}</QueryState>`        |
+| `RadioCardGroup` | seleccionado/no, flechas, `columns=2/3`                                     | `<RadioCardGroup label="Tipo" value={type} options={options} onChange={setType} />`                      |
+| `Select`         | cerrado, abierto, búsqueda, grupos, disabled, valor custom                  | `<Select value={value} onChange={setValue} options={options} />`; ver deuda #517.                        |
+| `Skeleton`       | `default`, `text`, `circle`; `SkeletonCard`, `SkeletonRow`, `SkeletonChart` | `<Skeleton className="h-4 w-1/3" variant="text" />`; `aria-hidden`, decorativo.                          |
+| `Sparkline`      | con datos (≥2 puntos), sin datos (no renderiza), con/sin `label`            | `<Sparkline data={[1, 3, 2]} label="Tendencia de octubre" />`                                            |
+| `Table`          | estática, ordenable, caption visible/oculta, scope fila/columna             | `<Table caption="Gastos"><TableHead>…</TableHead></Table>`                                               |
+| `TagChip`        | con/sin acción, editar/eliminar, jerarquía (`depth`)                        | `<TagChip label="Supermercado" color="#26a269" onActivate={...} onEdit={...} onDelete={...} />`          |
+| `formatMoney`    | ARS, USD, negativo, totales multi-moneda                                    | Utilidad en `utils/money.ts`; notación única `$ 1.234,50` / `U$S 1.234,50`.                              |
 
 ### `Field`
 
@@ -139,6 +142,78 @@ Asocia la etiqueta, el help y el error a un único control. Conserva el `id` y e
 - Escape y click en el backdrop llaman a `onClose`.
 - Mientras está abierto, los demás hijos de `body` reciben `inert`.
 - Es un portal a `body`; asumí un diálogo a la vez.
+
+Para formularios anchos (`2xl`, 896 px / `max-w-4xl`) el header alinea arriba y el
+cuerpo scrolleable se configura aparte:
+
+```tsx
+<Dialog
+  isOpen={open}
+  onClose={close}
+  title="Nuevo crédito"
+  description="Cargá las condiciones."
+  size="2xl"
+  initialFocusRef={entityRef}
+  bodyClassName="p-5"
+  footer={
+    <>
+      <button type="button" onClick={close}>
+        Cancelar
+      </button>
+      <button type="submit" form="loan-form">
+        Crear crédito
+      </button>
+    </>
+  }
+>
+  <form id="loan-form" onSubmit={handleSubmit}>
+    <input ref={entityRef} aria-label="Entidad" />
+  </form>
+</Dialog>
+```
+
+- `size` acepta `sm`, `md`, `lg`, `xl` y `2xl`; el default es `lg`.
+- `bodyClassName` controla el padding del cuerpo scrolleable (default `p-5`). El
+  header y el footer quedan fijos.
+- `initialFocusRef` mueve el foco al primer campo al abrir en vez de dejarlo en el
+  contenedor. El trap, Escape y la restauración de foco son los mismos.
+- El formulario vive dentro de los children y el submit del footer lo referencia con
+  `form="loan-form"`, así el footer no scrollea con el cuerpo.
+- El fondo usa `.dialog-backdrop` con `--dialog-backdrop` (42 % negro) y
+  `--dialog-backdrop-blur` (2 px). El blur sólo se aplica si el navegador soporta
+  `backdrop-filter` y se desactiva con `prefers-reduced-transparency: reduce`. No se
+  usa en side panels ni drawers.
+
+### `RadioCardGroup`
+
+```tsx
+<RadioCardGroup
+  label="Tipo de crédito"
+  value={type}
+  options={typeOptions}
+  onChange={setType}
+  columns={3}
+/>
+```
+
+- `role="radiogroup"` con tarjetas `role="radio"` y `aria-checked`.
+- Las flechas mueven selección y foco; sólo la tarjeta elegida entra al tab order.
+- `columns` acepta `2` o `3` (default `3`).
+
+### `ProgressBar`
+
+```tsx
+<ProgressBar
+  value={12}
+  max={240}
+  label="Cuotas pagadas de Hipotecario Banco Galicia"
+/>
+```
+
+- Envuelve un `<progress>` nativo: el lector anuncia valor y máximo, y `label` es el
+  nombre accesible.
+- `className` se suma a `.progress-bar`; el caption visible ("12 de 240 pagas") lo
+  pone el consumidor.
 
 ### `Money`
 
