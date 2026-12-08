@@ -11,17 +11,30 @@ function renderModal(onSubmit = vi.fn().mockResolvedValue(undefined)) {
   };
 }
 
+function fillRunningLoan() {
+  fireEvent.change(screen.getByRole("combobox", { name: "Entidad" }), {
+    target: { value: "Banco Galicia" },
+  });
+  fireEvent.change(screen.getByLabelText("Cuotas ya pagas"), { target: { value: "12" } });
+  fireEvent.change(screen.getByLabelText(/Cuotas restantes/), { target: { value: "228" } });
+  fireEvent.change(screen.getByLabelText(/Próximo vencimiento/), {
+    target: { value: "2026-12-10" },
+  });
+  fireEvent.change(screen.getByLabelText(/TNA \(%\)/), { target: { value: "7.5" } });
+  fireEvent.change(screen.getByLabelText(/TEA \(%\)/), { target: { value: "7.76" } });
+}
+
 describe("LoanFormModal", () => {
-  it("switches automatically to a running loan when there are paid installments", () => {
+  it("keeps the original debt and makes the current balance editable for a running loan", () => {
     renderModal();
 
-    expect(screen.getByLabelText(/Monto original/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Saldo de capital actual/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Deuda original \(ARS\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Saldo actual \(ARS\)/)).toHaveAttribute("readonly");
 
     fireEvent.change(screen.getByLabelText("Cuotas ya pagas"), { target: { value: "12" } });
 
-    expect(screen.getByLabelText(/Saldo de capital actual/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Monto original/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Deuda original \(ARS\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Saldo actual \(ARS\)/)).not.toHaveAttribute("readonly");
     expect(
       screen.getByText(/Crédito en curso: calculamos sólo las cuotas futuras/),
     ).toBeInTheDocument();
@@ -30,6 +43,91 @@ describe("LoanFormModal", () => {
 
     expect(screen.getByLabelText("Plazo total")).toHaveValue("240 cuotas");
     expect(screen.getByText("Cuota 60")).toBeInTheDocument();
+  });
+
+  it("submits a running UVA loan with both balances in UVAs", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    renderModal(onSubmit);
+
+    fireEvent.click(screen.getByRole("radio", { name: /^UVA/ }));
+    fillRunningLoan();
+    fireEvent.change(screen.getByLabelText(/Deuda original \(UVA\)/), {
+      target: { value: "35000" },
+    });
+    fireEvent.change(screen.getByLabelText(/Saldo actual \(UVA\)/), {
+      target: { value: "34214,88" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Crear crédito" }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        type: "hipotecario",
+        entity: "Banco Galicia",
+        unit: "UVA",
+        paid_installments: 12,
+        principal: 35000,
+        current_balance: 34214.88,
+        remaining_installments: 228,
+        next_due_date: "2026-12-10",
+        tna: 7.5,
+        tea: 7.76,
+        notes: "",
+      }),
+    );
+  });
+
+  it("allows a running loan without the optional original debt", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    renderModal(onSubmit);
+
+    fillRunningLoan();
+    fireEvent.change(screen.getByLabelText(/Saldo actual \(ARS\)/), {
+      target: { value: "900000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Crear crédito" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    const payload = onSubmit.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("principal");
+    expect(payload.current_balance).toBe(900000);
+  });
+
+  it("clears monetary values when switching between ARS and UVA", () => {
+    renderModal();
+
+    fillRunningLoan();
+    fireEvent.change(screen.getByLabelText(/Deuda original \(ARS\)/), {
+      target: { value: "35000" },
+    });
+    fireEvent.change(screen.getByLabelText(/Saldo actual \(ARS\)/), {
+      target: { value: "34214" },
+    });
+
+    fireEvent.click(screen.getByRole("radio", { name: /^UVA/ }));
+
+    expect(screen.getByLabelText(/Deuda original \(UVA\)/)).toHaveValue("");
+    expect(screen.getByLabelText(/Saldo actual \(UVA\)/)).toHaveValue("");
+    expect(
+      screen.getByText(/Limpiamos los importes para que no se mezclen ARS y UVA/),
+    ).toBeInTheDocument();
+  });
+
+  it("warns but does not block when the current balance exceeds the original debt", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    renderModal(onSubmit);
+
+    fillRunningLoan();
+    fireEvent.change(screen.getByLabelText(/Deuda original \(ARS\)/), {
+      target: { value: "35000" },
+    });
+    fireEvent.change(screen.getByLabelText(/Saldo actual \(ARS\)/), {
+      target: { value: "76000000" },
+    });
+
+    expect(screen.getByText(/El saldo actual supera la deuda original/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Crear crédito" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
   });
 
   it("selects the loan type and unit from the option cards", () => {
@@ -120,7 +218,10 @@ describe("LoanFormModal", () => {
     await waitFor(() => expect(entity).toHaveFocus());
 
     fireEvent.change(entity, { target: { value: "Banco Galicia" } });
-    fireEvent.change(screen.getByLabelText(/Monto original/), { target: { value: "1000000" } });
+    fireEvent.change(screen.getByLabelText(/Deuda original \(ARS\)/), {
+      target: { value: "1000000" },
+    });
+    expect(screen.getByLabelText(/Saldo actual \(ARS\)/)).toHaveValue("1.000.000,00");
     fireEvent.change(screen.getByLabelText(/Plazo \(meses\)/), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText(/Primer vencimiento/), {
       target: { value: "2027-01-10" },

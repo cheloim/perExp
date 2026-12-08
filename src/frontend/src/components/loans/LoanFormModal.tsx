@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { LoanCreate, LoanType, LoanUnit } from "../../types/loans";
-import { CurrencyInput } from "../ui/CurrencyInput";
+import { CurrencyInput, formatCurrencyAR } from "../ui/CurrencyInput";
 import Dialog from "../ui/Dialog";
 import Field from "../ui/Field";
 import RadioCardGroup, { type RadioCardOption } from "../ui/RadioCardGroup";
@@ -113,6 +113,7 @@ export default function LoanFormModal({
   const [values, setValues] = useState<FormValues>(INITIAL);
   const [submitted, setSubmitted] = useState(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [unitNotice, setUnitNotice] = useState(false);
   const entityRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -120,11 +121,26 @@ export default function LoanFormModal({
       setValues(INITIAL);
       setSubmitted(false);
       setValidationErrors({});
+      setUnitNotice(false);
     }
   }, [isOpen]);
 
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
     setValues((current) => ({ ...current, [key]: value }));
+  };
+
+  const changeUnit = (unit: LoanUnit) => {
+    if (unit === values.unit) return;
+    setValues((current) => ({
+      ...current,
+      unit,
+      principal: null,
+      currentBalance: null,
+      previousPayment: null,
+    }));
+    setSubmitted(false);
+    setValidationErrors({});
+    setUnitNotice(true);
   };
 
   const paid = toCount(values.paidInstallments);
@@ -148,13 +164,15 @@ export default function LoanFormModal({
     }
 
     if (started) {
+      if (values.principal != null && values.principal <= 0)
+        errors.principal = "La deuda original debe ser mayor a 0.";
       if (values.currentBalance == null || values.currentBalance <= 0)
-        errors.currentBalance = "Ingresá el saldo de capital actual.";
+        errors.currentBalance = "Ingresá el saldo actual.";
       if (remaining <= 0) errors.remaining = "Ingresá las cuotas restantes.";
       if (!values.nextDueDate) errors.nextDueDate = "Ingresá el próximo vencimiento.";
     } else {
       if (values.principal == null || values.principal <= 0)
-        errors.principal = "Ingresá el monto original.";
+        errors.principal = "Ingresá la deuda original.";
       if (toCount(values.termTotal) <= 0) errors.termTotal = "Ingresá el plazo en meses.";
       if (!values.firstDueDate) errors.firstDueDate = "Ingresá el primer vencimiento.";
     }
@@ -178,6 +196,7 @@ export default function LoanFormModal({
       notes: values.notes.trim(),
       ...(started
         ? {
+            ...(values.principal != null ? { principal: values.principal } : {}),
             current_balance: values.currentBalance as number,
             remaining_installments: remaining,
             next_due_date: values.nextDueDate,
@@ -197,6 +216,17 @@ export default function LoanFormModal({
 
   const fieldError = (key: string) => (submitted ? validationErrors[key] : undefined);
   const unitSuffix = values.unit === "UVA" ? "UVA" : "ARS";
+  const originalLabel = `Deuda original (${unitSuffix})`;
+  const balanceLabel = `Saldo actual (${unitSuffix})`;
+  const previousPaymentLabel = `Cuota anterior (${unitSuffix})`;
+  const formatAmount = (value: number | null) =>
+    value == null ? "—" : `${formatCurrencyAR(value)} ${unitSuffix}`;
+  const newLoanBalance = values.principal == null ? "—" : formatCurrencyAR(values.principal);
+  const balanceExceedsPrincipal =
+    started &&
+    values.principal != null &&
+    values.currentBalance != null &&
+    values.currentBalance > values.principal;
 
   return (
     <Dialog
@@ -286,9 +316,14 @@ export default function LoanFormModal({
                     label="Moneda o indexación"
                     value={values.unit}
                     options={UNIT_OPTIONS}
-                    onChange={(unit) => set("unit", unit)}
+                    onChange={changeUnit}
                     columns={2}
                   />
+                  {unitNotice && (
+                    <p role="status" className="mt-2 text-xs text-[var(--color-warning-text)]">
+                      Cambiaste la unidad. Limpiamos los importes para que no se mezclen ARS y UVA.
+                    </p>
+                  )}
                 </div>
               </div>
             </section>
@@ -328,8 +363,19 @@ export default function LoanFormModal({
               {started ? (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field
-                    label="Saldo de capital actual"
+                    label={originalLabel}
+                    error={fieldError("principal")}
+                    help={`Opcional. En ${unitSuffix}.`}
+                  >
+                    <CurrencyInput
+                      value={values.principal}
+                      onChange={(value) => set("principal", value)}
+                    />
+                  </Field>
+                  <Field
+                    label={balanceLabel}
                     error={fieldError("currentBalance")}
+                    help={`En ${unitSuffix}.`}
                     required
                   >
                     <CurrencyInput
@@ -337,6 +383,15 @@ export default function LoanFormModal({
                       onChange={(value) => set("currentBalance", value)}
                     />
                   </Field>
+                  {balanceExceedsPrincipal && (
+                    <p
+                      role="status"
+                      className="text-xs text-[var(--color-warning-text)] sm:col-span-2"
+                    >
+                      El saldo actual supera la deuda original. Revisá que ambos importes estén en
+                      la misma unidad.
+                    </p>
+                  )}
                   <Field label="Cuotas restantes" error={fieldError("remaining")} required>
                     <input
                       type="number"
@@ -356,7 +411,11 @@ export default function LoanFormModal({
                       className="input"
                     />
                   </Field>
-                  <Field label="Valor de cuota anterior" help="Opcional, sólo para referencia.">
+                  <Field
+                    label={previousPaymentLabel}
+                    help={`Opcional, sólo para referencia. En ${unitSuffix}.`}
+                    className="sm:col-span-2"
+                  >
                     <CurrencyInput
                       value={values.previousPayment}
                       onChange={(value) => set("previousPayment", value)}
@@ -367,7 +426,7 @@ export default function LoanFormModal({
               ) : (
                 <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <Field
-                    label="Monto original"
+                    label={originalLabel}
                     error={fieldError("principal")}
                     help={`En ${unitSuffix}.`}
                     required
@@ -375,6 +434,15 @@ export default function LoanFormModal({
                     <CurrencyInput
                       value={values.principal}
                       onChange={(value) => set("principal", value)}
+                    />
+                  </Field>
+                  <Field label={balanceLabel} help="Igual a la deuda original en un crédito nuevo.">
+                    <input
+                      type="text"
+                      readOnly
+                      aria-readonly="true"
+                      value={newLoanBalance}
+                      className="input text-[var(--text-secondary)]"
                     />
                   </Field>
                   <Field label="Plazo (meses)" error={fieldError("termTotal")} required>
@@ -406,9 +474,14 @@ export default function LoanFormModal({
               )}
 
               <div className="mt-4 rounded-lg bg-[var(--color-base-alt)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-                {started
-                  ? "Crédito en curso: calculamos sólo las cuotas futuras desde el saldo actual. Las pasadas no se recalculan."
-                  : "Crédito nuevo: calculamos el cronograma desde el monto original."}
+                <p>
+                  {started
+                    ? "Crédito en curso: calculamos sólo las cuotas futuras desde el saldo actual. Las pasadas no se recalculan."
+                    : "Crédito nuevo: calculamos el cronograma desde la deuda original. El saldo actual es igual a la deuda original."}
+                </p>
+                <p className="mt-1 text-[var(--text-tertiary)]">
+                  Los importes se ingresan en {unitSuffix}; en UVA no se convierten desde pesos.
+                </p>
               </div>
             </section>
 
@@ -471,6 +544,11 @@ export default function LoanFormModal({
               <SummaryLine label="Entidad" value={values.entity.trim() || "—"} />
               <SummaryLine label="Moneda" value={values.unit} />
               <SummaryLine label="Situación" value={started ? "En curso" : "Nuevo"} />
+              <SummaryLine label="Deuda original" value={formatAmount(values.principal)} />
+              <SummaryLine
+                label="Saldo actual"
+                value={formatAmount(started ? values.currentBalance : values.principal)}
+              />
               <SummaryLine
                 label="Plazo total"
                 value={totalTerm > 0 ? `${totalTerm} cuotas` : "—"}
@@ -491,8 +569,9 @@ export default function LoanFormModal({
               />
             </dl>
             <p className="mt-4 text-xs text-[var(--text-tertiary)]">
-              Sistema francés. Las cuotas pasadas no se recalculan; si cargás el saldo actual, el
-              cronograma futuro se calcula desde ahí.
+              Sistema francés. Las cuotas pasadas no se recalculan; el cronograma futuro se calcula
+              desde el saldo actual. En UVA, los importes se ingresan en UVAs y se valúan con la
+              cotización BCRA.
             </p>
           </aside>
         </div>
