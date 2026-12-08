@@ -678,6 +678,53 @@
         {% endif %}
       </div>
 
+      <!-- Loans -->
+      {% if loans_summary %}
+      <div class="table-section" style="margin-bottom: 20px">
+        <div class="table-title">
+          Créditos — Deuda {{ loans_total_debt }} · Próximas cuotas {{
+          loans_next_payment }} · Pagado este mes {{ loans_paid_this_month }}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Entidad</th>
+              <th>Saldo</th>
+              <th>Cuota</th>
+              <th>Próximo vencimiento</th>
+              <th class="text-right">Pagado este mes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for l in loans_summary %}
+            <tr>
+              <td>{{ l.type }}</td>
+              <td>{{ l.entity }}</td>
+              <td>
+                {{ l.balance }}{% if l.balance_ars %}<br /><span
+                  style="font-size: 10px; color: #5e5c64"
+                  >{{ l.balance_ars }}</span
+                >{% endif %}
+              </td>
+              <td>
+                {{ l.payment }}{% if l.payment_ars %}<br /><span
+                  style="font-size: 10px; color: #5e5c64"
+                  >{{ l.payment_ars }}</span
+                >{% endif %}
+              </td>
+              <td>{{ l.next_due_date }}</td>
+              <td class="text-right">{{ l.paid_this_month }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if loans_total_uva %}
+        <div class="graph-note">Saldo en UVAs: {{ loans_total_uva }}</div>
+        {% endif %}
+      </div>
+      {% endif %}
+
       <!-- Account/Card Comparison: Current vs Previous Month (FULL WIDTH) -->
       <div class="chart-card" style="margin-bottom: 20px">
         <div class="chart-title">

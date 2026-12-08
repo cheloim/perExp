@@ -234,6 +234,44 @@ def system_tasks(admin: User = Depends(get_current_admin), db: Session = Depends
     return {"tasks": result}
 
 
+@router.post(
+    "/system/uva/refresh",
+    summary="Refresh the UVA value from BCRA",
+    description=(
+        "Fetch the latest BCRA UVA value and update the cache used by loans. "
+        "Admin-only; the regular monthly task keeps it fresh automatically."
+    ),
+)
+def refresh_uva(
+    request: Request,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    from app.services import loans as loans_service
+
+    row, refreshed = loans_service.refresh_uva_now(db)
+    if row is None:
+        raise HTTPException(503, "No hay valor de UVA disponible; BCRA no respondió")
+    _audit_admin(
+        db,
+        admin,
+        "admin_uva_refresh",
+        request,
+        details={
+            "date": row.date.isoformat(),
+            "value": float(row.value),
+            "refreshed": refreshed,
+        },
+    )
+    return {
+        "date": row.date.isoformat(),
+        "value": float(row.value),
+        "source": row.source,
+        "fetched_at": row.fetched_at.isoformat() if row.fetched_at else None,
+        "refreshed": refreshed,
+    }
+
+
 @router.get(
     "/system/settings",
     summary="Get all settings",

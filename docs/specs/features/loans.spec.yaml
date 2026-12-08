@@ -1,11 +1,11 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.1.0"
+version: "1.1.2"
 status: implemented
 owner: full-stack
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 github_issue: 700
 
 # === WHAT ===
@@ -71,6 +71,12 @@ requirements:
     - id: FR-12
       requirement: Provide a projection view comparing the balance with and without a recurring extra payment.
       priority: could
+    - id: FR-13
+      requirement: Admins can force a manual BCRA UVA refresh from the Admin Panel; regular users cannot.
+      priority: should
+    - id: FR-14
+      requirement: Monthly reports include active loans, total ARS debt, next installment total and payments made during the report month.
+      priority: must
 
   non_functional:
     - id: NFR-1
@@ -83,7 +89,7 @@ requirements:
       requirement: Monetary amounts use fixed-precision decimals, rounded to 2 decimals, and UVA values to 6 decimals.
       priority: must
     - id: NFR-4
-      requirement: The UVA refresh task runs on the first day of each month, is idempotent per date and falls back to the latest cached value when BCRA is unavailable.
+      requirement: The UVA cache is populated on app startup when empty, the refresh task runs on the first day of each month, is idempotent per date and falls back to the latest cached value when BCRA is unavailable. Admins can force a refresh.
       priority: must
     - id: NFR-5
       requirement: Listing up to 20 loans and a schedule of up to 360 installments responds within 500 ms at p95 under normal production load.
@@ -673,6 +679,22 @@ endpoints:
       - status: 503
         condition: No cached value and BCRA is unavailable.
 
+  - method: POST
+    path: /admin/system/uva/refresh
+    summary: Force a BCRA UVA refresh from the Admin Panel.
+    auth: required (admin)
+    response: UvaRefreshResponse
+    validation:
+      - "Only platform admins can call it."
+      - "When BCRA fails and a cached value exists, return it with refreshed=false."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 403
+        condition: The user is not a platform admin.
+      - status: 503
+        condition: No cached value and BCRA is unavailable.
+
 # === BUSINESS RULES ===
 business_rules:
   - id: BR-1
@@ -696,9 +718,9 @@ business_rules:
     rationale: Prevents inconsistent rates that would make the schedule disagree with the bank statement.
 
   - id: BR-5
-    rule: "UVA values come from BCRA variable 31, series 7913. The app caches the latest value in uva_rates, uses the latest cached value as fallback, and a Celery task refreshes it on day 1 of each month idempotently by date. There is no manual refresh button."
-    enforced_in: service + task
-    rationale: The UVA is a public daily index; caching makes the schedule resilient to BCRA outages and avoids a request per page view.
+    rule: "UVA values come from BCRA variable 31, series 7913. The app caches the latest value in uva_rates, uses the latest cached value as fallback, and a Celery task refreshes it on day 1 of each month idempotently by date. The cache is populated at app startup if empty. Only a platform admin can force a manual refresh from the Admin Panel; the regular loans UI has no manual button."
+    enforced_in: service + task + admin router
+    rationale: The UVA is a public daily index; caching makes the schedule resilient to BCRA outages and avoids a request per page view. Startup bootstrap and the admin escape hatch prevent a fresh deploy from showing an empty ARS valuation until day 1.
 
   - id: BR-6
     rule: "For UVA loans, capital and installments are stored in UVAs. The schedule returns an ARS estimate using the current UVA value for every installment, but the frontend shows ARS amounts only for the next 5 installments; the rest stays in UVAs because the final amount is reported by the bank."
@@ -820,6 +842,8 @@ integrations:
     how: "Monthly beat task refreshes the UVA value on day 1, idempotent by date."
   - system: dashboard
     how: "Dashboard renders a dedicated loan-debt KPI and links to /loans; it reads loan data without mutating it."
+  - system: monthly_reports
+    how: "The monthly report data adds active loans, total ARS debt, next installment total and payments made in the report month; both the PNG template and the printable HTML render a Créditos section."
   - system: family_groups
     how: "Accepted group membership grants read access to the owner's loans; mutations stay owner-only."
   - system: auth
@@ -967,6 +991,27 @@ tests:
     when: "The user moves the monthly extra-payment slider."
     then: "The SVG paths and the installments/savings/advance summary update without a network request."
     priority: low
+  - id: T-19
+    scenario: Admin refreshes the UVA cache manually.
+    type: integration
+    given: A platform admin and an empty or stale UVA cache with a mocked BCRA value.
+    when: "POST /admin/system/uva/refresh."
+    then: "The cache is updated and the response has refreshed=true; a non-admin receives 403."
+    priority: high
+  - id: T-20
+    scenario: Startup populates an empty UVA cache.
+    type: unit
+    given: No cached UVA row and a mocked BCRA value.
+    when: "The app startup bootstrap runs."
+    then: "One UVA row is stored, so UVA loans can show their ARS valuation immediately."
+    priority: high
+  - id: T-21
+    scenario: Monthly report includes loans.
+    type: integration
+    given: An active UVA loan, an active ARS loan and a paid installment in the report month.
+    when: "The monthly report data and HTML are generated."
+    then: "The report contains the loans section, both loans, total ARS debt, next installment total and the payment made in the month."
+    priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
 documentation:
@@ -988,3 +1033,9 @@ changelog:
   - date: 2026-12-07
     version: "1.1.0"
     change: "Implemented backend, frontend, UVA monthly refresh, Alembic migration and tests."
+  - date: 2026-12-08
+    version: "1.1.1"
+    change: "Populate the UVA cache at startup when empty and add an admin-only manual refresh from the Admin Panel; clarify that the regular loans UI has no manual button."
+  - date: 2026-12-08
+    version: "1.1.2"
+    change: "Include active loans, total debt, next installment total and month payments in the monthly report data, PNG template and printable HTML."

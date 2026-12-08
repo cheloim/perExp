@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminPage from "./AdminPage";
-import { getAdminUsers } from "../api/client";
+import { getAdminUsers, refreshUvaRate } from "../api/client";
 
 vi.mock("./admin/CategorizationReviewTab", () => ({
   default: () => <div>CATEGORIZATION_TAB</div>,
@@ -13,6 +13,20 @@ vi.mock("../api/client", async (importOriginal) => {
   return {
     ...actual,
     getAdminUsers: vi.fn(async () => ({ users: [], total: 0 })),
+    getSystemHealth: vi.fn(async () => ({
+      redis: { connected: true, latency_ms: 1 },
+      database: { connected: true, users_count: 1 },
+      celery: { worker_count: 1 },
+    })),
+    getTaskStatus: vi.fn(async () => ({ tasks: [] })),
+    getAdminSettings: vi.fn(async () => ({ settings: [] })),
+    refreshUvaRate: vi.fn(async () => ({
+      date: "2026-12-15",
+      value: 2245.53,
+      source: "BCRA",
+      fetched_at: "2026-12-15T12:00:00",
+      refreshed: true,
+    })),
     getMe: vi.fn(async () => ({
       id: 1,
       email: "admin@example.com",
@@ -24,6 +38,15 @@ vi.mock("../api/client", async (importOriginal) => {
     })),
   };
 });
+
+vi.mock("../api/loans", () => ({
+  getUvaRate: vi.fn(async () => ({
+    date: "2026-12-15",
+    value: 2245.53,
+    source: "BCRA",
+    fetched_at: "2026-12-15T12:00:00",
+  })),
+}));
 
 function renderPage() {
   const client = new QueryClient({
@@ -75,5 +98,18 @@ describe("AdminPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Categorización" }));
 
     expect(screen.getByText("CATEGORIZATION_TAB")).toBeInTheDocument();
+  });
+
+  it("permite actualizar la UVA manualmente desde Sistema", async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sistema" }));
+    expect(await screen.findByText("Valor UVA BCRA")).toBeInTheDocument();
+    expect(await screen.findByText("$ 2.245,53")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar UVA" }));
+
+    expect(await screen.findByText(/UVA actualizada/)).toBeInTheDocument();
+    expect(refreshUvaRate).toHaveBeenCalledTimes(1);
   });
 });

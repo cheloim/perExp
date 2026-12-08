@@ -58,6 +58,15 @@ def _create_loan(
     return loans.create_loan(db, user, payload)
 
 
+def _seed_uva_rate(db, value: str = "2000.000000") -> UvaRate:
+    """Seed a known rate and clear newer committed rows from other test files."""
+    db.query(UvaRate).delete()
+    rate = UvaRate(date=date(2026, 1, 1), value=Decimal(value), source="BCRA")
+    db.add(rate)
+    db.flush()
+    return rate
+
+
 def test_french_rows_amortize_the_principal_exactly():
     rows = loans.amortization_rows(Decimal("1000000"), Decimal("36"), 12)
 
@@ -274,9 +283,7 @@ def test_uva_loan_without_a_cached_rate_keeps_ars_values_empty(db):
 def test_uva_loan_uses_the_cached_rate_for_ars_estimates(db):
     user = _user(db)
     loan = _create_loan(db, user, unit="UVA", principal="35000")
-    rate = UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA")
-    db.add(rate)
-    db.flush()
+    rate = _seed_uva_rate(db)
 
     response = loans.loan_to_response(db, loan, uva=rate)
     schedule = loans.schedule_response(loan, rate)
@@ -320,8 +327,7 @@ def test_ars_loan_rejects_a_uva_prepayment(db):
 def test_uva_prepayment_in_ars_converts_to_uva_and_keeps_dates(db):
     user = _user(db)
     loan = _create_loan(db, user, unit="UVA", principal="35000", term=12)
-    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
-    db.flush()
+    _seed_uva_rate(db)
 
     loan, prepayment, installments = loans.create_prepayment(
         db,
@@ -344,8 +350,7 @@ def test_uva_prepayment_in_ars_converts_to_uva_and_keeps_dates(db):
 def test_uva_prepayment_in_uva_uses_the_cached_rate_for_the_fee(db):
     user = _user(db)
     loan = _create_loan(db, user, unit="UVA", principal="35000", term=12)
-    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
-    db.flush()
+    _seed_uva_rate(db)
 
     loan, prepayment, _ = loans.create_prepayment(
         db,
@@ -366,8 +371,7 @@ def test_uva_prepayment_in_uva_uses_the_cached_rate_for_the_fee(db):
 def test_uva_payment_records_the_ars_equivalent(db):
     user = _user(db)
     loan = _create_loan(db, user, unit="UVA", principal="35000", term=12)
-    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
-    db.flush()
+    _seed_uva_rate(db)
     expected_ars = loan.installments[0].amount * Decimal("2000")
 
     loan = loans.pay_installment(db, user, loan.id, 1, None)

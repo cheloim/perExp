@@ -125,6 +125,14 @@ async def lifespan(application: FastAPI):
         target=backfill_search_grams, daemon=True, name="search-index-backfill"
     ).start()
 
+    # A fresh deploy can start with an empty UVA cache; the monthly task only
+    # runs on day 1. Populate it once so loans show their ARS valuation now.
+    from app.services.loans import ensure_uva_rate_cached
+
+    threading.Thread(
+        target=ensure_uva_rate_cached, daemon=True, name="uva-rate-bootstrap"
+    ).start()
+
     telegram_token = os.getenv("TELEGRAM_BOT_TOKEN")
     bot_enabled = os.getenv("TELEGRAM_BOT_ENABLED", "true").lower() in ("true", "1", "yes")
     if telegram_token and bot_enabled:

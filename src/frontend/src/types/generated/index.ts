@@ -248,6 +248,7 @@ export * from "./usdRateFxUsdRateGetPurpose.ts";
 export * from "./userAdminResponse.ts";
 export * from "./userResponse.ts";
 export * from "./uvaRateResponse.ts";
+export * from "./uvaRefreshResponse.ts";
 export * from "./verifyEmailBody.ts";
 export * from "./verifyWebhookWebhookWhatsappGetParams.ts";
 export * from "./whatsNewDismissRequest.ts";
