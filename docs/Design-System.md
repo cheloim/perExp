@@ -58,13 +58,67 @@ claro y oscuro. Si un token nuevo no pasa 4,5:1, el test falla.
 | Etiqueta de sección        | 12 px         | `text-xs uppercase`          |
 
 Nunca por debajo de **12 px** en un dato que el usuario tenga que leer, y nunca por debajo
-de **14 px** en un monto. `adw-dim-label` aplica opacidad parcial: queda prohibido por
-debajo de 14 px y no se usa en montos ni estados.
+de **14 px** en un monto. Los ticks de un eje de gráfico son metadata y pueden ir a 12 px;
+los montos de filas, leyendas, tablas y KPI van a 14 px o más. `adw-dim-label` aplica
+opacidad parcial: queda prohibido por debajo de 14 px y no se usa en montos ni estados.
+
+La app y el mock usan **Source Sans 3** desde Google Fonts (`--font-family`), con
+**Inter** como fallback. El mock permite comparar además **Adwaita Sans** (GNOME 50),
+**Cantarell**, **Public Sans** e **IBM Plex Sans**. Source Sans 3 es la elección de
+producto: compacta, clara y fuera del look GNOME. Public Sans es la alternativa más
+neutra; IBM Plex Sans la más técnica. Adwaita Sans requiere self-host/fallback y una
+decisión GNOME-first; Cantarell no es ideal para tablas densas.
 
 El gate `config/scripts/validate_css_classes.py` cuenta `text-[<12px]` y
 `adw-dim-label` chico por archivo. Las pantallas núcleo (`Dashboard`, `ExpensesPage`,
 `BudgetPage`, `AdminPage`) están en cero; el resto queda en
 `config/css_class_baseline.json` y esa lista **solo achica**.
+
+### Escala de pantallas y cards (fase 2)
+
+La fase 2 fija una escala única para que el mismo rol se vea igual en todas las
+pantallas. No se sobreescribe por página ni por breakpoint salvo los dos valores mobile
+indicados.
+
+| Rol                          | Desktop | Mobile | Token / clase                         |
+| ---------------------------- | ------- | ------ | ------------------------------------- |
+| Título de página (`h1`)      | 28 px   | 24 px  | `--type-page-title`                   |
+| Subtítulo de página          | 13 px   | 12 px  | `--type-page-subtitle`                |
+| Título de card (`h2`)        | 15 px   | 15 px  | `--type-card-title`                   |
+| Subtítulo de card            | 12 px   | 12 px  | `--type-card-subtitle`                |
+| Leyenda: etiqueta            | 12 px   | 12 px  | `--type-legend`                       |
+| Leyenda: monto               | 14 px   | 14 px  | `--type-legend-value`                 |
+| Cuerpo / fila                | 14 px   | 14 px  | `--type-body`                         |
+| Monto principal / KPI        | ≥ 18 px | ≥ 18 px | `text-lg` o mayor                    |
+
+- El título de una card y su subtítulo no cambian de tamaño entre desktop y mobile.
+- Un **detalle** (panel lateral, drill-down) puede usar un título de 18 px; no es el
+  header de una card y no compite con la escala anterior.
+- Hoy la app tiene deuda: `BudgetPage` usa `adw-title-2` (20 px) para el `h1`, el
+  Dashboard usa títulos de card de 14 px y Categorías de 16 px. La implementación debe
+  converger a esta tabla, no agregar una escala nueva por pantalla.
+- **Recomendación de producción**: reemplazar en `BudgetPage` el `adw-title-2` de 20 px
+  por el mismo page header que Dashboard/Categorías (`text-2xl`, 24 px mobile), y unificar
+  los títulos de card en 15 px. No crear una variante mobile por pantalla.
+- El mock de fase 2 aplica esta escala en
+  `docs/design/phase2/styles.css` (`--type-*`) y la verifica a 1440 y 390. Todas las filas
+  de dos cards usan 6/6; no se usa 7/5 en el mock.
+
+### Resumen de KPIs (cross-site)
+
+Todas las pantallas con indicadores usan la misma **summary bar** de cuatro celdas, no
+cards KPI separadas. Desktop: cuatro columnas; mobile: 2×2. La etiqueta va en 12 px
+uppercase, el valor en 20 px desktop / 17 px mobile y la metadata en 12 px. Las celdas
+pueden ser enlaces, pero conservan la misma superficie y separadores. No se repite el
+mismo total en otro componente de la misma pantalla.
+
+### Tema claro/oscuro
+
+El control vive en el **header del sidebar** (desktop), junto al pin, y en el **header
+mobile**, junto a Notificaciones. Es un botón de un clic, con ícono sol/luna y
+`aria-label`/`title`; no se esconde dentro de `UserPanel` ni se duplica en cada pantalla.
+El mock lo muestra en su ubicación propuesta; la implementación de producción debe
+mantener `ThemeContext` como única fuente de estado.
 
 ### Estados de presupuesto
 
@@ -131,6 +185,142 @@ mismo estado activo suave; el menú “Más” conserva filas de 44 px.
 3. El contenido nunca queda debajo del sidebar fijado: el layout cede el ancho.
 4. El panel de Notificaciones se ancla al borde derecho del sidebar (variable), no a un
    valor fijo.
+
+## ChartCard (cross-site)
+
+**Patrón aprobado en fase 2. La implementación en producción está pendiente.** Mock de
+referencia: [ChartCard y estados](design/phase2/index.html?screen=chart-card) ·
+[Dashboard](design/phase2/index.html?screen=dashboard) ·
+[Categorías B](design/phase2/index.html?screen=categories-b) ·
+[Presupuestos](design/phase2/index.html?screen=budget) ·
+[Programados](design/phase2/index.html?screen=scheduled) ·
+[Inversiones](design/phase2/index.html?screen=investments) ·
+[Auditoría por sitio](design/phase2/index.html?screen=audit).
+
+### Alcance
+
+Un **ChartCard** es la card con un plot o una leyenda. Se usa en Dashboard, Categorías,
+Presupuestos, Programados, Inversiones y en cualquier pantalla futura que agregue un
+gráfico. El mismo header, la misma altura de plot y los mismos estados aplican en todas.
+
+**No es un ChartCard:**
+
+- una tabla o una lista sin plot (Gastos, Clasificación, próximos pagos);
+- un KPI suelto o un número grande (valor de cartera, total gastado);
+- un formulario, modal o panel lateral;
+- una card con sólo una barra de progreso o un sparkline decorativo (por ejemplo los
+  `TrendSpark` de los KPIs de Presupuesto); esos elementos pueden existir, pero no se
+  presentan como ChartCard;
+- una card cuya visualización no tiene datos accesibles equivalentes.
+
+### Anatomía
+
+| Parte            | Regla                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Título           | 15 px, semibold, **una sola vez**. Es el `h2` de la card y tiene `id` para `aria-labelledby`.                    |
+| Contexto         | Período, moneda o filtro en 12 px. Va debajo del título; nunca dentro del plot.                                  |
+| Acciones         | Segmentado, “Ver tabla”, menú y links alineados a la derecha. En mobile se permite que envuelvan.                |
+| Plot             | 180–220 px de alto en desktop y 160–180 px en mobile. Grilla/ejes con `--chart-grid` y `--chart-text`.           |
+| Leyenda          | Fuera del área de dibujo: debajo o al costado. Nunca superpuesta al plot. Si hay labels directos, no hace falta. |
+| Footer           | Nota, actualización o resumen de estado. No repite el título ni los valores de la leyenda.                       |
+| Tabla accesible  | `table.sr-only` (o el detalle equivalente) con los mismos datos que el plot.                                     |
+
+- **Título único:** el gráfico no repite el título en el centro del plot, en un `<h3>`
+  interno ni en la leyenda. El eje y las etiquetas son datos, no títulos.
+- **Sin total duplicado:** si un KPI, summary o header ya muestra el total, la dona no lo
+  repite en el centro. El centro de una dona sólo se usa para un dato que no esté en otra
+  parte de la pantalla.
+- **Altura estable:** loading, empty y error conservan la altura del body; el header no
+  salta ni cambia de tamaño entre estados.
+- **Leyenda fuera:** en una dona, la lista va al costado (desktop) o debajo (mobile);
+  en barras, el footer o los labels directos. Nunca arriba del SVG.
+- **Acciones reales:** no se agregan botones de adorno. Si una pantalla no tiene una
+  acción de tabla/export/menú, el ChartCard va sin acciones.
+
+### Estados
+
+| Estado            | Qué muestra                                                                 | Accesibilidad                                      |
+| ----------------- | --------------------------------------------------------------------------- | -------------------------------------------------- |
+| Con datos         | Plot + leyenda/labels + footer.                                             | `aria-labelledby`, tabla `sr-only`, tooltip.        |
+| Loading           | Skeleton con la forma del plot y del header; no cambia la altura.           | `aria-busy="true"` y texto “Cargando…”.             |
+| Vacío             | Ícono, título corto, explicación y una acción concreta (cambiar período).   | `role="status"`, acción focusable.                  |
+| Error             | Mensaje, “Reintentar” y nota de datos no modificados.                       | `role="alert"`, retry focusable.                    |
+| Error con datos   | Banner de error parcial arriba; se conservan los últimos datos.             | `QueryErrorBanner` / retry, sin borrar el contenido.|
+| Sin datos del plot| Ejes/leyenda no se renderizan; se muestra el vacío, no un gráfico en cero.   | Mismo vacío accesible.                              |
+
+### Accesibilidad y tooltip
+
+- El `h2` de la card tiene `id` y la card usa `aria-labelledby`.
+- El plot puede ser `role="img"` con un `aria-label` de resumen **si** los datos también
+  están en la tabla `sr-only` o en labels visibles. Si el plot contiene texto
+  interactivo, usar `role="group"` y mantener el texto accesible.
+- La tabla `sr-only` es la fuente de verdad para lectores de pantalla; se actualiza con
+  el mismo filtro/período que el plot.
+- **Tooltip:** se abre con hover y con foco de teclado; nunca es la única forma de leer
+  un valor. En touch, el tap debe seleccionar/abrir el detalle o la tabla, no depender
+  de hover. El tooltip visible no lleva información que no esté en la tabla o en el
+  detalle.
+- Colores: las categorías usan la paleta GNOME 50 atenuada de la tabla siguiente; el
+  color nunca es la única señal (nombre, monto, ícono o patrón). Los estados usan
+  `--color-*-text` para texto.
+- Foco visible en todas las acciones y filas interactivas; targets de 44 px en mobile.
+- Contraste: texto normal ≥ 4,5:1; componentes y objetos gráficos ≥ 3:1.
+
+### Paleta de gráficos (fase 2)
+
+Paleta GNOME 50 atenuada, aprobada con el mock. **Pendiente de agregar a `index.css`**;
+hasta entonces no reemplaza los tokens de producción. Los textos siguen usando
+`--color-*-text`; estos colores son para barras, dots y pastillas.
+
+| Uso | Hex | Contraste sobre blanco |
+| --- | --- | --- |
+| Acento / botones / links | `#1c71d8` / `#1a5fb4` | 4,77:1 / 6,29:1 |
+| Vivienda | `#4f7fb5` | 4,17:1 |
+| Supermercado | `#4f8a6b` | 4,05:1 |
+| Transporte | `#b86b45` | 4,02:1 |
+| Ocio | `#8a6498` | 4,82:1 |
+| Servicios | `#6f757c` | 4,65:1 |
+| Salud | `#a9555a` | 5,08:1 |
+| Educación | `#a17c3f` | 3,84:1 |
+| Otros / neutral | `#8a8883` | 3,54:1 |
+| Serie azul / actual | `#3584e4` / `#1c71d8` | 3,77:1 / 4,77:1 |
+| Success / warning / danger (relleno) | `#2f8f5f` / `#b07d00` / `#c01c28` | 4,03:1 / 3,63:1 / 6,11:1 |
+
+- Superficies `#f7f6f4` / `#ffffff`, hover `#f4f2ef`, track `#e4e1dd`; bordes y sombras
+  más suaves. No se vuelve todo gris: cada categoría conserva identidad y los estados
+  siguen visibles.
+- Si se editan colores por categoría, la UI debe recalcular el contraste y mantener ≥ 3:1
+  para objetos gráficos; el texto sigue en `--color-*-text`.
+
+### Responsive
+
+| Elemento              | Desktop                                   | Mobile                                                     |
+| --------------------- | ----------------------------------------- | ---------------------------------------------------------- |
+| Grilla                | 6/6 en todas las filas de dos cards | Una columna                                                |
+| Header de card        | Título + contexto a la izquierda; acciones a la derecha | Puede envolver; acciones en una fila propia si no entran |
+| Header mobile         | —                                         | Chip de estado en línea propia; barra período/acciones de 44 px y acción principal/secundaria en fila completa |
+| Plot                  | 180–220 px                                | 160–180 px                                                 |
+| Leyenda               | Al costado o footer                       | Debajo del plot, ancho completo                            |
+| Acciones              | 32–40 px                                  | 44 px mínimos                                              |
+| Texto del plot/ejes   | 12 px                                     | 12 px                                                      |
+| Montos de la leyenda  | 14 px                                     | 14 px                                                      |
+| Scroll horizontal     | No                                        | No; la tabla accesible no reemplaza el layout              |
+
+- La página conserva `h1` 28/24 y subtítulo 13/12. La card conserva título 15 y subtítulo
+  12 en ambos breakpoints.
+- En mobile, las cards van una debajo de otra y la leyenda no se superpone al plot. Si
+  una tabla de la card no entra, se resuelve con columnas prioritarias o filas
+  apiladas, no con scroll horizontal silencioso.
+
+### Implementación
+
+- Un solo componente/wrapper (`ChartCard`) con props de título, contexto, acciones,
+  estado y children; los charts concretos (Recharts u otro) van dentro del body.
+- Los tokens de charts (`--chart-*`) y las clases de tipografía viven en
+  `src/frontend/src/index.css`; no se crean colores/tamaños por pantalla.
+- No se implementa todavía. El mock de fase 2 es la referencia visual y de estados; la
+  implementación debe agregar tests de accesibilidad (rol, nombre, teclado, tabla
+  equivalente) y validar los contrastes con `contrast.test.ts`.
 
 ## Primitivas existentes
 
@@ -340,9 +530,10 @@ una vista principal. La acción es opcional y el título funciona como nombre ac
 
 ## Primitivas que faltan
 
-| Primitiva | Reemplaza a               | Requisito                                  |
-| --------- | ------------------------- | ------------------------------------------ |
-| `Badge`   | Estados con color + texto | Variante accesible (color + ícono + texto) |
+| Primitiva    | Reemplaza a                          | Requisito                                                        |
+| ------------ | ------------------------------------ | ---------------------------------------------------------------- |
+| `Badge`      | Estados con color + texto            | Variante accesible (color + ícono + texto)                       |
+| `ChartCard`  | Cards de gráfico hechas por pantalla | Patrón cross-site de la sección “ChartCard”; implementación pendiente |
 
 ## Reglas de composición
 

@@ -1,0 +1,2805 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Prototipo estático de la fase 2 de unificación visual de Oikonomia."
+    />
+    <title>Oikonomia · Fase 2 — Unificación visual</title>
+    <!-- Same Inter load as the production SPA. Without this, a machine without
+         Inter installed falls through to Cantarell and the mock stops matching
+         the product typeface. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&family=Public+Sans:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- ===================================================================
+         Sprite de iconos simbólicos (estilo Adwaita: línea de 1.8 px)
+         =================================================================== -->
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-dashboard" viewBox="0 0 24 24">
+        <path d="M3.5 10.5 12 3.5l8.5 7v9a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" />
+        <path d="M9.5 21v-6h5v6" />
+      </symbol>
+      <symbol id="i-expenses" viewBox="0 0 24 24">
+        <path d="M6 3.5h12A1.5 1.5 0 0 1 19.5 5v15l-3-1.5-3 1.5-3-1.5-3 1.5V5A1.5 1.5 0 0 1 6 3.5Z" />
+        <path d="M9 8h6M9 12h6" />
+      </symbol>
+      <symbol id="i-categories" viewBox="0 0 24 24">
+        <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+        <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+        <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+        <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+      </symbol>
+      <symbol id="i-budget" viewBox="0 0 24 24">
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      </symbol>
+      <symbol id="i-scheduled" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+        <path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" />
+        <path d="M12 13v3l2 1" />
+      </symbol>
+      <symbol id="i-investments" viewBox="0 0 24 24">
+        <path d="m3 17 6-6 4 4 8-8" />
+        <path d="M15 7h6v6" />
+      </symbol>
+      <symbol id="i-loans" viewBox="0 0 24 24">
+        <path d="m3 9 9-5 9 5" />
+        <path d="M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18" />
+      </symbol>
+      <symbol id="i-classification" viewBox="0 0 24 24">
+        <path d="M20.5 13.5 13 21a2 2 0 0 1-2.8 0L3 13.8V4h9.8L20.5 11a2 2 0 0 1 0 2.5Z" />
+        <circle cx="7.5" cy="8.5" r="1.5" />
+      </symbol>
+      <symbol id="i-reports" viewBox="0 0 24 24">
+        <path d="M6 3.5h8l4 4v13a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 20.5v-15A2 2 0 0 1 7 3.5Z" />
+        <path d="M14 3.5V8h4.5M9 17v-3M12 17v-5M15 17v-2" />
+      </symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+        <path d="M10 21h4" />
+      </symbol>
+      <symbol id="i-assistant" viewBox="0 0 24 24">
+        <path d="m12 3.5 1.6 4.5L18 9.5 13.6 11 12 15.5 10.4 11 6 9.5 10.4 8Z" />
+        <path d="m19 14 .8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8Z" />
+      </symbol>
+      <symbol id="i-import" viewBox="0 0 24 24">
+        <path d="M12 3v12" />
+        <path d="m7 10 5 5 5-5" />
+        <path d="M4 20h16" />
+      </symbol>
+      <symbol id="i-guide" viewBox="0 0 24 24">
+        <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5Z" />
+        <path d="M4 4.5v17" />
+      </symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M9 3h6l-1 6 4 4v2H6v-2l4-4Z" />
+        <path d="M12 15v6" />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19" />
+      </symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24">
+        <path d="m15 5-7 7 7 7" />
+      </symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24">
+        <path d="m9 5 7 7-7 7" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1" />
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="19" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m5 12.5 4.5 4.5L19 7" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24">
+        <path d="M12 3.5 21.5 20H2.5Z" />
+        <path d="M12 9v5M12 17.5h.01" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 7v5h-5" />
+        <path d="M19 12a7 7 0 1 1-2-5" />
+      </symbol>
+      <symbol id="i-table" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+        <path d="M3.5 9.5h17M9 9.5v10M15 9.5v10" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12" />
+        <path d="m7 10 5 5 5-5" />
+        <path d="M4 20h16" />
+      </symbol>
+      <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M3.5 10.5 12 3.5l8.5 7v9a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" />
+        <path d="M9.5 21v-6h5v6" />
+      </symbol>
+      <symbol id="i-cart" viewBox="0 0 24 24">
+        <path d="M3 4h2l2.4 10.2a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20 7H6" />
+        <circle cx="9.5" cy="19.5" r="1.2" />
+        <circle cx="17.5" cy="19.5" r="1.2" />
+      </symbol>
+      <symbol id="i-bus" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="14" rx="3" />
+        <path d="M4 10h16M8 18v2M16 18v2" />
+        <circle cx="8" cy="14.5" r=".8" />
+        <circle cx="16" cy="14.5" r=".8" />
+      </symbol>
+      <symbol id="i-fun" viewBox="0 0 24 24">
+        <path d="M4 5.5h16v13H4Z" />
+        <path d="M4 9.5h16M9 5.5v4M15 5.5v4" />
+        <path d="m9 14 2 1.5L9 17M15 14l-2 1.5 2 1.5" />
+      </symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24">
+        <path d="m13 2-8 12h6l-1 8 8-12h-6Z" />
+      </symbol>
+      <symbol id="i-health" viewBox="0 0 24 24">
+        <path d="M12 20.5S4 15.3 4 9.8A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8c0 5.5-8 10.7-8 10.7Z" />
+        <path d="M8.5 12h7M12 8.5v7" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5Z" />
+        <path d="M4 4.5v17M8 7h7" />
+      </symbol>
+      <symbol id="i-card" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2.5" />
+        <path d="M3 10h18M7 15h3" />
+      </symbol>
+      <symbol id="i-transfer" viewBox="0 0 24 24">
+        <path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3" />
+      </symbol>
+      <symbol id="i-cash" viewBox="0 0 24 24">
+        <rect x="3" y="6" width="18" height="12" rx="2" />
+        <circle cx="12" cy="12" r="2.5" />
+        <path d="M7 9.5h.01M17 14.5h.01" />
+      </symbol>
+      <symbol id="i-store" viewBox="0 0 24 24">
+        <path d="M4 10v10h16V10" />
+        <path d="M3 10 5 4h14l2 6a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-3-2Z" />
+        <path d="M9 20v-5h6v5" />
+      </symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24">
+        <path d="M4 12h15M14 7l5 5-5 5" />
+      </symbol>
+      <symbol id="i-user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+      </symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24">
+        <path d="m4 20 4.5-1 10-10a2 2 0 0 0-2.8-2.8l-10 10Z" />
+        <path d="m14.5 7.5 2.8 2.8" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 14h9l1-14" />
+        <path d="M10 11v6M14 11v6" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <path d="M4 7h9M18 7h2M4 17h2M10 17h10" />
+        <circle cx="15" cy="7" r="2" />
+        <circle cx="8" cy="17" r="2" />
+      </symbol>
+    </svg>
+
+    <!-- ===================================================================
+         Templates compartidos
+         =================================================================== -->
+    <template id="tpl-sidebar">
+      <aside class="sidebar" aria-label="Navegación principal">
+        <div class="sidebar-head">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">O</span>
+            <span class="brand-text">
+              <span class="brand-name">Oikonomia</span>
+            </span>
+          </div>
+          <button
+            class="icon-btn theme-btn"
+            type="button"
+            data-theme-toggle
+            aria-label="Cambiar a tema oscuro"
+            title="Cambiar a tema oscuro"
+          >
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-moon"></use></svg>
+          </button>
+          <button
+            class="icon-btn pin-btn"
+            type="button"
+            data-rail-toggle
+            aria-pressed="true"
+            aria-label="Desfijar menú"
+            title="Desfijar menú"
+          >
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-pin"></use></svg>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Secciones">
+          <p class="nav-group-label">Principal</p>
+          <a class="nav-item" href="?screen=dashboard" data-nav="dashboard" title="Dashboard">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-dashboard"></use></svg></span>
+            <span class="nav-label">Dashboard</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="expenses" title="Gastos">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-expenses"></use></svg></span>
+            <span class="nav-label">Gastos</span>
+          </a>
+          <a class="nav-item" href="?screen=categories-b" data-nav="categories" title="Categorías">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-categories"></use></svg></span>
+            <span class="nav-label">Categorías</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="budget" title="Presupuesto">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-budget"></use></svg></span>
+            <span class="nav-label">Presupuesto</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="scheduled" title="Programados">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-scheduled"></use></svg></span>
+            <span class="nav-label">Programados</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="investments" title="Inversiones">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-investments"></use></svg></span>
+            <span class="nav-label">Inversiones</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="loans" title="Créditos">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-loans"></use></svg></span>
+            <span class="nav-label">Créditos</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="classification" title="Clasificación">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-classification"></use></svg></span>
+            <span class="nav-label">Clasificación</span>
+          </a>
+
+          <div class="nav-divider" aria-hidden="true"></div>
+          <p class="nav-group-label">Avisos</p>
+          <a class="nav-item" href="#!" data-nav="notifications" title="Notificaciones">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg></span>
+            <span class="nav-label">Notificaciones</span>
+            <span class="nav-badge">3</span>
+          </a>
+
+          <div class="nav-divider" aria-hidden="true"></div>
+          <p class="nav-group-label">Herramientas</p>
+          <a class="nav-item" href="#!" data-nav="reports" title="Reportes">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-reports"></use></svg></span>
+            <span class="nav-label">Reportes</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="assistant" title="Asistente">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-assistant"></use></svg></span>
+            <span class="nav-label">Asistente</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="import" title="Importar">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-import"></use></svg></span>
+            <span class="nav-label">Importar</span>
+          </a>
+          <a class="nav-item" href="#!" data-nav="guide" title="Guía">
+            <span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#i-guide"></use></svg></span>
+            <span class="nav-label">Guía</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-foot">
+          <button class="account-row" type="button">
+            <span class="avatar" aria-hidden="true">M</span>
+            <span class="account-copy">
+              <span class="account-name">María López</span>
+              <span class="account-sub">Mi cuenta</span>
+            </span>
+            <svg class="icon icon-sm account-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+          </button>
+        </div>
+      </aside>
+    </template>
+
+    <template id="tpl-mobile-header">
+      <header class="mobile-header" role="banner" aria-label="Encabezado de la aplicación">
+        <a class="mobile-brand" href="?screen=dashboard">
+          <span class="brand-mark" aria-hidden="true">O</span>
+          <span class="mobile-brand-name">Oikonomia</span>
+        </a>
+        <div class="mobile-actions">
+          <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">
+            <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg>
+          </button>
+          <button class="icon-btn" type="button" aria-label="Notificaciones, 3 sin leer" title="Notificaciones">
+            <svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg>
+            <span class="mobile-badge" aria-hidden="true">3</span>
+          </button>
+          <button class="icon-btn" type="button" aria-label="Mi cuenta" title="Mi cuenta">
+            <svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>
+          </button>
+        </div>
+      </header>
+    </template>
+
+    <template id="tpl-mobile-nav">
+      <nav class="mobile-nav" aria-label="Navegación inferior">
+        <a class="mobile-nav-item" href="?screen=dashboard" data-nav="dashboard">
+          <svg class="icon" aria-hidden="true"><use href="#i-dashboard"></use></svg>
+          <span>Dashboard</span>
+        </a>
+        <a class="mobile-nav-item" href="#!" data-nav="expenses">
+          <svg class="icon" aria-hidden="true"><use href="#i-expenses"></use></svg>
+          <span>Gastos</span>
+        </a>
+        <a class="mobile-nav-item" href="?screen=categories-b" data-nav="categories">
+          <svg class="icon" aria-hidden="true"><use href="#i-categories"></use></svg>
+          <span>Categorías</span>
+        </a>
+        <a class="mobile-nav-item" href="#!" data-nav="budget">
+          <svg class="icon" aria-hidden="true"><use href="#i-budget"></use></svg>
+          <span>Presupuesto</span>
+        </a>
+        <button class="mobile-nav-item" type="button" data-nav="more">
+          <svg class="icon" aria-hidden="true"><use href="#i-more"></use></svg>
+          <span>Más</span>
+        </button>
+      </nav>
+    </template>
+
+    <header class="doc-header">
+      <div class="doc-header-inner">
+        <a class="doc-brand" href="index.html">
+          <span class="doc-mark" aria-hidden="true">O</span>
+          <span>
+            <span class="doc-brand-title">Oikonomia · Fase 2</span>
+            <span class="doc-brand-sub">Mocks de unificación visual · datos ficticios</span>
+          </span>
+        </a>
+        <nav class="doc-nav" aria-label="Pantallas del prototipo">
+          <a href="?screen=dashboard" data-doc-nav="dashboard">Dashboard</a>
+          <a href="?screen=categories-b" data-doc-nav="categories-b">Categorías B</a>
+          <a href="?screen=budget" data-doc-nav="budget">Presupuestos</a>
+          <a href="?screen=scheduled" data-doc-nav="scheduled">Programados</a>
+          <a href="?screen=investments" data-doc-nav="investments">Inversiones</a>
+          <a href="?screen=chart-card" data-doc-nav="chart-card">ChartCard</a>
+          <a href="?screen=audit" data-doc-nav="audit">Auditoría</a>
+          <a href="?screen=mobile" data-doc-nav="mobile">Mobile</a>
+          <a href="?screen=categories-a" data-doc-nav="categories-a">Categorías A (ref.)</a>
+        </nav>
+        <div class="doc-tools">
+          <div class="font-switch" role="group" aria-label="Tipografía del prototipo">
+            <button type="button" data-font-toggle="adwaita" aria-pressed="false" title="Adwaita Sans">Adwaita</button>
+            <button type="button" data-font-toggle="inter" aria-pressed="false" title="Inter">Inter</button>
+            <button type="button" data-font-toggle="cantarell" aria-pressed="false" title="Cantarell">Cantarell</button>
+            <button type="button" data-font-toggle="source-sans" aria-pressed="true" title="Source Sans 3">Source Sans</button>
+            <button type="button" data-font-toggle="public-sans" aria-pressed="false" title="Public Sans">Public Sans</button>
+            <button type="button" data-font-toggle="ibm-plex" aria-pressed="false" title="IBM Plex Sans">IBM Plex</button>
+          </div>
+          <a href="README.md">README</a>
+          <span>Prototipo, no producción</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="doc-main">
+      <!-- =============================================================
+           Dashboard
+           ============================================================= -->
+      <section class="screen-panel" data-screen="dashboard">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Dashboard propuesto</h2>
+            <p>
+              Después de la fase 1: sin KPIs de Inversiones ni Créditos, título de página una
+              sola vez y un mismo ChartCard para cada gráfico. Los gráficos comparten altura,
+              acciones, leyenda y estados.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">Desktop 1440</span>
+            <span class="meta-chip">Mobile 390</span>
+            <span class="meta-chip">Datos ficticios</span>
+          </div>
+        </div>
+
+        <div class="app-shell" data-app data-active-nav="dashboard">
+          <div data-sidebar-slot></div>
+          <div class="app-content">
+            <div data-mobile-header-slot></div>
+            <div class="page" role="main">
+              <header class="page-head">
+                <div>
+                  <h1 class="page-title">Dashboard</h1>
+                  <p class="page-sub">
+                    Noviembre 2026 · Resumen de tus finanzas
+                    <span class="chip chip-warning">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"></use></svg>
+                      3 sin categoría
+                    </span>
+                  </p>
+                </div>
+                <div class="page-actions">
+                  <div class="period-nav" role="group" aria-label="Período">
+                    <button type="button" aria-label="Mes anterior">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+                    </button>
+                    <span>Noviembre 2026</span>
+                    <button type="button" aria-label="Mes siguiente">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                    </button>
+                  </div>
+                  <button class="btn btn-primary" type="button">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+                    Nuevo gasto
+                  </button>
+                </div>
+              </header>
+
+              <section class="card summary-bar" aria-label="Resumen del mes">
+                <div class="summary-cell">
+                  <span class="summary-label">Total gastado</span>
+                  <span class="summary-value">$ 1.842.500</span>
+                  <span class="summary-meta">128 movimientos</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Deuda tarjetas</span>
+                  <span class="summary-value">$ 486.200</span>
+                  <span class="summary-meta">9 cuotas pendientes</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Cuotas este mes</span>
+                  <span class="summary-value">$ 312.400</span>
+                  <span class="summary-meta">6 cuotas · 2 en U$S</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">vs mes anterior</span>
+                  <span class="summary-value text-danger">↑ 8,4%</span>
+                  <span class="summary-meta">vs octubre</span>
+                </div>
+              </section>
+
+              <div class="chart-grid-dashboard">
+                <!-- Evolución -->
+                <article class="card chart-card span-6" aria-labelledby="dash-evolution-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="dash-evolution-title">Evolución del gasto</h2>
+                      <p class="chart-subtitle">Junio – Noviembre 2026 · ARS</p>
+                    </div>
+                    <div class="chart-actions">
+                      <div class="segmented" role="group" aria-label="Rango de meses">
+                        <button type="button" aria-pressed="false" data-segmented>3m</button>
+                        <button type="button" aria-pressed="true" class="is-active" data-segmented>6m</button>
+                        <button type="button" aria-pressed="false" data-segmented>12m</button>
+                      </div>
+                      <button class="icon-btn" type="button" aria-label="Ver datos como tabla" title="Ver datos como tabla">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-table"></use></svg>
+                      </button>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <div class="trend-plot">
+                      <div class="y-axis" aria-hidden="true">
+                        <span>$ 2,4 M</span>
+                        <span>$ 1,8 M</span>
+                        <span>$ 1,2 M</span>
+                        <span>$ 0,6 M</span>
+                        <span>$ 0</span>
+                      </div>
+                      <div
+                        class="plot-area"
+                        role="img"
+                        aria-label="Gasto mensual de junio a noviembre de 2026. Noviembre: 1.842.500 pesos, 8,4 por ciento más que octubre."
+                      >
+                        <div class="grid-lines" aria-hidden="true"></div>
+                        <div class="avg-line" style="bottom: 68.4%" aria-hidden="true"></div>
+                        <div class="bars" aria-hidden="true">
+                          <div class="bar-col"><span class="bar" style="--h: 63.3%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 67.1%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 61.7%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 70.8%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 70.8%"></span></div>
+                          <div class="bar-col"><span class="bar is-current" style="--h: 76.8%"></span></div>
+                        </div>
+                      </div>
+                      <div class="x-axis" aria-hidden="true">
+                        <span>Jun</span><span>Jul</span><span>Ago</span><span>Sep</span><span>Oct</span><span>Nov</span>
+                      </div>
+                    </div>
+                    <table class="sr-only">
+                      <caption>Evolución del gasto mensual</caption>
+                      <thead>
+                        <tr><th scope="col">Mes</th><th scope="col">Gasto</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><th scope="row">Junio 2026</th><td>$ 1.520.000</td></tr>
+                        <tr><th scope="row">Julio 2026</th><td>$ 1.610.000</td></tr>
+                        <tr><th scope="row">Agosto 2026</th><td>$ 1.480.000</td></tr>
+                        <tr><th scope="row">Septiembre 2026</th><td>$ 1.700.000</td></tr>
+                        <tr><th scope="row">Octubre 2026</th><td>$ 1.700.000</td></tr>
+                        <tr><th scope="row">Noviembre 2026</th><td>$ 1.842.500</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <footer class="chart-foot">
+                    <ul class="legend">
+                      <li class="legend-item"><span class="dot" style="--dot: var(--chart-blue)" aria-hidden="true"></span>Gasto mensual</li>
+                      <li class="legend-item"><span class="dot" style="--dot: var(--chart-blue-strong)" aria-hidden="true"></span>Mes actual <span class="legend-value">$ 1,84 M</span></li>
+                      <li class="legend-item"><span class="legend-line" aria-hidden="true"></span>Promedio 6 meses <span class="legend-value">$ 1,64 M</span></li>
+                    </ul>
+                    <span class="chart-note">Actualizado hoy, 10:42</span>
+                  </footer>
+                </article>
+
+                <!-- Categorías -->
+                <article class="card chart-card span-6" aria-labelledby="dash-categories-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="dash-categories-title">Gastos por categoría</h2>
+                      <p class="chart-subtitle">Noviembre 2026 · 8 categorías</p>
+                    </div>
+                    <div class="chart-actions">
+                      <a class="action-link" href="?screen=categories-b">
+                        <span>Ver detalle</span>
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                      </a>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <div class="donut-layout">
+                      <div class="donut-wrap">
+                        <svg class="donut-svg" viewBox="0 0 200 200" role="img" aria-label="Participación por categoría. Vivienda 33,6 por ciento; Supermercado 26,0; Transporte 13,3; Otros 10,7; Ocio 9,1; Servicios 7,2.">
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="rgba(0,0,0,.06)"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-vivienda)" stroke-dasharray="32.45 67.55" stroke-dashoffset="-0.6"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-supermercado)" stroke-dasharray="24.85 75.15" stroke-dashoffset="-34.25"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-transporte)" stroke-dasharray="12.10 87.90" stroke-dashoffset="-60.30"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-otros)" stroke-dasharray="9.50 90.50" stroke-dashoffset="-73.60"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-ocio)" stroke-dasharray="7.94 92.06" stroke-dashoffset="-84.30"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-servicios)" stroke-dasharray="5.96 94.04" stroke-dashoffset="-93.44"></circle>
+                        </svg>
+                      </div>
+                      <ul class="legend-list">
+                        <li><span class="dot" style="--dot: var(--cat-vivienda)" aria-hidden="true"></span><span class="legend-name">Vivienda</span><span class="legend-share">34%</span><span class="legend-amount">$ 620.000</span></li>
+                        <li><span class="dot" style="--dot: var(--cat-supermercado)" aria-hidden="true"></span><span class="legend-name">Supermercado</span><span class="legend-share">26%</span><span class="legend-amount">$ 480.000</span></li>
+                        <li><span class="dot" style="--dot: var(--cat-transporte)" aria-hidden="true"></span><span class="legend-name">Transporte</span><span class="legend-share">13%</span><span class="legend-amount">$ 245.000</span></li>
+                        <li><span class="dot" style="--dot: var(--cat-otros)" aria-hidden="true"></span><span class="legend-name">Otros</span><span class="legend-share">11%</span><span class="legend-amount">$ 197.000</span></li>
+                        <li><span class="dot" style="--dot: var(--cat-ocio)" aria-hidden="true"></span><span class="legend-name">Ocio</span><span class="legend-share">9%</span><span class="legend-amount">$ 168.500</span></li>
+                        <li><span class="dot" style="--dot: var(--cat-servicios)" aria-hidden="true"></span><span class="legend-name">Servicios</span><span class="legend-share">7%</span><span class="legend-amount">$ 132.000</span></li>
+                      </ul>
+                    </div>
+                    <table class="sr-only">
+                      <caption>Gastos por categoría de noviembre de 2026</caption>
+                      <thead>
+                        <tr><th scope="col">Categoría</th><th scope="col">Monto</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><th scope="row">Vivienda</th><td>$ 620.000</td></tr>
+                        <tr><th scope="row">Supermercado</th><td>$ 480.000</td></tr>
+                        <tr><th scope="row">Transporte</th><td>$ 245.000</td></tr>
+                        <tr><th scope="row">Ocio</th><td>$ 168.500</td></tr>
+                        <tr><th scope="row">Servicios</th><td>$ 132.000</td></tr>
+                        <tr><th scope="row">Salud, Educación y Otros</th><td>$ 197.000</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">3 movimientos sin categoría</span>
+                    <a class="action-link" href="#!">Clasificar</a>
+                  </footer>
+                </article>
+
+                <!-- Medios de pago -->
+                <article class="card chart-card span-6" aria-labelledby="dash-methods-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="dash-methods-title">Medios de pago</h2>
+                      <p class="chart-subtitle">Origen del gasto · Noviembre 2026</p>
+                    </div>
+                    <div class="chart-actions">
+                      <a class="action-link" href="#!">
+                        <span>Ver detalle</span>
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                      </a>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <ul class="bar-list">
+                      <li class="bar-list-item">
+                        <span class="bar-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-card"></use></svg></span>
+                        <div class="bar-copy">
+                          <div class="bar-row-head"><span class="bar-name">Visa Banco Galicia</span><span class="bar-amount">$ 642.300</span></div>
+                          <div class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: 100%"></span></div>
+                        </div>
+                        <span class="bar-share">35%</span>
+                      </li>
+                      <li class="bar-list-item">
+                        <span class="bar-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-card"></use></svg></span>
+                        <div class="bar-copy">
+                          <div class="bar-row-head"><span class="bar-name">Mastercard Santander</span><span class="bar-amount">$ 487.900</span></div>
+                          <div class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: 75.9%"></span></div>
+                        </div>
+                        <span class="bar-share">26%</span>
+                      </li>
+                      <li class="bar-list-item">
+                        <span class="bar-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-transfer"></use></svg></span>
+                        <div class="bar-copy">
+                          <div class="bar-row-head"><span class="bar-name">Transferencia</span><span class="bar-amount">$ 330.000</span></div>
+                          <div class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: 51.4%"></span></div>
+                        </div>
+                        <span class="bar-share">18%</span>
+                      </li>
+                      <li class="bar-list-item">
+                        <span class="bar-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-cash"></use></svg></span>
+                        <div class="bar-copy">
+                          <div class="bar-row-head"><span class="bar-name">Efectivo</span><span class="bar-amount">$ 247.500</span></div>
+                          <div class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: 38.5%"></span></div>
+                        </div>
+                        <span class="bar-share">13%</span>
+                      </li>
+                      <li class="bar-list-item">
+                        <span class="bar-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-transfer"></use></svg></span>
+                        <div class="bar-copy">
+                          <div class="bar-row-head"><span class="bar-name">Débito automático</span><span class="bar-amount">$ 134.800</span></div>
+                          <div class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: 21%"></span></div>
+                        </div>
+                        <span class="bar-share">7%</span>
+                      </li>
+                    </ul>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">5 medios · 128 movimientos</span>
+                    <span class="chart-note">Incluye cuotas y suscripciones</span>
+                  </footer>
+                </article>
+
+                <!-- Top comercios -->
+                <article class="card chart-card span-6" aria-labelledby="dash-merchants-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="dash-merchants-title">Top comercios</h2>
+                      <p class="chart-subtitle">Por monto · Noviembre 2026</p>
+                    </div>
+                    <div class="chart-actions">
+                      <a class="action-link" href="#!">
+                        <span>Ver todos</span>
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                      </a>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <ul class="merchant-list">
+                      <li class="merchant-row">
+                        <span class="dot" style="--dot: var(--cat-supermercado)" aria-hidden="true"></span>
+                        <span class="merchant-copy"><span class="merchant-name">Coto</span><span class="merchant-cat">Supermercado</span></span>
+                        <span class="merchant-amount">$ 186.400</span>
+                        <span class="merchant-track" aria-hidden="true"><span class="merchant-fill" style="--merchant-color: var(--cat-supermercado); width: 100%"></span></span>
+                      </li>
+                      <li class="merchant-row">
+                        <span class="dot" style="--dot: var(--cat-transporte)" aria-hidden="true"></span>
+                        <span class="merchant-copy"><span class="merchant-name">YPF</span><span class="merchant-cat">Transporte</span></span>
+                        <span class="merchant-amount">$ 94.200</span>
+                        <span class="merchant-track" aria-hidden="true"><span class="merchant-fill" style="--merchant-color: var(--cat-transporte); width: 50.5%"></span></span>
+                      </li>
+                      <li class="merchant-row">
+                        <span class="dot" style="--dot: var(--cat-servicios)" aria-hidden="true"></span>
+                        <span class="merchant-copy"><span class="merchant-name">Edesur</span><span class="merchant-cat">Servicios</span></span>
+                        <span class="merchant-amount">$ 68.400</span>
+                        <span class="merchant-track" aria-hidden="true"><span class="merchant-fill" style="--merchant-color: var(--cat-servicios); width: 36.7%"></span></span>
+                      </li>
+                      <li class="merchant-row">
+                        <span class="dot" style="--dot: var(--cat-salud)" aria-hidden="true"></span>
+                        <span class="merchant-copy"><span class="merchant-name">Farmacia del Pueblo</span><span class="merchant-cat">Salud</span></span>
+                        <span class="merchant-amount">$ 32.500</span>
+                        <span class="merchant-track" aria-hidden="true"><span class="merchant-fill" style="--merchant-color: var(--cat-salud); width: 17.4%"></span></span>
+                      </li>
+                      <li class="merchant-row">
+                        <span class="dot" style="--dot: var(--cat-ocio)" aria-hidden="true"></span>
+                        <span class="merchant-copy"><span class="merchant-name">Netflix</span><span class="merchant-cat">Ocio</span></span>
+                        <span class="merchant-amount">$ 24.900</span>
+                        <span class="merchant-track" aria-hidden="true"><span class="merchant-fill" style="--merchant-color: var(--cat-ocio); width: 13.4%"></span></span>
+                      </li>
+                    </ul>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">5 de 42 comercios</span>
+                  </footer>
+                </article>
+              </div>
+            </div>
+            <div data-mobile-nav-slot></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           Categorías A: donut + lista con progreso
+           ============================================================= -->
+      <section class="screen-panel" data-screen="categories-a">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Alternativa A · Donut + lista con progreso</h2>
+            <p>
+              Más expresiva y rápida de leer como “foto” del mes. La lista funciona como
+              leyenda, progreso y drill-down. Tiene el costo de repetir información y de
+              perder precisión cuando hay muchas categorías o porciones chicas.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">Desktop 1440</span>
+            <span class="meta-chip">Mobile 390</span>
+            <a class="meta-chip" href="?screen=categories-b">Ver alternativa B →</a>
+          </div>
+        </div>
+
+        <div class="app-shell" data-app data-active-nav="categories">
+          <div data-sidebar-slot></div>
+          <div class="app-content">
+            <div data-mobile-header-slot></div>
+            <div class="page" role="main">
+              <header class="page-head">
+                <div>
+                  <h1 class="page-title">Categorías</h1>
+                  <p class="page-sub">
+                    Noviembre 2026 · 128 movimientos · 8 categorías
+                    <span class="chip chip-warning">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"></use></svg>
+                      3 sin categoría
+                    </span>
+                  </p>
+                </div>
+                <div class="page-actions">
+                  <div class="period-nav" role="group" aria-label="Período">
+                    <button type="button" aria-label="Mes anterior">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+                    </button>
+                    <span>Noviembre 2026</span>
+                    <button type="button" aria-label="Mes siguiente">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                    </button>
+                  </div>
+                  <button class="btn btn-secondary" type="button">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-download"></use></svg>
+                    Exportar
+                  </button>
+                </div>
+              </header>
+
+              <section class="card summary-bar" aria-label="Resumen de categorías">
+                <div class="summary-cell">
+                  <span class="summary-label">Total del mes</span>
+                  <span class="summary-value">$ 1.842.500</span>
+                  <span class="summary-meta">128 movimientos</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Promedio</span>
+                  <span class="summary-value">$ 14.395</span>
+                  <span class="summary-meta">por movimiento</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Mayor categoría</span>
+                  <span class="summary-value">Vivienda</span>
+                  <span class="summary-meta">33,6% · 6 movimientos</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Variación</span>
+                  <span class="summary-value text-danger">↑ 8,4%</span>
+                  <span class="summary-meta">vs octubre</span>
+                </div>
+              </section>
+
+              <div class="categories-grid">
+                <article class="card chart-card" aria-labelledby="cat-a-distribution-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="cat-a-distribution-title">Distribución por categoría</h2>
+                      <p class="chart-subtitle">Participación del gasto · Noviembre 2026</p>
+                    </div>
+                    <div class="chart-actions">
+                      <div class="segmented" role="group" aria-label="Métrica">
+                        <button type="button" aria-pressed="true" class="is-active" data-segmented>Monto</button>
+                        <button type="button" aria-pressed="false" data-segmented>Movimientos</button>
+                      </div>
+                      <button class="icon-btn" type="button" aria-label="Ver datos como tabla" title="Ver datos como tabla">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-table"></use></svg>
+                      </button>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <div class="donut-layout">
+                      <div class="donut-wrap donut-lg">
+                        <svg class="donut-svg" viewBox="0 0 200 200" role="img" aria-label="Distribución por categoría. Vivienda 33,6 por ciento; Supermercado 26,0; Transporte 13,3; Ocio 9,1; Servicios 7,2; Salud 4,8; Educación 3,4; Otros 2,5.">
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="rgba(0,0,0,.06)"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-vivienda)" stroke-dasharray="32.45 67.55" stroke-dashoffset="-0.6"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-supermercado)" stroke-dasharray="24.85 75.15" stroke-dashoffset="-34.25"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-transporte)" stroke-dasharray="12.10 87.90" stroke-dashoffset="-60.30"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-ocio)" stroke-dasharray="7.94 92.06" stroke-dashoffset="-73.60"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-servicios)" stroke-dasharray="5.96 94.04" stroke-dashoffset="-82.74"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-salud)" stroke-dasharray="3.63 96.37" stroke-dashoffset="-89.90"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-educacion)" stroke-dasharray="2.16 97.84" stroke-dashoffset="-94.73"></circle>
+                          <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-otros)" stroke-dasharray="1.30 98.70" stroke-dashoffset="-98.09"></circle>
+                        </svg>
+                      </div>
+                      <ul class="category-list" aria-label="Categorías, seleccioná una para ver el detalle">
+                        <li>
+                          <button class="category-row" type="button" style="--cat: var(--cat-vivienda)" aria-pressed="false">
+                            <span class="dot" style="--dot: var(--cat-vivienda)" aria-hidden="true"></span>
+                            <span class="category-name">Vivienda</span>
+                            <span class="category-amount">$ 620.000</span>
+                            <span class="category-share">34%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 33.6%"></span></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button class="category-row is-selected" type="button" style="--cat: var(--cat-supermercado)" aria-pressed="true">
+                            <span class="dot" style="--dot: var(--cat-supermercado)" aria-hidden="true"></span>
+                            <span class="category-name">Supermercado</span>
+                            <span class="category-amount">$ 480.000</span>
+                            <span class="category-share">26%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 26%"></span></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button class="category-row" type="button" style="--cat: var(--cat-transporte)" aria-pressed="false">
+                            <span class="dot" style="--dot: var(--cat-transporte)" aria-hidden="true"></span>
+                            <span class="category-name">Transporte</span>
+                            <span class="category-amount">$ 245.000</span>
+                            <span class="category-share">13%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 13.3%"></span></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button class="category-row" type="button" style="--cat: var(--cat-ocio)" aria-pressed="false">
+                            <span class="dot" style="--dot: var(--cat-ocio)" aria-hidden="true"></span>
+                            <span class="category-name">Ocio</span>
+                            <span class="category-amount">$ 168.500</span>
+                            <span class="category-share">9%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 9.1%"></span></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button class="category-row" type="button" style="--cat: var(--cat-servicios)" aria-pressed="false">
+                            <span class="dot" style="--dot: var(--cat-servicios)" aria-hidden="true"></span>
+                            <span class="category-name">Servicios</span>
+                            <span class="category-amount">$ 132.000</span>
+                            <span class="category-share">7%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 7.2%"></span></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button class="category-row" type="button" style="--cat: var(--cat-salud)" aria-pressed="false">
+                            <span class="dot" style="--dot: var(--cat-salud)" aria-hidden="true"></span>
+                            <span class="category-name">Salud</span>
+                            <span class="category-amount">$ 89.000</span>
+                            <span class="category-share">5%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 4.8%"></span></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button class="category-row" type="button" style="--cat: var(--cat-educacion)" aria-pressed="false">
+                            <span class="dot" style="--dot: var(--cat-educacion)" aria-hidden="true"></span>
+                            <span class="category-name">Educación</span>
+                            <span class="category-amount">$ 62.000</span>
+                            <span class="category-share">3%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 3.4%"></span></span>
+                          </button>
+                        </li>
+                        <li>
+                          <button class="category-row" type="button" style="--cat: var(--cat-otros)" aria-pressed="false">
+                            <span class="dot" style="--dot: var(--cat-otros)" aria-hidden="true"></span>
+                            <span class="category-name">Otros</span>
+                            <span class="category-amount">$ 46.000</span>
+                            <span class="category-share">3%</span>
+                            <svg class="icon icon-sm category-check" aria-hidden="true"><use href="#i-check"></use></svg>
+                            <span class="category-progress" aria-hidden="true"><span style="width: 2.5%"></span></span>
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">Seleccioná una categoría para ver tendencia y comercios.</span>
+                    <span class="chart-note">8 categorías</span>
+                  </footer>
+                </article>
+
+                <aside class="card detail-card" aria-labelledby="cat-a-detail-title">
+                  <header class="detail-head">
+                    <span class="detail-icon" style="--cat: var(--cat-supermercado)" aria-hidden="true">
+                      <svg class="icon"><use href="#i-cart"></use></svg>
+                    </span>
+                    <div class="detail-heading">
+                      <p class="detail-kicker">Categoría seleccionada</p>
+                      <h2 class="detail-title" id="cat-a-detail-title">Supermercado</h2>
+                    </div>
+                    <button class="icon-btn detail-close" type="button" aria-label="Cerrar detalle">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"></use></svg>
+                    </button>
+                  </header>
+                  <div class="detail-body">
+                    <div class="detail-metrics">
+                      <div>
+                        <span class="detail-metric-label">Gastado</span>
+                        <strong class="detail-metric-value">$ 480.000</strong>
+                      </div>
+                      <div>
+                        <span class="detail-metric-label">Movimientos</span>
+                        <strong class="detail-metric-value">28</strong>
+                      </div>
+                    </div>
+                    <p class="detail-delta">
+                      <span class="delta delta-up">↑ 5,5%</span>
+                      vs octubre · 26,0% del total
+                    </p>
+                    <section class="detail-section" aria-labelledby="cat-a-trend-title">
+                      <div class="detail-section-head">
+                        <h3 class="detail-section-title" id="cat-a-trend-title">Tendencia</h3>
+                        <span class="detail-section-meta">Jun – Nov · +33%</span>
+                      </div>
+                      <div class="mini-trend" role="img" aria-label="Tendencia de Supermercado: de 360.000 en junio a 480.000 en noviembre.">
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 72%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 80.4%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 77.6%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 88.2%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 91%"></span>
+                        <span class="mini-bar is-current" style="--cat: var(--cat-supermercado); --h: 96%"></span>
+                      </div>
+                      <div class="mini-trend-axis" aria-hidden="true"><span>Jun</span><span>Nov</span></div>
+                    </section>
+                    <section class="detail-section" aria-labelledby="cat-a-merchants-title">
+                      <div class="detail-section-head">
+                        <h3 class="detail-section-title" id="cat-a-merchants-title">Top comercios</h3>
+                        <a class="action-link" href="#!">Ver todos</a>
+                      </div>
+                      <ul class="detail-merchants">
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Coto</span>
+                          <span class="detail-merchant-amount">$ 186.400</span>
+                        </li>
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Día</span>
+                          <span class="detail-merchant-amount">$ 98.750</span>
+                        </li>
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Carrefour</span>
+                          <span class="detail-merchant-amount">$ 72.300</span>
+                        </li>
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Jumbo</span>
+                          <span class="detail-merchant-amount">$ 48.200</span>
+                        </li>
+                      </ul>
+                    </section>
+                  </div>
+                  <footer class="detail-footer">
+                    <a class="btn btn-secondary" href="#!">Ver los 28 gastos</a>
+                  </footer>
+                </aside>
+              </div>
+            </div>
+            <div data-mobile-nav-slot></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           Categorías B: barras horizontales + detalle (recomendada)
+           ============================================================= -->
+      <section class="screen-panel" data-screen="categories-b">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Alternativa B · Barras horizontales + detalle (recomendada)</h2>
+            <p>
+              La lista es el gráfico: comparación directa por longitud, nombres y montos
+              fuera de la barra, sin leyenda que traducir. El detalle queda al lado en
+              desktop y debajo en mobile.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">Recomendada</span>
+            <span class="meta-chip">Desktop 1440</span>
+            <span class="meta-chip">Mobile 390</span>
+            <a class="meta-chip" href="?screen=categories-a">Ver alternativa A →</a>
+          </div>
+        </div>
+
+        <div class="app-shell" data-app data-active-nav="categories">
+          <div data-sidebar-slot></div>
+          <div class="app-content">
+            <div data-mobile-header-slot></div>
+            <div class="page" role="main">
+              <header class="page-head">
+                <div>
+                  <h1 class="page-title">Categorías</h1>
+                  <p class="page-sub">
+                    Noviembre 2026 · 128 movimientos · 8 categorías
+                    <span class="chip chip-warning">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"></use></svg>
+                      3 sin categoría
+                    </span>
+                  </p>
+                </div>
+                <div class="page-actions">
+                  <div class="period-nav" role="group" aria-label="Período">
+                    <button type="button" aria-label="Mes anterior">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+                    </button>
+                    <span>Noviembre 2026</span>
+                    <button type="button" aria-label="Mes siguiente">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                    </button>
+                  </div>
+                  <button class="btn btn-secondary" type="button">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-download"></use></svg>
+                    Exportar
+                  </button>
+                </div>
+              </header>
+
+              <section class="card summary-bar" aria-label="Resumen de categorías">
+                <div class="summary-cell">
+                  <span class="summary-label">Total del mes</span>
+                  <span class="summary-value">$ 1.842.500</span>
+                  <span class="summary-meta">128 movimientos</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Promedio</span>
+                  <span class="summary-value">$ 14.395</span>
+                  <span class="summary-meta">por movimiento</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Mayor categoría</span>
+                  <span class="summary-value">Vivienda</span>
+                  <span class="summary-meta">33,6% · 6 movimientos</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Variación</span>
+                  <span class="summary-value text-danger">↑ 8,4%</span>
+                  <span class="summary-meta">vs octubre</span>
+                </div>
+              </section>
+
+              <div class="categories-grid">
+                <article class="card chart-card" aria-labelledby="cat-b-list-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="cat-b-list-title">Categorías por gasto</h2>
+                      <p class="chart-subtitle">Noviembre 2026 · ordenado por monto</p>
+                    </div>
+                    <div class="chart-actions">
+                      <button class="action-link" type="button">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-table"></use></svg>
+                        <span>Ver tabla</span>
+                      </button>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <ul class="hbar-list" aria-label="Categorías por gasto, seleccioná una para ver el detalle">
+                      <li>
+                        <button class="hbar-row" type="button" style="--cat: var(--cat-vivienda)" aria-pressed="false">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-vivienda)" aria-hidden="true"></span><span>Vivienda</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">33,6%</span>
+                            <span class="hbar-amount">$ 620.000</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 100%"></span></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button class="hbar-row is-selected" type="button" style="--cat: var(--cat-supermercado)" aria-pressed="true">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-supermercado)" aria-hidden="true"></span><span>Supermercado</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">26,0%</span>
+                            <span class="hbar-amount">$ 480.000</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 77.4%"></span></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button class="hbar-row" type="button" style="--cat: var(--cat-transporte)" aria-pressed="false">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-transporte)" aria-hidden="true"></span><span>Transporte</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">13,3%</span>
+                            <span class="hbar-amount">$ 245.000</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 39.5%"></span></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button class="hbar-row" type="button" style="--cat: var(--cat-ocio)" aria-pressed="false">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-ocio)" aria-hidden="true"></span><span>Ocio</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">9,1%</span>
+                            <span class="hbar-amount">$ 168.500</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 27.2%"></span></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button class="hbar-row" type="button" style="--cat: var(--cat-servicios)" aria-pressed="false">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-servicios)" aria-hidden="true"></span><span>Servicios</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">7,2%</span>
+                            <span class="hbar-amount">$ 132.000</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 21.3%"></span></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button class="hbar-row" type="button" style="--cat: var(--cat-salud)" aria-pressed="false">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-salud)" aria-hidden="true"></span><span>Salud</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">4,8%</span>
+                            <span class="hbar-amount">$ 89.000</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 14.4%"></span></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button class="hbar-row" type="button" style="--cat: var(--cat-educacion)" aria-pressed="false">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-educacion)" aria-hidden="true"></span><span>Educación</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">3,4%</span>
+                            <span class="hbar-amount">$ 62.000</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 10%"></span></span>
+                        </button>
+                      </li>
+                      <li>
+                        <button class="hbar-row" type="button" style="--cat: var(--cat-otros)" aria-pressed="false">
+                          <span class="hbar-top">
+                            <span class="hbar-name"><span class="dot" style="--dot: var(--cat-otros)" aria-hidden="true"></span><span>Otros</span><svg class="icon icon-sm hbar-check" aria-hidden="true"><use href="#i-check"></use></svg></span>
+                            <span class="hbar-share">2,5%</span>
+                            <span class="hbar-amount">$ 46.000</span>
+                          </span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 7.4%"></span></span>
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">Barras relativas a la categoría con mayor gasto (Vivienda).</span>
+                    <span class="chart-note">8 categorías · 128 movimientos</span>
+                  </footer>
+                </article>
+
+                <aside class="card detail-card" aria-labelledby="cat-b-detail-title">
+                  <header class="detail-head">
+                    <span class="detail-icon" style="--cat: var(--cat-supermercado)" aria-hidden="true">
+                      <svg class="icon"><use href="#i-cart"></use></svg>
+                    </span>
+                    <div class="detail-heading">
+                      <p class="detail-kicker">Categoría seleccionada</p>
+                      <h2 class="detail-title" id="cat-b-detail-title">Supermercado</h2>
+                    </div>
+                    <button class="icon-btn detail-close" type="button" aria-label="Cerrar detalle">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-close"></use></svg>
+                    </button>
+                  </header>
+                  <div class="detail-body">
+                    <div class="detail-metrics">
+                      <div>
+                        <span class="detail-metric-label">Gastado</span>
+                        <strong class="detail-metric-value">$ 480.000</strong>
+                      </div>
+                      <div>
+                        <span class="detail-metric-label">Movimientos</span>
+                        <strong class="detail-metric-value">28</strong>
+                      </div>
+                    </div>
+                    <p class="detail-delta">
+                      <span class="delta delta-up">↑ 5,5%</span>
+                      vs octubre · 26,0% del total
+                    </p>
+                    <section class="detail-section" aria-labelledby="cat-b-trend-title">
+                      <div class="detail-section-head">
+                        <h3 class="detail-section-title" id="cat-b-trend-title">Tendencia</h3>
+                        <span class="detail-section-meta">Jun – Nov · +33%</span>
+                      </div>
+                      <div class="mini-trend" role="img" aria-label="Tendencia de Supermercado: de 360.000 en junio a 480.000 en noviembre.">
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 72%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 80.4%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 77.6%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 88.2%"></span>
+                        <span class="mini-bar" style="--cat: var(--cat-supermercado); --h: 91%"></span>
+                        <span class="mini-bar is-current" style="--cat: var(--cat-supermercado); --h: 96%"></span>
+                      </div>
+                      <div class="mini-trend-axis" aria-hidden="true"><span>Jun</span><span>Nov</span></div>
+                    </section>
+                    <section class="detail-section" aria-labelledby="cat-b-merchants-title">
+                      <div class="detail-section-head">
+                        <h3 class="detail-section-title" id="cat-b-merchants-title">Top comercios</h3>
+                        <a class="action-link" href="#!">Ver todos</a>
+                      </div>
+                      <ul class="detail-merchants">
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Coto</span>
+                          <span class="detail-merchant-amount">$ 186.400</span>
+                        </li>
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Día</span>
+                          <span class="detail-merchant-amount">$ 98.750</span>
+                        </li>
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Carrefour</span>
+                          <span class="detail-merchant-amount">$ 72.300</span>
+                        </li>
+                        <li class="detail-merchant">
+                          <span class="detail-merchant-icon" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-store"></use></svg></span>
+                          <span class="detail-merchant-name">Jumbo</span>
+                          <span class="detail-merchant-amount">$ 48.200</span>
+                        </li>
+                      </ul>
+                    </section>
+                  </div>
+                  <footer class="detail-footer">
+                    <a class="btn btn-secondary" href="#!">Ver los 28 gastos</a>
+                  </footer>
+                </aside>
+              </div>
+            </div>
+            <div data-mobile-nav-slot></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           Presupuestos
+           ============================================================= -->
+      <section class="screen-panel" data-screen="budget">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Presupuestos propuesto · cambio moderado</h2>
+            <p>
+              Se conservan los grupos 50/30/20, el detalle por categoría, los eventos y los
+              paneles laterales. Cambia la escala del header y la fila de KPIs por una barra de
+              resumen, y aparece un ChartCard de presupuesto vs gasto con progreso y estados.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">ChartCard</span>
+            <span class="meta-chip">Desktop 1440</span>
+            <span class="meta-chip">Mobile 390</span>
+          </div>
+        </div>
+
+        <div class="app-shell" data-app data-active-nav="budget">
+          <div data-sidebar-slot></div>
+          <div class="app-content">
+            <div data-mobile-header-slot></div>
+            <div class="page" role="main">
+              <header class="page-head">
+                <div>
+                  <h1 class="page-title">Presupuesto</h1>
+                  <p class="page-sub">
+                    Noviembre 2026 · Montos en ARS · Grupos 50/30/20
+                    <span class="chip chip-warning">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"></use></svg>
+                      Cuidado
+                    </span>
+                  </p>
+                </div>
+                <div class="page-actions">
+                  <div class="period-nav" role="group" aria-label="Período">
+                    <button type="button" aria-label="Mes anterior">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+                    </button>
+                    <span>Noviembre 2026</span>
+                    <button type="button" aria-label="Mes siguiente">
+                      <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                    </button>
+                  </div>
+                  <button class="help-btn" type="button" aria-label="Ayuda sobre presupuestos" title="Ayuda sobre presupuestos">?</button>
+                  <button class="btn btn-primary" type="button">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+                    Nuevo evento
+                  </button>
+                </div>
+              </header>
+
+              <section class="card summary-bar" aria-label="Resumen del presupuesto">
+                <div class="summary-cell">
+                  <span class="summary-label">Presupuestado</span>
+                  <span class="summary-value">$ 2.100.000</span>
+                  <span class="summary-meta">3 grupos</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Gastado</span>
+                  <span class="summary-value">$ 1.842.500</span>
+                  <span class="summary-meta">87,7% del total</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Disponible</span>
+                  <span class="summary-value">$ 257.500</span>
+                  <span class="summary-meta">12,3% restante</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Ritmo diario</span>
+                  <span class="summary-value">$ 61.417</span>
+                  <span class="summary-meta text-warning">por encima del ritmo</span>
+                </div>
+              </section>
+
+              <div class="chart-grid-dashboard">
+                <article class="card chart-card span-6" aria-labelledby="budget-compare-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="budget-compare-title">Presupuesto vs gasto</h2>
+                      <p class="chart-subtitle">Por grupo 50/30/20 · Noviembre 2026</p>
+                    </div>
+                    <div class="chart-actions">
+                      <a class="action-link" href="#!">
+                        <span>Ver todo lo presupuestado</span>
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                      </a>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <div class="budget-chart" role="group" aria-label="Presupuesto vs gasto por grupo">
+                      <div class="budget-row">
+                        <div class="budget-label">
+                          <span class="budget-name">Necesidades</span>
+                          <span class="status-badge is-warning">
+                            <svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg>
+                            Alerta
+                          </span>
+                        </div>
+                        <div class="budget-bars">
+                          <div class="budget-bar-line">
+                            <span class="budget-track" aria-hidden="true"><span class="budget-fill" style="width: 100%"></span></span>
+                            <span class="budget-amount"><span class="sr-only">Presupuestado </span>$ 1.050.000</span>
+                          </div>
+                          <div class="budget-bar-line">
+                            <span class="budget-track" aria-hidden="true"><span class="budget-fill is-spent" style="width: 90.5%"></span></span>
+                            <span class="budget-amount"><span class="sr-only">Gastado </span>$ 950.000</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="budget-row">
+                        <div class="budget-label">
+                          <span class="budget-name">Gustos</span>
+                          <span class="status-badge is-danger">
+                            <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+                            Excedido
+                          </span>
+                        </div>
+                        <div class="budget-bars">
+                          <div class="budget-bar-line">
+                            <span class="budget-track" aria-hidden="true"><span class="budget-fill" style="width: 95.2%"></span></span>
+                            <span class="budget-amount"><span class="sr-only">Presupuestado </span>$ 630.000</span>
+                          </div>
+                          <div class="budget-bar-line">
+                            <span class="budget-track" aria-hidden="true"><span class="budget-fill is-spent" style="width: 100%"></span></span>
+                            <span class="budget-amount"><span class="sr-only">Gastado </span>$ 661.500</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="budget-row">
+                        <div class="budget-label">
+                          <span class="budget-name">Ahorro</span>
+                          <span class="status-badge is-success">
+                            <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                            Bien
+                          </span>
+                        </div>
+                        <div class="budget-bars">
+                          <div class="budget-bar-line">
+                            <span class="budget-track" aria-hidden="true"><span class="budget-fill" style="width: 100%"></span></span>
+                            <span class="budget-amount"><span class="sr-only">Presupuestado </span>$ 420.000</span>
+                          </div>
+                          <div class="budget-bar-line">
+                            <span class="budget-track" aria-hidden="true"><span class="budget-fill is-spent" style="width: 55%"></span></span>
+                            <span class="budget-amount"><span class="sr-only">Gastado </span>$ 231.000</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <footer class="chart-foot">
+                    <ul class="legend">
+                      <li class="legend-item"><span class="dot" style="--dot: var(--chart-neutral)" aria-hidden="true"></span>Presupuestado</li>
+                      <li class="legend-item"><span class="dot" style="--dot: var(--chart-blue)" aria-hidden="true"></span>Gastado</li>
+                    </ul>
+                    <span class="chart-note">1 excedido · 1 alerta · 1 bien</span>
+                  </footer>
+                </article>
+
+                <article class="card span-6" aria-labelledby="budget-event-title">
+                  <header class="card-head">
+                    <div class="card-heading">
+                      <h2 class="card-title" id="budget-event-title">Evento temporal</h2>
+                      <p class="card-subtitle">Escapada a Mar del Plata · 12–15 dic</p>
+                    </div>
+                    <span class="status-badge is-warning">
+                      <svg class="icon" aria-hidden="true"><use href="#i-budget"></use></svg>
+                      Normal
+                    </span>
+                  </header>
+                  <div class="card-body">
+                    <div class="event-stats">
+                      <div><span class="event-stat-label">Presupuesto</span><span class="event-stat-value">$ 180.000</span></div>
+                      <div><span class="event-stat-label">Gastado</span><span class="event-stat-value">$ 126.000</span></div>
+                      <div><span class="event-stat-label">Restante</span><span class="event-stat-value text-success">$ 54.000</span></div>
+                    </div>
+                    <div class="progress-track" style="margin-top: 12px" aria-hidden="true">
+                      <span class="progress-fill" style="--progress: var(--warning); width: 70%"></span>
+                    </div>
+                    <p class="event-meta">70% usado · 3 movimientos vinculados</p>
+                  </div>
+                  <footer class="card-foot">
+                    <span class="chart-note">No se suma a los grupos 50/30/20</span>
+                    <a class="action-link" href="#!">Ver detalle</a>
+                  </footer>
+                </article>
+              </div>
+
+              <article class="card" aria-labelledby="budget-groups-title" style="margin-top: 16px">
+                <header class="card-head">
+                  <div class="card-heading">
+                    <h2 class="card-title" id="budget-groups-title">Categorías por grupo</h2>
+                    <p class="card-subtitle">12 categorías · 3 grupos · Noviembre 2026</p>
+                  </div>
+                  <a class="action-link" href="#!">Editar presupuestos</a>
+                </header>
+                <div class="card-body">
+                  <ul class="budget-group-list">
+                    <li class="budget-group-row">
+                      <div class="budget-group-top">
+                        <span class="budget-group-name">Necesidades</span>
+                        <span class="status-badge is-warning"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg>Alerta</span>
+                      </div>
+                      <div class="budget-group-values">
+                        <span>Gastado <strong>$ 950.000</strong></span>
+                        <span>Presupuesto <strong>$ 1.050.000</strong></span>
+                        <span>90,5%</span>
+                      </div>
+                      <div class="progress-track" aria-hidden="true"><span class="progress-fill" style="--progress: var(--warning); width: 90.5%"></span></div>
+                    </li>
+                    <li class="budget-group-row">
+                      <div class="budget-group-top">
+                        <span class="budget-group-name">Gustos</span>
+                        <span class="status-badge is-danger"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>Excedido</span>
+                      </div>
+                      <div class="budget-group-values">
+                        <span>Gastado <strong>$ 661.500</strong></span>
+                        <span>Presupuesto <strong>$ 630.000</strong></span>
+                        <span>105,0%</span>
+                      </div>
+                      <div class="progress-track" aria-hidden="true"><span class="progress-fill" style="--progress: var(--danger); width: 100%"></span></div>
+                    </li>
+                    <li class="budget-group-row">
+                      <div class="budget-group-top">
+                        <span class="budget-group-name">Ahorro</span>
+                        <span class="status-badge is-success"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Bien</span>
+                      </div>
+                      <div class="budget-group-values">
+                        <span>Gastado <strong>$ 231.000</strong></span>
+                        <span>Presupuesto <strong>$ 420.000</strong></span>
+                        <span>55,0%</span>
+                      </div>
+                      <div class="progress-track" aria-hidden="true"><span class="progress-fill" style="--progress: var(--success); width: 55%"></span></div>
+                    </li>
+                  </ul>
+                </div>
+                <footer class="card-foot">
+                  <span class="chart-note">El estado usa ícono + texto + color, nunca sólo color.</span>
+                  <span class="chart-note">12 categorías</span>
+                </footer>
+              </article>
+            </div>
+            <div data-mobile-nav-slot></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           Programados
+           ============================================================= -->
+      <section class="screen-panel" data-screen="scheduled">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Programados propuesto · cambio moderado</h2>
+            <p>
+              Se conservan la lista unificada de pagos, los filtros y el modal de gestión. Se
+              alinean el header y los KPIs, y los dos gráficos pasan a ChartCards: uno para la
+              carga mensual y otro para la composición por categoría.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">ChartCard</span>
+            <span class="meta-chip">Desktop 1440</span>
+            <span class="meta-chip">Mobile 390</span>
+          </div>
+        </div>
+
+        <div class="app-shell" data-app data-active-nav="scheduled">
+          <div data-sidebar-slot></div>
+          <div class="app-content">
+            <div data-mobile-header-slot></div>
+            <div class="page" role="main">
+              <header class="page-head">
+                <div>
+                  <h1 class="page-title">Programados</h1>
+                  <p class="page-sub">Cuotas y suscripciones de los próximos meses</p>
+                </div>
+                <div class="page-actions">
+                  <button class="btn btn-secondary" type="button">Mostrar completadas</button>
+                </div>
+              </header>
+
+              <section class="card summary-bar" aria-label="Resumen de pagos programados">
+                <div class="summary-cell">
+                  <span class="summary-label">Este mes</span>
+                  <span class="summary-value">$ 312.400</span>
+                  <span class="summary-meta">6 cuotas</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Pendiente</span>
+                  <span class="summary-value">$ 486.200</span>
+                  <span class="summary-meta">9 cuotas en 4 grupos</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Recurrentes</span>
+                  <span class="summary-value">$ 84.300</span>
+                  <span class="summary-meta">4 activas</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Próximo pago</span>
+                  <span class="summary-value">12 dic</span>
+                  <span class="summary-meta">Visa Banco Galicia</span>
+                </div>
+              </section>
+
+              <div class="chart-grid-dashboard">
+                <article class="card chart-card span-6" aria-labelledby="scheduled-load-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="scheduled-load-title">Carga mensual</h2>
+                      <p class="chart-subtitle">Julio – Diciembre 2026 · ARS</p>
+                    </div>
+                    <div class="chart-actions">
+                      <div class="segmented" role="group" aria-label="Rango de meses">
+                        <button type="button" aria-pressed="true" class="is-active" data-segmented>6m</button>
+                        <button type="button" aria-pressed="false" data-segmented>12m</button>
+                      </div>
+                      <button class="icon-btn" type="button" aria-label="Ver datos como tabla" title="Ver datos como tabla">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-table"></use></svg>
+                      </button>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <div class="trend-plot is-neutral">
+                      <div class="y-axis" aria-hidden="true">
+                        <span>$ 400 k</span>
+                        <span>$ 300 k</span>
+                        <span>$ 200 k</span>
+                        <span>$ 100 k</span>
+                        <span>$ 0</span>
+                      </div>
+                      <div class="plot-area" role="img" aria-label="Carga mensual de julio a diciembre de 2026. Diciembre: 312.400 pesos en 6 cuotas.">
+                        <div class="grid-lines" aria-hidden="true"></div>
+                        <div class="bars" aria-hidden="true">
+                          <div class="bar-col"><span class="bar" style="--h: 70%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 73.75%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 77.5%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 75%"></span></div>
+                          <div class="bar-col"><span class="bar" style="--h: 79.5%"></span></div>
+                          <div class="bar-col"><span class="bar is-current" style="--h: 78.1%"></span></div>
+                        </div>
+                        <div class="demo-tooltip" role="tooltip" aria-hidden="true" style="top: 0; right: 2%">
+                          <span class="demo-tooltip-title">Diciembre 2026</span>
+                          <div class="demo-tooltip-row"><span>Carga</span><strong>$ 312.400</strong></div>
+                        </div>
+                      </div>
+                      <div class="x-axis" aria-hidden="true">
+                        <span>Jul</span><span>Ago</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dic</span>
+                      </div>
+                    </div>
+                    <table class="sr-only">
+                      <caption>Carga mensual de julio a diciembre de 2026</caption>
+                      <thead><tr><th scope="col">Mes</th><th scope="col">Carga</th></tr></thead>
+                      <tbody>
+                        <tr><th scope="row">Julio</th><td>$ 280.000</td></tr>
+                        <tr><th scope="row">Agosto</th><td>$ 295.000</td></tr>
+                        <tr><th scope="row">Septiembre</th><td>$ 310.000</td></tr>
+                        <tr><th scope="row">Octubre</th><td>$ 300.000</td></tr>
+                        <tr><th scope="row">Noviembre</th><td>$ 318.000</td></tr>
+                        <tr><th scope="row">Diciembre</th><td>$ 312.400</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <footer class="chart-foot">
+                    <ul class="legend">
+                      <li class="legend-item"><span class="dot" style="--dot: var(--chart-neutral)" aria-hidden="true"></span>Cuota mensual</li>
+                      <li class="legend-item"><span class="dot" style="--dot: var(--chart-blue-strong)" aria-hidden="true"></span>Mes actual</li>
+                    </ul>
+                    <span class="chart-note">Pico: noviembre</span>
+                  </footer>
+                </article>
+
+                <article class="card chart-card span-6" aria-labelledby="scheduled-category-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="scheduled-category-title">Por categoría</h2>
+                      <p class="chart-subtitle">Compromisos mensuales · ARS</p>
+                    </div>
+                    <div class="chart-actions">
+                      <a class="action-link" href="#!">
+                        <span>Ver detalle</span>
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                      </a>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <ul class="hbar-list" aria-label="Compromisos mensuales por categoría">
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-vivienda)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-vivienda)" aria-hidden="true"></span><span>Vivienda</span></span><span class="hbar-share">38,4%</span><span class="hbar-amount">$ 120.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 100%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-supermercado)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-supermercado)" aria-hidden="true"></span><span>Supermercado</span></span><span class="hbar-share">25,0%</span><span class="hbar-amount">$ 78.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 65%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-transporte)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-transporte)" aria-hidden="true"></span><span>Transporte</span></span><span class="hbar-share">14,4%</span><span class="hbar-amount">$ 45.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 37.5%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-servicios)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-servicios)" aria-hidden="true"></span><span>Servicios</span></span><span class="hbar-share">12,3%</span><span class="hbar-amount">$ 38.400</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 32%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-ocio)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-ocio)" aria-hidden="true"></span><span>Ocio</span></span><span class="hbar-share">9,9%</span><span class="hbar-amount">$ 31.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 25.8%"></span></span>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">5 categorías</span>
+                    <span class="chart-note">100% de la carga mensual</span>
+                  </footer>
+                </article>
+              </div>
+
+              <article class="card" aria-labelledby="scheduled-payments-title" style="margin-top: 16px">
+                <header class="card-head">
+                  <div class="card-heading">
+                    <h2 class="card-title" id="scheduled-payments-title">Próximos pagos</h2>
+                    <p class="card-subtitle">5 de 7 pagos · ordenados por fecha</p>
+                  </div>
+                  <a class="action-link" href="#!">Ver todos</a>
+                </header>
+                <div class="card-body">
+                  <div class="filter-row" role="group" aria-label="Filtrar pagos">
+                    <button class="filter-chip is-active" type="button" data-segmented aria-pressed="true">Todos <span class="legend-value">7</span></button>
+                    <button class="filter-chip" type="button" data-segmented aria-pressed="false">Cuotas <span class="legend-value">4</span></button>
+                    <button class="filter-chip" type="button" data-segmented aria-pressed="false">Recurrentes <span class="legend-value">3</span></button>
+                  </div>
+                  <ul class="payment-list" style="margin-top: 8px">
+                    <li>
+                      <button class="payment-row" type="button">
+                        <span class="payment-date"><strong>12</strong>dic</span>
+                        <span class="payment-icon" style="--cat: var(--cat-vivienda)" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-card"></use></svg></span>
+                        <span class="payment-copy"><span class="payment-name">Visa Banco Galicia</span><span class="payment-meta"><span class="payment-date-mobile">12 dic · </span>Cuota 4/9 · Vivienda</span></span>
+                        <span class="payment-amount">$ 48.200</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button class="payment-row" type="button">
+                        <span class="payment-date"><strong>15</strong>dic</span>
+                        <span class="payment-icon" style="--cat: var(--cat-ocio)" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-fun"></use></svg></span>
+                        <span class="payment-copy"><span class="payment-name">Netflix</span><span class="payment-meta"><span class="payment-date-mobile">15 dic · </span>Mensual · Suscripciones</span></span>
+                        <span class="payment-amount">$ 7.900</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button class="payment-row" type="button">
+                        <span class="payment-date"><strong>18</strong>dic</span>
+                        <span class="payment-icon" style="--cat: var(--cat-servicios)" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-plug"></use></svg></span>
+                        <span class="payment-copy"><span class="payment-name">Edesur</span><span class="payment-meta"><span class="payment-date-mobile">18 dic · </span>Servicio mensual · Servicios</span></span>
+                        <span class="payment-amount">$ 38.400</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button class="payment-row" type="button">
+                        <span class="payment-date"><strong>22</strong>dic</span>
+                        <span class="payment-icon" style="--cat: var(--cat-ocio)" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-assistant"></use></svg></span>
+                        <span class="payment-copy"><span class="payment-name">Notebook</span><span class="payment-meta"><span class="payment-date-mobile">22 dic · </span>Cuota 7/12 · Tecnología</span></span>
+                        <span class="payment-amount">$ 54.300</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button class="payment-row" type="button">
+                        <span class="payment-date"><strong>28</strong>dic</span>
+                        <span class="payment-icon" style="--cat: var(--cat-ocio)" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-fun"></use></svg></span>
+                        <span class="payment-copy"><span class="payment-name">Spotify</span><span class="payment-meta"><span class="payment-date-mobile">28 dic · </span>Mensual · Suscripciones</span></span>
+                        <span class="payment-amount">$ 4.500</span>
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+                <footer class="card-foot">
+                  <span class="chart-note">Los pagos pausados se pueden mostrar por separado.</span>
+                  <span class="chart-note">Pagos de los próximos 30 días</span>
+                </footer>
+              </article>
+            </div>
+            <div data-mobile-nav-slot></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           Inversiones
+           ============================================================= -->
+      <section class="screen-panel" data-screen="investments">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Inversiones propuesto · cambio moderado</h2>
+            <p>
+              Se conservan la tabla de posiciones, los filtros por broker/tipo/persona y los
+              modales. El hero de cartera pasa a una barra de resumen, la composición usa un
+              ChartCard con labels directos y la tabla gana una lectura mobile sin scroll
+              horizontal. No se inventa una serie histórica que el código actual no tiene.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">ChartCard</span>
+            <span class="meta-chip">Desktop 1440</span>
+            <span class="meta-chip">Mobile 390</span>
+          </div>
+        </div>
+
+        <div class="app-shell" data-app data-active-nav="investments">
+          <div data-sidebar-slot></div>
+          <div class="app-content">
+            <div data-mobile-header-slot></div>
+            <div class="page" role="main">
+              <header class="page-head">
+                <div>
+                  <h1 class="page-title">Inversiones</h1>
+                  <p class="page-sub">Cartera consolidada · Noviembre 2026</p>
+                </div>
+                <div class="page-actions">
+                  <div class="segmented" role="group" aria-label="Moneda">
+                    <button type="button" aria-pressed="true" class="is-active" data-segmented>ARS</button>
+                    <button type="button" aria-pressed="false" data-segmented>USD</button>
+                  </div>
+                  <button class="btn btn-secondary" type="button">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                    Sincronizar
+                  </button>
+                  <button class="icon-btn is-outlined" type="button" aria-label="Configurar credenciales" title="Configurar credenciales">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-settings"></use></svg>
+                  </button>
+                  <button class="btn btn-primary" type="button">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+                    Nueva inversión
+                  </button>
+                </div>
+              </header>
+
+              <section class="card summary-bar" aria-label="Resumen de la cartera">
+                <div class="summary-cell">
+                  <span class="summary-label">Valor total</span>
+                  <span class="summary-value">$ 8.450.000</span>
+                  <span class="summary-meta">6 posiciones</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">P&amp;L</span>
+                  <span class="summary-value text-success">+$ 845.000</span>
+                  <span class="summary-meta">+11,1%</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">En dólares</span>
+                  <span class="summary-value">U$S 2.300</span>
+                  <span class="summary-meta">27,2% del total</span>
+                </div>
+                <div class="summary-cell">
+                  <span class="summary-label">Brokers</span>
+                  <span class="summary-value">2</span>
+                  <span class="summary-meta">InvertirOnline · PPI</span>
+                </div>
+              </section>
+
+              <div class="filter-row" style="margin-top: 16px" role="group" aria-label="Filtrar por broker">
+                <span class="filter-label">Brokers</span>
+                <button class="filter-chip is-active" type="button" data-segmented aria-pressed="true">Todos</button>
+                <button class="filter-chip" type="button" data-segmented aria-pressed="false">InvertirOnline</button>
+                <button class="filter-chip" type="button" data-segmented aria-pressed="false">Portfolio Personal</button>
+              </div>
+
+              <div class="chart-grid-dashboard" style="margin-top: 12px">
+                <article class="card chart-card span-6" aria-labelledby="investments-composition-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="investments-composition-title">Composición por tipo</h2>
+                      <p class="chart-subtitle">Cartera consolidada · ARS</p>
+                    </div>
+                    <div class="chart-actions">
+                      <button class="action-link" type="button">
+                        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-table"></use></svg>
+                        <span>Ver tabla</span>
+                      </button>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <div class="filter-row" role="group" aria-label="Filtrar por tipo" style="margin-bottom: 10px">
+                      <span class="filter-label">Tipos</span>
+                      <button class="filter-chip is-active" type="button" data-segmented aria-pressed="true">Todos</button>
+                      <button class="filter-chip" type="button" data-segmented aria-pressed="false">Acciones</button>
+                      <button class="filter-chip" type="button" data-segmented aria-pressed="false">CEDEARs</button>
+                      <button class="filter-chip" type="button" data-segmented aria-pressed="false">Bonos</button>
+                      <button class="filter-chip" type="button" data-segmented aria-pressed="false">FCI</button>
+                    </div>
+                    <ul class="hbar-list" aria-label="Composición de la cartera por tipo">
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-vivienda)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-vivienda)" aria-hidden="true"></span><span>Acciones</span></span><span class="hbar-share">45,0%</span><span class="hbar-amount">$ 3.800.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 100%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-ocio)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-ocio)" aria-hidden="true"></span><span>CEDEARs</span></span><span class="hbar-share">24,9%</span><span class="hbar-amount">$ 2.100.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 55.3%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-supermercado)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-supermercado)" aria-hidden="true"></span><span>Bonos</span></span><span class="hbar-share">17,2%</span><span class="hbar-amount">$ 1.450.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 38.2%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-educacion)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-educacion)" aria-hidden="true"></span><span>FCI</span></span><span class="hbar-share">9,5%</span><span class="hbar-amount">$ 800.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 21.1%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-transporte)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-transporte)" aria-hidden="true"></span><span>Cripto</span></span><span class="hbar-share">3,6%</span><span class="hbar-amount">$ 300.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 7.9%"></span></span>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">5 tipos · labels directos, sin leyenda</span>
+                    <span class="chart-note">Participación sobre el total</span>
+                  </footer>
+                </article>
+
+                <article class="card chart-card span-6" aria-labelledby="investments-broker-title">
+                  <header class="chart-head">
+                    <div class="chart-heading">
+                      <h2 class="chart-title" id="investments-broker-title">Por broker</h2>
+                      <p class="chart-subtitle">Participación de la cartera</p>
+                    </div>
+                  </header>
+                  <div class="chart-body">
+                    <ul class="hbar-list" aria-label="Participación por broker">
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-vivienda)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-vivienda)" aria-hidden="true"></span><span>InvertirOnline</span></span><span class="hbar-share">58,0%</span><span class="hbar-amount">$ 4.900.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 100%"></span></span>
+                        </div>
+                      </li>
+                      <li>
+                        <div class="hbar-row" style="--cat: var(--cat-servicios)">
+                          <span class="hbar-top"><span class="hbar-name"><span class="dot" style="--dot: var(--cat-servicios)" aria-hidden="true"></span><span>Portfolio Personal</span></span><span class="hbar-share">42,0%</span><span class="hbar-amount">$ 3.550.000</span></span>
+                          <span class="hbar-track" aria-hidden="true"><span class="hbar-fill" style="width: 72.4%"></span></span>
+                        </div>
+                      </li>
+                    </ul>
+                    <div class="chart-callout">
+                      <p><strong>58,0%</strong> de la cartera está en InvertirOnline.</p>
+                      <p><strong>27,2%</strong> del total está en dólares.</p>
+                    </div>
+                  </div>
+                  <footer class="chart-foot">
+                    <span class="chart-note">2 brokers</span>
+                    <span class="chart-note">Mismos colores en toda la pantalla</span>
+                  </footer>
+                </article>
+              </div>
+
+              <article class="card positions-card" aria-labelledby="investments-positions-title" style="margin-top: 16px">
+                <header class="card-head">
+                  <div class="card-heading">
+                    <h2 class="card-title" id="investments-positions-title">Posiciones</h2>
+                    <p class="card-subtitle">6 posiciones · valuadas a las 10:42</p>
+                  </div>
+                  <a class="action-link" href="#!">Actualizar precios</a>
+                </header>
+                <div class="card-body">
+                  <table class="positions-table">
+                    <caption class="sr-only">Posiciones de la cartera</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Activo</th>
+                        <th scope="col" class="col-type">Tipo</th>
+                        <th scope="col" class="col-broker">Broker</th>
+                        <th scope="col" class="num col-price">Precio</th>
+                        <th scope="col" class="num">Valor</th>
+                        <th scope="col" class="num">P&amp;L</th>
+                        <th scope="col" class="col-actions">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span class="position-ticker">AAPL</span>
+                          <span class="position-name">Apple Inc.</span>
+                          <span class="position-meta">Acciones · InvertirOnline</span>
+                        </td>
+                        <td class="col-type"><span class="position-type" style="--type-color: var(--cat-vivienda)">Acciones</span></td>
+                        <td class="col-broker">InvertirOnline</td>
+                        <td class="num col-price">U$S 190,20</td>
+                        <td class="num">$ 2.000.000</td>
+                        <td class="num"><span class="position-pnl"><strong class="text-success">+$ 380.000</strong><span class="text-success">+23,4%</span></span></td>
+                        <td class="col-actions">
+                          <span class="position-actions">
+                            <button class="icon-btn" type="button" aria-label="Editar AAPL" title="Editar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pencil"></use></svg></button>
+                            <button class="icon-btn" type="button" aria-label="Eliminar AAPL" title="Eliminar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"></use></svg></button>
+                          </span>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><span class="position-ticker">GGAL</span><span class="position-name">Grupo Galicia</span><span class="position-meta">Acciones · Portfolio Personal</span></td>
+                        <td class="col-type"><span class="position-type" style="--type-color: var(--cat-vivienda)">Acciones</span></td>
+                        <td class="col-broker">Portfolio Personal</td>
+                        <td class="num col-price">$ 4.850,00</td>
+                        <td class="num">$ 1.800.000</td>
+                        <td class="num"><span class="position-pnl"><strong class="text-success">+$ 120.000</strong><span class="text-success">+7,1%</span></span></td>
+                        <td class="col-actions"><span class="position-actions"><button class="icon-btn" type="button" aria-label="Editar GGAL" title="Editar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pencil"></use></svg></button><button class="icon-btn" type="button" aria-label="Eliminar GGAL" title="Eliminar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"></use></svg></button></span></td>
+                      </tr>
+                      <tr>
+                        <td><span class="position-ticker">SPY</span><span class="position-name">SPDR S&amp;P 500</span><span class="position-meta">CEDEAR · Portfolio Personal</span></td>
+                        <td class="col-type"><span class="position-type" style="--type-color: var(--cat-ocio)">CEDEAR</span></td>
+                        <td class="col-broker">Portfolio Personal</td>
+                        <td class="num col-price">U$S 620,00</td>
+                        <td class="num">$ 2.100.000</td>
+                        <td class="num"><span class="position-pnl"><strong class="text-success">+$ 210.000</strong><span class="text-success">+11,1%</span></span></td>
+                        <td class="col-actions"><span class="position-actions"><button class="icon-btn" type="button" aria-label="Editar SPY" title="Editar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pencil"></use></svg></button><button class="icon-btn" type="button" aria-label="Eliminar SPY" title="Eliminar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"></use></svg></button></span></td>
+                      </tr>
+                      <tr>
+                        <td><span class="position-ticker">AL30</span><span class="position-name">Bonar 2030</span><span class="position-meta">Bono · InvertirOnline</span></td>
+                        <td class="col-type"><span class="position-type" style="--type-color: var(--cat-supermercado)">Bono</span></td>
+                        <td class="col-broker">InvertirOnline</td>
+                        <td class="num col-price">$ 72.400</td>
+                        <td class="num">$ 1.450.000</td>
+                        <td class="num"><span class="position-pnl"><strong class="text-success">+$ 65.000</strong><span class="text-success">+4,7%</span></span></td>
+                        <td class="col-actions"><span class="position-actions"><button class="icon-btn" type="button" aria-label="Editar AL30" title="Editar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pencil"></use></svg></button><button class="icon-btn" type="button" aria-label="Eliminar AL30" title="Eliminar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"></use></svg></button></span></td>
+                      </tr>
+                      <tr>
+                        <td><span class="position-ticker">FCI RF</span><span class="position-name">FCI Renta Fija</span><span class="position-meta">FCI · InvertirOnline</span></td>
+                        <td class="col-type"><span class="position-type" style="--type-color: var(--cat-educacion)">FCI</span></td>
+                        <td class="col-broker">InvertirOnline</td>
+                        <td class="num col-price">$ 1.000</td>
+                        <td class="num">$ 800.000</td>
+                        <td class="num"><span class="position-pnl"><strong class="text-success">+$ 40.000</strong><span class="text-success">+5,3%</span></span></td>
+                        <td class="col-actions"><span class="position-actions"><button class="icon-btn" type="button" aria-label="Editar FCI RF" title="Editar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pencil"></use></svg></button><button class="icon-btn" type="button" aria-label="Eliminar FCI RF" title="Eliminar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"></use></svg></button></span></td>
+                      </tr>
+                      <tr>
+                        <td><span class="position-ticker">BTC</span><span class="position-name">Bitcoin</span><span class="position-meta">Cripto · Portfolio Personal</span></td>
+                        <td class="col-type"><span class="position-type" style="--type-color: var(--cat-transporte)">Cripto</span></td>
+                        <td class="col-broker">Portfolio Personal</td>
+                        <td class="num col-price">U$S 68.400</td>
+                        <td class="num">$ 300.000</td>
+                        <td class="num"><span class="position-pnl"><strong class="text-success">+$ 30.000</strong><span class="text-success">+11,1%</span></span></td>
+                        <td class="col-actions"><span class="position-actions"><button class="icon-btn" type="button" aria-label="Editar BTC" title="Editar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-pencil"></use></svg></button><button class="icon-btn" type="button" aria-label="Eliminar BTC" title="Eliminar"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"></use></svg></button></span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <footer class="card-foot">
+                  <span class="chart-note">P&amp;L no realizado · valuación en ARS salvo precio de lista</span>
+                  <span class="chart-note">6 posiciones</span>
+                </footer>
+              </article>
+            </div>
+            <div data-mobile-nav-slot></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           Auditoría de las cinco pantallas restantes
+           ============================================================= -->
+      <section class="screen-panel" data-screen="audit">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Auditoría de las cinco pantallas restantes</h2>
+            <p>
+              Lectura del código actual de Presupuestos, Programados, Gastos, Inversiones y
+              Clasificación. Tres necesitan cambios moderados; dos sólo alineación menor. Ninguna
+              se rediseña si ya funciona.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">3 moderados</span>
+            <span class="meta-chip">2 menores</span>
+            <span class="meta-chip">Sin rediseño por costumbre</span>
+          </div>
+        </div>
+
+        <div class="lab-panel" role="main" aria-labelledby="audit-title">
+          <header class="lab-head">
+            <div>
+              <h1 class="lab-title" id="audit-title">Auditoría por sitio</h1>
+              <p class="lab-sub">
+                Cada tarjeta cita el comportamiento actual y separa lo que se conserva de lo que
+                duele. Los cambios se limitan a la escala compartida, el ChartCard cuando hay un
+                plot y la lectura mobile; no se inventan funciones ni series de datos.
+              </p>
+            </div>
+            <div class="meta-chips">
+              <span class="meta-chip">ChartCard sólo con plot</span>
+              <span class="meta-chip">Tablas/listas conservan su estructura</span>
+              <span class="meta-chip">Mobile 44 px</span>
+            </div>
+          </header>
+
+          <div class="audit-grid">
+            <article class="card audit-card" aria-labelledby="audit-budget-title">
+              <header class="audit-head">
+                <div>
+                  <h2 class="audit-title" id="audit-budget-title">Presupuestos</h2>
+                  <p class="audit-sub">BudgetPage.tsx · 2.358 líneas</p>
+                </div>
+                <span class="audit-badge is-moderate">Moderado</span>
+              </header>
+              <section class="audit-section">
+                <p class="audit-label">Se conserva</p>
+                <ul class="audit-list">
+                  <li>Grupos 50/30/20, detalle por categoría, eventos y paneles laterales.</li>
+                  <li><code>budgetStatusForPct()</code>: estado con ícono + texto + color.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Duele hoy</p>
+                <ul class="audit-list">
+                  <li>El h1 usa <code>adw-title-2</code> (20 px); el resto de las pantallas usa 24 px.</li>
+                  <li>Los 3 KPIs repiten el mismo <code>TrendSpark</code> decorativo, sin ejes ni contexto.</li>
+                  <li>No hay ChartCard que compare presupuesto contra gasto.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Propuesta</p>
+                <p class="audit-text">
+                  Escala 28/24, barra de resumen de 4 métricas y un ChartCard “Presupuesto vs gasto”
+                  con progreso y estados. Las listas de categorías y los eventos se conservan.
+                </p>
+              </section>
+              <p class="audit-note">Evidencia: <code>BudgetPage.tsx:31, 2068, 2107</code></p>
+              <a class="action-link" href="?screen=budget">Ver pantalla</a>
+            </article>
+
+            <article class="card audit-card" aria-labelledby="audit-scheduled-title">
+              <header class="audit-head">
+                <div>
+                  <h2 class="audit-title" id="audit-scheduled-title">Programados</h2>
+                  <p class="audit-sub">InstallmentsPage.tsx · 723 líneas</p>
+                </div>
+                <span class="audit-badge is-moderate">Moderado</span>
+              </header>
+              <section class="audit-section">
+                <p class="audit-label">Se conserva</p>
+                <ul class="audit-list">
+                  <li>Lista unificada de próximos pagos, filtros, filas de 44 px y modal de gestión.</li>
+                  <li>Datos y acciones actuales; no se agregan flujos.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Duele hoy</p>
+                <ul class="audit-list">
+                  <li>Los KPIs mezclan un conteo en color success con montos debajo.</li>
+                  <li>La “Tendencia mensual” combina barras y una línea con los mismos datos, sin leyenda.</li>
+                  <li>“Por categoría” no tiene contexto ni escala compartida.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Propuesta</p>
+                <p class="audit-text">
+                  Barra de resumen consistente y dos ChartCards: carga mensual con mes actual
+                  destacado y composición por categoría con labels directos. La lista queda igual.
+                </p>
+              </section>
+              <p class="audit-note">Evidencia: <code>InstallmentsPage.tsx:310, 326, 361, 408, 437</code></p>
+              <a class="action-link" href="?screen=scheduled">Ver pantalla</a>
+            </article>
+
+            <article class="card audit-card" aria-labelledby="audit-expenses-title">
+              <header class="audit-head">
+                <div>
+                  <h2 class="audit-title" id="audit-expenses-title">Gastos</h2>
+                  <p class="audit-sub">ExpensesPage.tsx · 1.645 líneas</p>
+                </div>
+                <span class="audit-badge is-minor">Menor</span>
+              </header>
+              <section class="audit-section">
+                <p class="audit-label">Se conserva</p>
+                <ul class="audit-list">
+                  <li>Búsqueda, filtros, chips, tabla adaptativa, bulk actions y estados.</li>
+                  <li>La tabla no es un ChartCard: no tiene plot ni leyenda.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Duele hoy</p>
+                <ul class="audit-list">
+                  <li>El h1 de 24 px y el nav de período inline no siguen la escala propuesta.</li>
+                  <li>El botón dice “CSV”; el resto de las acciones usan verbo + objeto.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Propuesta</p>
+                <p class="audit-text">
+                  Sólo escala de página, subtítulo con período y rótulo “Exportar CSV”. No se toca la
+                  estructura de filtros, tabla o bulk actions.
+                </p>
+              </section>
+              <div class="audit-preview" aria-label="Vista previa de Gastos; no es una pantalla completa">
+                <div class="audit-mini-head">
+                  <span class="audit-mini-title">Gastos</span>
+                  <span class="audit-mini-actions">
+                    <span class="audit-mini-btn">Exportar CSV</span>
+                    <span class="audit-mini-btn is-primary">Nuevo gasto</span>
+                  </span>
+                </div>
+                <div class="audit-mini-filters">
+                  <span class="mock-input">Buscar por descripción, nota o categoría…</span>
+                  <span class="audit-mini-btn">Filtros</span>
+                </div>
+                <table class="mini-table">
+                  <thead><tr><th>Descripción</th><th>Categoría</th><th>Monto</th></tr></thead>
+                  <tbody>
+                    <tr><td>Coto</td><td>Supermercado</td><td>$ 186.400</td></tr>
+                    <tr><td>YPF</td><td>Transporte</td><td>$ 94.200</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="audit-note">Evidencia: <code>ExpensesPage.tsx:828, 833, 896, 1003, 1509</code></p>
+            </article>
+
+            <article class="card audit-card" aria-labelledby="audit-investments-title">
+              <header class="audit-head">
+                <div>
+                  <h2 class="audit-title" id="audit-investments-title">Inversiones</h2>
+                  <p class="audit-sub">InvestmentsPage.tsx · 1.684 líneas</p>
+                </div>
+                <span class="audit-badge is-moderate">Moderado</span>
+              </header>
+              <section class="audit-section">
+                <p class="audit-label">Se conserva</p>
+                <ul class="audit-list">
+                  <li>Tabla de posiciones, filtros por broker/tipo/persona, detalle y modales.</li>
+                  <li>Composición y P&amp;L actuales; no hay serie histórica en el código.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Duele hoy</p>
+                <ul class="audit-list">
+                  <li>La composición usa un título uppercase de 12 px, no un card header.</li>
+                  <li><code>TYPE_COLORS</code> define hex de Tailwind fuera de los tokens.</li>
+                  <li>La tabla de 7 columnas scrollea horizontal en 390 px.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Propuesta</p>
+                <p class="audit-text">
+                  Barra de resumen, ChartCard de composición con la paleta validada, card de broker
+                  y tabla responsive. La evolución queda para cuando exista una serie de datos.
+                </p>
+              </section>
+              <p class="audit-note">Evidencia: <code>InvestmentsPage.tsx:48, 998, 1004, 1341, 1430</code></p>
+              <a class="action-link" href="?screen=investments">Ver pantalla</a>
+            </article>
+
+            <article class="card audit-card" aria-labelledby="audit-classification-title">
+              <header class="audit-head">
+                <div>
+                  <h2 class="audit-title" id="audit-classification-title">Clasificación</h2>
+                  <p class="audit-sub">ClasificacionPage.tsx · 712 líneas</p>
+                </div>
+                <span class="audit-badge is-minor">Menor</span>
+              </header>
+              <section class="audit-section">
+                <p class="audit-label">Se conserva</p>
+                <ul class="audit-list">
+                  <li>Tres secciones, búsqueda global, edición inline, TagChip y modales.</li>
+                  <li>La densidad de chips es la correcta: no se convierte en dashboard.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Duele hoy</p>
+                <ul class="audit-list">
+                  <li>Los h2 de sección usan 16 px y color secundario, distinto del resto de cards.</li>
+                  <li>Cada sección repite un botón primary “+ Nueva” con el mismo peso.</li>
+                </ul>
+              </section>
+              <section class="audit-section">
+                <p class="audit-label">Propuesta</p>
+                <p class="audit-text">
+                  Card header de 15 px en color primario, contador como chip de 12 px y acciones
+                  consistentes. Se mantienen secciones, chips y edición inline.
+                </p>
+              </section>
+              <div class="audit-preview" aria-label="Vista previa de Clasificación; no es una pantalla completa">
+                <div class="audit-mini-head">
+                  <span class="audit-mini-title">Clasificación</span>
+                  <span class="audit-mini-btn is-primary">Nueva categoría</span>
+                </div>
+                <p class="audit-label" style="margin-top: 8px">Categorías (8)</p>
+                <div class="filter-row" style="margin-top: 4px">
+                  <span class="tag-chip" style="--tag: var(--cat-vivienda)"><span class="dot"></span>Vivienda</span>
+                  <span class="tag-chip" style="--tag: var(--cat-supermercado)"><span class="dot"></span>Supermercado</span>
+                  <span class="tag-chip" style="--tag: var(--cat-transporte)"><span class="dot"></span>Transporte</span>
+                  <span class="tag-chip" style="--tag: var(--cat-ocio)"><span class="dot"></span>Ocio</span>
+                </div>
+                <p class="audit-label" style="margin-top: 8px">Cuentas (3)</p>
+                <div class="filter-row" style="margin-top: 4px">
+                  <span class="tag-chip" style="--tag: var(--cat-servicios)"><span class="dot"></span>Visa</span>
+                  <span class="tag-chip" style="--tag: var(--cat-educacion)"><span class="dot"></span>Efectivo</span>
+                </div>
+              </div>
+              <p class="audit-note">Evidencia: <code>ClasificacionPage.tsx:493, 512, 581, 620</code></p>
+            </article>
+
+            <article class="card audit-card" aria-labelledby="audit-criteria-title">
+              <header class="audit-head">
+                <div>
+                  <h2 class="audit-title" id="audit-criteria-title">Criterios de esta pasada</h2>
+                  <p class="audit-sub">Reglas aplicadas a las cinco pantallas</p>
+                </div>
+                <span class="audit-badge is-none">Reglas</span>
+              </header>
+              <ul class="audit-list">
+                <li>El ChartCard aplica sólo a cards con plot o leyenda; no a tablas, listas ni KPIs sueltos.</li>
+                <li>Si la pantalla ya funciona, se corrige la escala y se conserva la estructura.</li>
+                <li>No se inventan series, acciones ni navegación que no existan en el código actual.</li>
+                <li>Mobile comparte títulos, subtítulos, leyendas y targets de 44 px en todas las pantallas.</li>
+              </ul>
+            </article>
+          </div>
+
+          <section class="lab-section lab-section-card card" aria-labelledby="mobile-scale-title">
+            <h2 class="lab-section-title" id="mobile-scale-title">Auditoría mobile · escala única</h2>
+            <p class="lab-section-sub">
+              La misma escala en Dashboard, Categorías A/B, Presupuestos, Programados e
+              Inversiones. Gastos y Clasificación no tienen pantalla propia en el mock, pero se
+              auditan con esta regla y su preview.
+            </p>
+            <div class="scale-list">
+              <div class="scale-item"><span class="scale-role">Título de página</span><span class="scale-value">24 px</span><span class="scale-where">Mismo `h1` en todas las pantallas</span></div>
+              <div class="scale-item"><span class="scale-role">Título de card</span><span class="scale-value">15 px</span><span class="scale-where">ChartCard y list cards</span></div>
+              <div class="scale-item"><span class="scale-role">Subtítulo</span><span class="scale-value">12 px</span><span class="scale-where">Página y card, ambos breakpoints</span></div>
+              <div class="scale-item"><span class="scale-role">Leyenda</span><span class="scale-value">12 / 14 px</span><span class="scale-where">Etiqueta / monto</span></div>
+              <div class="scale-item"><span class="scale-role">Cuerpo</span><span class="scale-value">14 px</span><span class="scale-where">Filas, montos y tablas</span></div>
+              <div class="scale-item"><span class="scale-role">Target táctil</span><span class="scale-value">44 px</span><span class="scale-where">Botones, chips y filas</span></div>
+            </div>
+            <p class="audit-note">
+              Producción: reemplazar el <code>adw-title-2</code> (20 px) de BudgetPage por el
+              mismo page header que el resto (<code>text-2xl</code> / 24 px mobile). No crear una
+              variante de escala por pantalla.
+            </p>
+            <a class="action-link" href="?screen=mobile">Ver showcase mobile</a>
+          </section>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           ChartCard: anatomía, estados y paleta
+           ============================================================= -->
+      <section class="screen-panel" data-screen="chart-card">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Sistema ChartCard</h2>
+            <p>
+              Una sola pieza para todos los gráficos: mismo header, misma altura de plot,
+              mismas acciones y una leyenda que nunca invade el área de dibujo.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">Loading</span>
+            <span class="meta-chip">Empty</span>
+            <span class="meta-chip">Error</span>
+            <span class="meta-chip">Tooltip</span>
+          </div>
+        </div>
+
+        <div class="lab-panel" role="main" aria-labelledby="chart-card-title">
+          <header class="lab-head">
+            <div>
+              <h1 class="lab-title" id="chart-card-title">ChartCard</h1>
+              <p class="lab-sub">
+                El estado reemplaza sólo el cuerpo del gráfico. El título, el contexto, las
+                acciones y la altura del plot no se mueven entre estados.
+              </p>
+            </div>
+            <div class="meta-chips">
+              <span class="meta-chip">Título una vez</span>
+              <span class="meta-chip">Leyenda fuera del plot</span>
+              <span class="meta-chip">AA</span>
+            </div>
+          </header>
+
+          <div class="lab-grid">
+            <!-- Con datos -->
+            <div class="lab-specimen">
+              <p class="lab-specimen-label">Con datos</p>
+              <article class="card chart-card lab-card" aria-labelledby="lab-data-title">
+              <header class="chart-head">
+                <div class="chart-heading">
+                  <h2 class="chart-title" id="lab-data-title">Gastos por categoría</h2>
+                  <p class="chart-subtitle">Noviembre 2026 · ARS</p>
+                </div>
+                <div class="chart-actions">
+                  <button class="icon-btn" type="button" aria-label="Ver datos como tabla" title="Ver datos como tabla">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-table"></use></svg>
+                  </button>
+                  <button class="icon-btn" type="button" aria-label="Más opciones" title="Más opciones">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-more"></use></svg>
+                  </button>
+                </div>
+              </header>
+              <div class="chart-body" style="position: relative">
+                <div class="demo-tooltip demo-tooltip-left" role="tooltip" aria-hidden="true" style="top: 0; left: 8px; right: auto">
+                  <span class="demo-tooltip-title">Vivienda</span>
+                  <div class="demo-tooltip-row"><span>33,6% del total</span><strong>$ 620.000</strong></div>
+                </div>
+                <div class="lab-compact-donut">
+                  <div class="donut-wrap">
+                    <svg class="donut-svg" viewBox="0 0 200 200" role="img" aria-label="Vivienda 49 por ciento, Supermercado 29, Transporte 22.">
+                      <circle cx="100" cy="100" r="70" pathLength="100" stroke="rgba(0,0,0,.06)"></circle>
+                      <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-vivienda)" stroke-dasharray="48.8 51.2" stroke-dashoffset="-0.6"></circle>
+                      <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-supermercado)" stroke-dasharray="28.8 71.2" stroke-dashoffset="-50.6"></circle>
+                      <circle cx="100" cy="100" r="70" pathLength="100" stroke="var(--cat-transporte)" stroke-dasharray="18.8 81.2" stroke-dashoffset="-80.6"></circle>
+                    </svg>
+                  </div>
+                  <ul class="legend-list">
+                    <li><span class="dot" style="--dot: var(--cat-vivienda)" aria-hidden="true"></span><span class="legend-name">Vivienda</span><span class="legend-amount">$ 620.000</span></li>
+                    <li><span class="dot" style="--dot: var(--cat-supermercado)" aria-hidden="true"></span><span class="legend-name">Supermercado</span><span class="legend-amount">$ 480.000</span></li>
+                    <li><span class="dot" style="--dot: var(--cat-transporte)" aria-hidden="true"></span><span class="legend-name">Transporte</span><span class="legend-amount">$ 245.000</span></li>
+                  </ul>
+                </div>
+              </div>
+              <footer class="chart-foot">
+                <span class="chart-note">Leyenda fuera del plot · actualizado hoy, 10:42</span>
+              </footer>
+              </article>
+            </div>
+
+            <!-- Loading -->
+            <div class="lab-specimen">
+              <p class="lab-specimen-label">Cargando</p>
+              <article class="card chart-card lab-card" aria-labelledby="lab-loading-title" aria-busy="true">
+              <header class="chart-head">
+                <div class="chart-heading">
+                  <h2 class="chart-title" id="lab-loading-title">Gastos por categoría</h2>
+                  <p class="chart-subtitle">Cargando noviembre 2026…</p>
+                </div>
+                <div class="chart-actions">
+                  <span class="chip">Cargando</span>
+                </div>
+              </header>
+              <div class="chart-body">
+                <div class="lab-compact-donut">
+                  <div class="skeleton-donut" aria-hidden="true"></div>
+                  <div style="flex: 1">
+                    <div class="skeleton-row"><span class="skeleton" style="width: 10px; height: 10px; border-radius: 999px"></span><span class="skeleton" style="width: 40%; height: 12px"></span><span class="skeleton" style="width: 22%; height: 12px; margin-left: auto"></span></div>
+                    <div class="skeleton-row"><span class="skeleton" style="width: 10px; height: 10px; border-radius: 999px"></span><span class="skeleton" style="width: 55%; height: 12px"></span><span class="skeleton" style="width: 22%; height: 12px; margin-left: auto"></span></div>
+                    <div class="skeleton-row"><span class="skeleton" style="width: 10px; height: 10px; border-radius: 999px"></span><span class="skeleton" style="width: 35%; height: 12px"></span><span class="skeleton" style="width: 22%; height: 12px; margin-left: auto"></span></div>
+                    <div class="skeleton-row"><span class="skeleton" style="width: 10px; height: 10px; border-radius: 999px"></span><span class="skeleton" style="width: 48%; height: 12px"></span><span class="skeleton" style="width: 22%; height: 12px; margin-left: auto"></span></div>
+                  </div>
+                </div>
+                <span class="sr-only">Cargando gráfico de gastos por categoría</span>
+              </div>
+              <footer class="chart-foot">
+                <div class="skeleton" style="width: 180px; height: 12px" aria-hidden="true"></div>
+                <div class="skeleton" style="width: 90px; height: 12px" aria-hidden="true"></div>
+              </footer>
+              </article>
+            </div>
+
+            <!-- Empty -->
+            <div class="lab-specimen">
+              <p class="lab-specimen-label">Vacío</p>
+              <article class="card chart-card lab-card" aria-labelledby="lab-empty-title">
+              <header class="chart-head">
+                <div class="chart-heading">
+                  <h2 class="chart-title" id="lab-empty-title">Gastos por categoría</h2>
+                  <p class="chart-subtitle">Noviembre 2026 · ARS</p>
+                </div>
+                <div class="chart-actions">
+                  <span class="chip">Sin datos</span>
+                </div>
+              </header>
+              <div class="chart-body">
+                <div class="state-panel" role="status">
+                  <span class="state-icon" aria-hidden="true">
+                    <svg class="icon icon-lg"><use href="#i-budget"></use></svg>
+                  </span>
+                  <p class="state-title">Sin datos para este período</p>
+                  <p class="state-text">
+                    No hay gastos categorizados en noviembre. Probá con otro mes o cargá un
+                    movimiento.
+                  </p>
+                  <button class="btn btn-secondary" type="button">Cambiar período</button>
+                </div>
+              </div>
+              <footer class="chart-foot">
+                <span class="chart-note">0 movimientos</span>
+              </footer>
+              </article>
+            </div>
+
+            <!-- Error -->
+            <div class="lab-specimen">
+              <p class="lab-specimen-label">Error</p>
+              <article class="card chart-card lab-card" aria-labelledby="lab-error-title">
+              <header class="chart-head">
+                <div class="chart-heading">
+                  <h2 class="chart-title" id="lab-error-title">Gastos por categoría</h2>
+                  <p class="chart-subtitle">Última actualización 10:38</p>
+                </div>
+                <div class="chart-actions">
+                  <span class="chip chip-warning">Error</span>
+                </div>
+              </header>
+              <div class="chart-body">
+                <div class="state-panel" role="alert">
+                  <span class="state-icon state-icon-error" aria-hidden="true">
+                    <svg class="icon icon-lg"><use href="#i-alert"></use></svg>
+                  </span>
+                  <p class="state-title">No pudimos cargar el gráfico</p>
+                  <p class="state-text">
+                    Revisá la conexión y volvé a intentar. Tus datos no se modificaron.
+                  </p>
+                  <button class="btn btn-secondary" type="button">
+                    <svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                    Reintentar
+                  </button>
+                </div>
+              </div>
+              <footer class="chart-foot">
+                <span class="chart-note">Sin datos parciales</span>
+              </footer>
+              </article>
+            </div>
+          </div>
+
+          <section class="lab-section lab-section-card card" aria-labelledby="anatomy-title">
+            <h2 class="lab-section-title" id="anatomy-title">Anatomía del ChartCard</h2>
+            <p class="lab-section-sub">Seis reglas que se repiten en todas las pantallas.</p>
+            <ol class="anatomy-list">
+              <li class="anatomy-item">
+                <span class="anatomy-number" aria-hidden="true">1</span>
+                <span class="anatomy-copy"><strong>Título una sola vez</strong><span>15 px, semibold. Nunca se repite dentro del plot.</span></span>
+              </li>
+              <li class="anatomy-item">
+                <span class="anatomy-number" aria-hidden="true">2</span>
+                <span class="anatomy-copy"><strong>Contexto</strong><span>Período y moneda en 12 px, separados del título.</span></span>
+              </li>
+              <li class="anatomy-item">
+                <span class="anatomy-number" aria-hidden="true">3</span>
+                <span class="anatomy-copy"><strong>Acciones</strong><span>Segmentado, tabla y menú alineados a la derecha.</span></span>
+              </li>
+              <li class="anatomy-item">
+                <span class="anatomy-number" aria-hidden="true">4</span>
+                <span class="anatomy-copy"><strong>Plot</strong><span>Altura estable y grilla con el token de chart.</span></span>
+              </li>
+              <li class="anatomy-item">
+                <span class="anatomy-number" aria-hidden="true">5</span>
+                <span class="anatomy-copy"><strong>Leyenda fuera</strong><span>Debajo o al costado, nunca arriba del área de dibujo.</span></span>
+              </li>
+              <li class="anatomy-item">
+                <span class="anatomy-number" aria-hidden="true">6</span>
+                <span class="anatomy-copy"><strong>Estados</strong><span>Loading, empty y error reemplazan sólo el body.</span></span>
+              </li>
+            </ol>
+          </section>
+
+          <section class="lab-section lab-section-card card" aria-labelledby="palette-title">
+            <h2 class="lab-section-title" id="palette-title">Paleta de categorías</h2>
+            <p class="lab-section-sub">
+              Tonos GNOME 50 atenuados. Todos superan 3:1 sobre blanco (mínimo para objetos
+              gráficos) y nunca son la única señal: siempre hay etiqueta, monto o ícono. El azul
+              de series neutras es #3584e4 (3,77:1); el neutral de presupuesto es #8a8883 (3,54:1).
+            </p>
+            <div class="palette-grid">
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-vivienda)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Vivienda</span><span class="palette-value">#4f7fb5 · 4,17:1</span></span></div>
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-supermercado)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Supermercado</span><span class="palette-value">#4f8a6b · 4,05:1</span></span></div>
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-transporte)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Transporte</span><span class="palette-value">#b86b45 · 4,02:1</span></span></div>
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-ocio)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Ocio</span><span class="palette-value">#8a6498 · 4,82:1</span></span></div>
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-servicios)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Servicios</span><span class="palette-value">#6f757c · 4,65:1</span></span></div>
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-salud)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Salud</span><span class="palette-value">#a9555a · 5,08:1</span></span></div>
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-educacion)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Educación</span><span class="palette-value">#a17c3f · 3,84:1</span></span></div>
+              <div class="palette-item"><span class="palette-swatch" style="--swatch: var(--cat-otros)" aria-hidden="true"></span><span class="palette-copy"><span class="palette-name">Otros</span><span class="palette-value">#8a8883 · 3,54:1</span></span></div>
+            </div>
+            <p class="palette-note">
+              El texto de los estados usa <code>--color-*-text</code>; los puntos y barras usan
+              la variante sin sufijo. Los porcentajes y montos acompañan siempre al color.
+            </p>
+          </section>
+        </div>
+      </section>
+
+      <!-- =============================================================
+           Mobile showcase
+           ============================================================= -->
+      <section class="screen-panel" data-screen="mobile">
+        <div class="screen-meta" role="region" aria-label="Descripción de la pantalla">
+          <div>
+            <h2>Vista mobile · 390 px</h2>
+            <p>
+              Los mismos componentes en 390 px: el sidebar se convierte en header + barra
+              inferior, las tarjetas van a una columna y los gráficos conservan labels de
+              12 px sin scroll horizontal.
+            </p>
+          </div>
+          <div class="meta-chips">
+            <span class="meta-chip">390 × 844</span>
+            <span class="meta-chip">Sin overflow</span>
+            <span class="meta-chip">Touch 44 px</span>
+          </div>
+        </div>
+
+        <div class="mobile-showcase" role="main" aria-labelledby="mobile-showcase-title">
+          <div class="mobile-showcase-head">
+            <h1 class="lab-title" id="mobile-showcase-title">Vista mobile</h1>
+            <p class="lab-sub">
+              Los iframes renderizan esta misma página a 390 px. También podés abrir cada
+              pantalla directo en el navegador con <code>?screen=dashboard&amp;capture=1</code> y
+              <code>?screen=categories-b&amp;capture=1</code>.
+            </p>
+          </div>
+          <div class="phone-grid">
+            <div class="phone-block">
+              <div class="phone-label"><span>Dashboard · 390 px</span><a href="?screen=dashboard&amp;capture=1">Abrir</a></div>
+              <div class="phone-frame">
+                <iframe data-mobile-frame title="Dashboard en 390 píxeles" loading="lazy"></iframe>
+              </div>
+            </div>
+            <div class="phone-block">
+              <div class="phone-label"><span>Categorías B · 390 px</span><a href="?screen=categories-b&amp;capture=1">Abrir</a></div>
+              <div class="phone-frame">
+                <iframe data-mobile-frame title="Categorías B en 390 píxeles" loading="lazy"></iframe>
+              </div>
+            </div>
+            <div class="phone-block">
+              <div class="phone-label"><span>Presupuestos · 390 px</span><a href="?screen=budget&amp;capture=1">Abrir</a></div>
+              <div class="phone-frame">
+                <iframe data-mobile-frame title="Presupuestos en 390 píxeles" loading="lazy"></iframe>
+              </div>
+            </div>
+            <div class="phone-block">
+              <div class="phone-label"><span>Programados · 390 px</span><a href="?screen=scheduled&amp;capture=1">Abrir</a></div>
+              <div class="phone-frame">
+                <iframe data-mobile-frame title="Programados en 390 píxeles" loading="lazy"></iframe>
+              </div>
+            </div>
+            <div class="phone-block">
+              <div class="phone-label"><span>Inversiones · 390 px</span><a href="?screen=investments&amp;capture=1">Abrir</a></div>
+              <div class="phone-frame">
+                <iframe data-mobile-frame title="Inversiones en 390 píxeles" loading="lazy"></iframe>
+              </div>
+            </div>
+          </div>
+          <p class="mobile-note">
+            <strong>Qué mirar:</strong> misma escala en todas las pantallas (h1 24 px, card 15 px,
+            leyenda 12/14 px), una sola columna, montos sin cortar, leyendas debajo del plot,
+            targets de 44 px, acciones que envuelven sin desbordar y foco visible en cada fila y
+            botón. La barra inferior mantiene Dashboard, Gastos, Categorías, Presupuesto y Más.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="doc-footer">
+      <p>
+        Prototipo estático de la fase 2. Datos ficticios. No implementa producción ni
+        reemplaza la spec. La referencia visual de Créditos se usó sólo para jerarquía y
+        espaciado; el CSS, los datos y las funciones de este mock son propios.
+      </p>
+    </footer>
+
+    <script>
+      (function () {
+        const params = new URLSearchParams(window.location.search);
+        const requestedScreen = params.get("screen");
+        const isCapture = params.get("capture") === "1";
+        const validScreens = [
+          "dashboard",
+          "categories-a",
+          "categories-b",
+          "budget",
+          "scheduled",
+          "investments",
+          "chart-card",
+          "audit",
+          "mobile",
+        ];
+        const currentScreen = validScreens.includes(requestedScreen) ? requestedScreen : "dashboard";
+
+        if (isCapture) {
+          document.body.classList.add("capture");
+        }
+        if (params.get("flatten") === "1") {
+          document.body.classList.add("flatten");
+        }
+
+        // Adwaita Sans es el default del mock (GNOME 50); Inter queda como
+        // comparación explícita y como fallback en máquinas sin Adwaita.
+        const fontButtons = [...document.querySelectorAll("[data-font-toggle]")];
+        const fontValues = new Set([
+          "adwaita",
+          "inter",
+          "cantarell",
+          "source-sans",
+          "public-sans",
+          "ibm-plex",
+        ]);
+        const setFont = (font) => {
+          const value = fontValues.has(font) ? font : "source-sans";
+          document.documentElement.dataset.font = value;
+          try {
+            localStorage.setItem("oikonomia-mock-font", value);
+          } catch {
+            /* private mode: the switch still works for this page */
+          }
+          fontButtons.forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.fontToggle === value));
+          });
+        };
+        let savedFont = "source-sans";
+        try {
+          savedFont = localStorage.getItem("oikonomia-mock-font") || "source-sans";
+        } catch {
+          /* ignore */
+        }
+        setFont(params.get("font") || savedFont);
+        fontButtons.forEach((button) => {
+          button.addEventListener("click", () => setFont(button.dataset.fontToggle));
+        });
+
+        // Clonar sidebar, header mobile y nav inferior en cada app shell.
+        document.querySelectorAll("[data-sidebar-slot]").forEach((slot) => {
+          slot.appendChild(document.getElementById("tpl-sidebar").content.cloneNode(true));
+        });
+        document.querySelectorAll("[data-mobile-header-slot]").forEach((slot) => {
+          slot.appendChild(document.getElementById("tpl-mobile-header").content.cloneNode(true));
+        });
+        document.querySelectorAll("[data-mobile-nav-slot]").forEach((slot) => {
+          slot.appendChild(document.getElementById("tpl-mobile-nav").content.cloneNode(true));
+        });
+
+        // Activar el ítem correcto en cada navegación. Si la pantalla no vive
+        // en la barra inferior mobile, se marca "Más" como sección actual.
+        document.querySelectorAll(".app-shell").forEach((shell) => {
+          const active = shell.getAttribute("data-active-nav");
+          shell
+            .querySelectorAll("[data-sidebar-slot] [data-nav], [data-mobile-nav-slot] [data-nav]")
+            .forEach((item) => {
+              const isActive = item.getAttribute("data-nav") === active;
+              item.classList.toggle("is-active", isActive);
+              if (isActive) {
+                item.setAttribute("aria-current", "page");
+              } else {
+                item.removeAttribute("aria-current");
+              }
+            });
+
+          const mobileNav = shell.querySelector("[data-mobile-nav-slot]");
+          if (mobileNav && !mobileNav.querySelector("[data-nav].is-active")) {
+            const more = mobileNav.querySelector('[data-nav="more"]');
+            if (more) {
+              more.classList.add("is-active");
+              more.setAttribute("aria-current", "page");
+            }
+          }
+        });
+
+        // Navegación del documento: una sola pantalla visible a la vez.
+        document.querySelectorAll(".screen-panel").forEach((panel) => {
+          panel.hidden = panel.getAttribute("data-screen") !== currentScreen;
+        });
+        document.querySelectorAll("[data-doc-nav]").forEach((link) => {
+          const isActive = link.getAttribute("data-doc-nav") === currentScreen;
+          link.classList.toggle("is-active", isActive);
+          if (isActive) {
+            link.setAttribute("aria-current", "page");
+          } else {
+            link.removeAttribute("aria-current");
+          }
+        });
+
+        // Los iframes del showcase mobile recién cargan cuando esa pantalla
+        // está activa; si no, cada iframe volvería a cargar el documento con
+        // su propio showcase y se anidarían.
+        if (currentScreen === "mobile") {
+          // Lista blanca: nunca copiamos un atributo del DOM a un src. El
+          // orden coincide con los dos frames del showcase mobile.
+          const mobileFrameSources = [
+            "?screen=dashboard&capture=1",
+            "?screen=categories-b&capture=1",
+            "?screen=budget&capture=1",
+            "?screen=scheduled&capture=1",
+            "?screen=investments&capture=1",
+          ];
+          document.querySelectorAll("iframe[data-mobile-frame]").forEach((frame, index) => {
+            frame.src = mobileFrameSources[index] ?? "";
+          });
+        }
+
+        // Los links fuera del alcance del mock no navegan.
+        document.querySelectorAll('a[href="#!"]').forEach((link) => {
+          link.addEventListener("click", (event) => event.preventDefault());
+        });
+
+        // Segmentados: cambio visual, sin recalcular datos (mock estático).
+        document.querySelectorAll("[data-segmented]").forEach((button) => {
+          button.addEventListener("click", () => {
+            const group = button.parentElement;
+            group.querySelectorAll("[data-segmented]").forEach((peer) => {
+              const selected = peer === button;
+              peer.classList.toggle("is-active", selected);
+              peer.setAttribute("aria-pressed", String(selected));
+            });
+          });
+        });
+
+        // Rail compacto opcional.
+        function setRail(shell, rail) {
+          shell.classList.toggle("is-rail", rail);
+          const pin = shell.querySelector("[data-rail-toggle]");
+          if (!pin) return;
+          pin.setAttribute("aria-pressed", String(!rail));
+          pin.setAttribute("aria-label", rail ? "Fijar menú" : "Desfijar menú");
+          pin.setAttribute("title", rail ? "Fijar menú" : "Desfijar menú");
+        }
+
+        document.querySelectorAll("[data-rail-toggle]").forEach((button) => {
+          button.addEventListener("click", () => {
+            const shell = button.closest(".app-shell");
+            setRail(shell, !shell.classList.contains("is-rail"));
+          });
+        });
+
+        if (params.get("rail") === "1") {
+          document.querySelectorAll(".app-shell").forEach((shell) => setRail(shell, true));
+        }
+      })();
+    </script>
+  </body>
+</html>
