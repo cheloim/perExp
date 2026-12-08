@@ -78,6 +78,7 @@ export default function LoanDetail({
     [schedule],
   );
   const nextNumber = nextInstallment?.number ?? loan.paid_installments + 1;
+  const currentNumber = loan.term_total > 0 ? Math.min(nextNumber, loan.term_total) : nextNumber;
   const paidPct =
     loan.term_total > 0 ? Math.round((loan.paid_installments / loan.term_total) * 100) : 0;
   const futureInterest = useMemo(() => {
@@ -192,7 +193,7 @@ export default function LoanDetail({
           }
         />
         <SummaryItem
-          label="Cuota actual"
+          label="Valor de cuota"
           value={formatLoanAmount(loan, loan.payment)}
           detail={
             isUva
@@ -212,10 +213,10 @@ export default function LoanDetail({
             Plazo
           </p>
           <p className="mt-1 text-base font-semibold text-[var(--text-primary)] tabular-nums">
-            {loan.remaining_installments} / {loan.term_total}
+            {currentNumber} / {loan.term_total}
           </p>
           <p className="text-xs text-[var(--text-secondary)]">
-            {loan.paid_installments} cuotas pagadas
+            {loan.remaining_installments} cuotas restantes
           </p>
           <progress
             className="loan-progress mt-2 w-full"

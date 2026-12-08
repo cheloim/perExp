@@ -45,6 +45,23 @@ describe("LoanSchedule", () => {
     expect(laterCells[1]).toHaveTextContent("281,96");
   });
 
+  it("uses the actual visible installment numbers in the range label", () => {
+    const loan = makeLoan();
+    const schedule = makeSchedule(loan);
+
+    render(
+      <LoanSchedule
+        loan={loan}
+        schedule={schedule}
+        isLoading={false}
+        isError={false}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Cuotas 4 a 16 de 24 · 3 pagadas")).toBeInTheDocument();
+  });
+
   it("renders an ARS table without UVA columns", () => {
     const loan = makeLoan();
     const schedule = makeSchedule(loan, 5);

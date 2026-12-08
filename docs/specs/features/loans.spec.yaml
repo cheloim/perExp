@@ -1,7 +1,7 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.1.3"
+version: "1.1.4"
 status: implemented
 owner: full-stack
 created: 2026-12-07
@@ -783,7 +783,7 @@ frontend:
   pages:
     - name: LoansPage
       route: /loans
-      description: "KPI strip, loan sidebar with cards/progress/status, master-detail and the four tabs."
+      description: "KPI strip with total debt, next payments and UVA balance; loan sidebar with cards/progress/status, master-detail and the four tabs. The per-loan remaining count lives in the detail, not in a duplicate KPI."
       components:
         - LoansSidebar
         - LoansKpiStrip
@@ -800,11 +800,11 @@ frontend:
         - LoansKpiCard
   components:
     - name: LoanFormModal
-      description: "Create/edit modal with type and unit cards, searchable entity combobox, paid-installments field that switches to started-loan mode, computed term, side summary with the 25% threshold and TNA/TEA, fixed footer and validation."
+      description: "Create/edit modal with type and unit cards, searchable entity combobox, paid-installments field that switches to started-loan mode, computed term, side summary with the 25% threshold and TNA/TEA, fixed footer and validation. Due dates display and accept dd/mm/yyyy while the form state stays ISO."
     - name: LoansSidebar
       description: "List of loans with type, entity, unit, progress bar (paid/term) and status badge; selecting one updates the detail."
     - name: LoanScheduleTab
-      description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states."
+      description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states. The range label uses the actual first and last visible installment numbers."
     - name: LoanProjectionTab
       description: "SVG chart comparing the balance without prepayments against a recurring extra payment, with a slider, cancellation point and summary of installments, savings and cumulative advance."
     - name: LoanPrepaymentTab
@@ -815,7 +815,9 @@ frontend:
       description: "Dashboard card with total debt and a link to /loans."
   interactions:
     - action: "User opens the new-loan modal."
-      result: "Focus moves into the dialog, Escape closes it, labels are associated and the footer actions stay visible."
+      result: "Focus moves into the dialog, Escape closes it, labels are associated and the footer actions stay visible. The due-date fields display dd/mm/yyyy and submit ISO dates."
+    - action: "User opens a started loan with 101 paid installments."
+      result: "The schedule range starts at 102, matching the first visible row. The Plazo card shows 102/360 and 259 cuotas restantes; the KPI strip does not repeat the remaining count."
     - action: "User types at least one paid installment."
       result: "The form automatically switches to 'Crédito en curso' mode and asks for the optional original debt, current balance, remaining installments and next due date. The original debt is a reference only; the schedule is calculated from the current balance over the remaining installments."
     - action: "User changes the unit between ARS and UVA after entering monetary amounts."
@@ -1017,6 +1019,27 @@ tests:
     when: "The monthly report data and HTML are generated."
     then: "The report contains the loans section, both loans, total ARS debt, next installment total and the payment made in the month."
     priority: high
+  - id: T-22
+    scenario: Frontend schedule range matches the visible rows.
+    type: unit
+    given: A loan with 3 paid installments and a schedule whose first row is 4.
+    when: "The schedule tab renders."
+    then: "The range label says Cuotas 4 a 16 de 24 and does not claim installments that are not in the table."
+    priority: high
+  - id: T-23
+    scenario: Frontend date fields use dd/mm/yyyy.
+    type: unit
+    given: The new-loan modal is open.
+    when: "The user types 10/01/2027 in Primer vencimiento."
+    then: "The field displays 10/01/2027 and the submitted payload uses 2027-01-10."
+    priority: high
+  - id: T-24
+    scenario: Frontend loan detail shows current/total and remaining installments.
+    type: unit
+    given: A loan with paid_installments=101, term_total=360 and remaining_installments=259.
+    when: "The detail header renders."
+    then: "The Plazo card shows 102 / 360 and 259 cuotas restantes; the page does not show a duplicate Cuotas restantes KPI."
+    priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
 documentation:
@@ -1047,3 +1070,6 @@ changelog:
   - date: 2026-12-08
     version: "1.1.3"
     change: "Keep the original debt as an optional reference for started loans, label UVA and ARS amounts explicitly, clear monetary values when the unit changes, and warn when the current balance exceeds the original debt."
+  - date: 2026-12-08
+    version: "1.1.4"
+    change: "Align the schedule range label with the visible rows, format loan dates as dd/mm/yyyy, show current/total installments plus the remaining count in the detail, and remove the duplicate remaining-installments KPI."

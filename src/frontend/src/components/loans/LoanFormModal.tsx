@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LoanCreate, LoanType, LoanUnit } from "../../types/loans";
 import { CurrencyInput, formatCurrencyAR } from "../ui/CurrencyInput";
+import DateInput from "../ui/DateInput";
 import Dialog from "../ui/Dialog";
 import Field from "../ui/Field";
 import RadioCardGroup, { type RadioCardOption } from "../ui/RadioCardGroup";
@@ -403,12 +404,15 @@ export default function LoanFormModal({
                       className="input"
                     />
                   </Field>
-                  <Field label="Próximo vencimiento" error={fieldError("nextDueDate")} required>
-                    <input
-                      type="date"
+                  <Field
+                    label="Próximo vencimiento"
+                    error={fieldError("nextDueDate")}
+                    help="Formato dd/mm/yyyy."
+                    required
+                  >
+                    <DateInput
                       value={values.nextDueDate}
-                      onChange={(event) => set("nextDueDate", event.target.value)}
-                      className="input"
+                      onChange={(value) => set("nextDueDate", value)}
                     />
                   </Field>
                   <Field
@@ -460,14 +464,13 @@ export default function LoanFormModal({
                   <Field
                     label="Primer vencimiento"
                     error={fieldError("firstDueDate")}
+                    help="Formato dd/mm/yyyy."
                     required
                     className="sm:col-span-2"
                   >
-                    <input
-                      type="date"
+                    <DateInput
                       value={values.firstDueDate}
-                      onChange={(event) => set("firstDueDate", event.target.value)}
-                      className="input"
+                      onChange={(value) => set("firstDueDate", value)}
                     />
                   </Field>
                 </div>
