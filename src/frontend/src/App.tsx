@@ -36,7 +36,7 @@ import {
 } from "./services/telegramWebApp";
 import { ExpenseModal } from "./components/ExpenseModals";
 import QuickViewLayout from "./layouts/QuickViewLayout";
-import Sidebar from "./components/Sidebar";
+import Sidebar, { type SidebarTab } from "./components/Sidebar";
 import MobileNav from "./components/MobileNav";
 import MobileHeader from "./components/MobileHeader";
 import UploadProgressBanner from "./components/UploadProgressBanner";
@@ -54,6 +54,7 @@ const BudgetPage = lazy(() => import("./pages/BudgetPage"));
 const InstallmentsPage = lazy(() => import("./pages/InstallmentsPage"));
 const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
 const LoansPage = lazy(() => import("./pages/LoansPage"));
+const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const OAuthCallbackPage = lazy(() => import("./pages/OAuthCallbackPage"));
 const TelegramCallbackPage = lazy(() => import("./pages/TelegramCallbackPage"));
@@ -68,8 +69,8 @@ const GuidePage = lazy(() => import("./pages/GuidePage"));
 import { LATEST_VERSION } from "./data/changes";
 import { WHATS_NEW_LOCAL_KEY, shouldShowWhatsNew } from "./utils/whatsNew";
 
-const TABS = [
-  { path: "/", label: "Inicio", icon: "home", exact: true, tour: "sidebar-home" },
+const TABS: SidebarTab[] = [
+  { path: "/", label: "Dashboard", icon: "home", exact: true, tour: "sidebar-home" },
   { path: "/expenses", label: "Gastos", icon: "expenses", exact: false, tour: "sidebar-expenses" },
   { path: "/cat-dashboard", label: "Categorías", icon: "catDashboard", exact: false },
   { path: "/budget", label: "Presupuesto", icon: "chartBar", exact: false, tour: "sidebar-budget" },
@@ -88,6 +89,13 @@ const TABS = [
     icon: "tags",
     exact: false,
     tour: "sidebar-clasificacion",
+  },
+  {
+    path: "/reports",
+    label: "Reportes",
+    icon: "report",
+    exact: true,
+    group: "tools",
   },
 ];
 
@@ -492,6 +500,7 @@ function MainLayout() {
           userName={currentUser?.full_name}
           onOpenUserPanel={() => setUserPanelOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
+          onOpenAssistant={() => toggleDrawer(true)}
         />
 
         {/* Main content */}
@@ -609,6 +618,14 @@ function MainLayout() {
                       element={
                         <RequireAuth>
                           <NotificationsPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/reports"
+                      element={
+                        <RequireAuth>
+                          <ReportsPage />
                         </RequireAuth>
                       }
                     />

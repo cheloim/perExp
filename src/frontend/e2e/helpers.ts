@@ -175,31 +175,50 @@ export async function openApp(
  */
 export async function openAssistant(page: Page) {
   const aiButton = page.getByRole("button", { name: "Abrir asistente IA" });
+  const sidebarButton = page.getByRole("button", { name: "Abrir asistente" });
+  const investmentButton = page.getByRole("button", { name: "Abrir Asistente de Inversiones" });
   const menuTrigger = page.getByRole("button", { name: "Abrir menú de acciones" });
 
   // isVisible() does not wait, so calling it right after navigation races the
   // app's first render and silently reports "not visible". Wait for whichever
-  // trigger this viewport actually renders before choosing a path.
+  // trigger this viewport actually renders before choosing a path: the sidebar
+  // on desktop, the speed dial on mobile, and the inline trigger on investments.
   const which = await Promise.race([
+    sidebarButton
+      .first()
+      .waitFor({ state: "visible", timeout: 15_000 })
+      .then(() => "sidebar" as const),
     aiButton
       .first()
       .waitFor({ state: "visible", timeout: 15_000 })
       .then(() => "fab" as const),
+    investmentButton
+      .first()
+      .waitFor({ state: "visible", timeout: 15_000 })
+      .then(() => "investment" as const),
     menuTrigger.waitFor({ state: "visible", timeout: 15_000 }).then(() => "menu" as const),
   ]);
 
+  if (which === "sidebar") {
+    await sidebarButton.first().click();
+    return;
+  }
+  if (which === "investment") {
+    await investmentButton.first().click();
+    return;
+  }
   if (which === "menu") await menuTrigger.click();
   await aiButton.first().click();
 }
 
 /**
- * The control that would reopen the assistant right now — the desktop FAB or,
- * on mobile, the "+" that expands the speed dial.
+ * The control that would reopen the assistant right now: the sidebar entry on
+ * desktop, the inline trigger on investments, or the mobile speed dial.
  */
 export function reopenTrigger(page: Page) {
   return page
     .locator(
-      'button[aria-label="Abrir asistente IA"]:visible, button[aria-label="Abrir menú de acciones"]:visible',
+      'button[aria-label="Abrir asistente"]:visible, button[aria-label="Abrir asistente IA"]:visible, button[aria-label="Abrir Asistente de Inversiones"]:visible, button[aria-label="Abrir menú de acciones"]:visible',
     )
     .first();
 }

@@ -12,8 +12,9 @@ vi.mock("./ImportUploadButton", () => ({
 }));
 
 const TABS: SidebarTab[] = [
-  { path: "/", label: "Inicio", icon: "home", exact: true },
+  { path: "/", label: "Dashboard", icon: "home", exact: true },
   { path: "/expenses", label: "Gastos", icon: "expenses", exact: false },
+  { path: "/reports", label: "Reportes", icon: "report", exact: true, group: "tools" },
 ];
 
 type SidebarOverrides = Partial<React.ComponentProps<typeof Sidebar>>;
@@ -28,6 +29,7 @@ function sidebarUi(overrides: SidebarOverrides = {}) {
         onTogglePinned={vi.fn()}
         onOpenUserPanel={vi.fn()}
         onOpenNotifications={vi.fn()}
+        onOpenAssistant={vi.fn()}
         {...overrides}
       />
     </MemoryRouter>
@@ -55,6 +57,16 @@ describe("Sidebar", () => {
     expect(screen.getByText("Principal")).toBeInTheDocument();
     expect(screen.getByText("Avisos")).toBeInTheDocument();
     expect(screen.getByText("Herramientas")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reportes" })).toBeInTheDocument();
+  });
+
+  it("abre el asistente desde Herramientas", () => {
+    const onOpenAssistant = vi.fn();
+    render(sidebarUi({ onOpenAssistant }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Abrir asistente" }));
+
+    expect(onOpenAssistant).toHaveBeenCalledTimes(1);
   });
 
   it("abre el centro de notificaciones desde la fila de Avisos", () => {
