@@ -63,6 +63,10 @@ tags:
     description: Investment portfolio management
   - name: fx
     description: USD/ARS exchange rate resolution
+  - name: loans
+    description: Mortgage, pledge and personal loans with French amortization
+  - name: uva
+    description: BCRA UVA index (variable 31, series 7913)
   - name: import-jobs
     description: CSV/PDF bank statement import pipeline
   - name: dashboard
@@ -4654,6 +4658,273 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CaptureError'
+
+  # ─────────────────────────────────────────────────────────────
+  # LOANS & UVA
+  # ─────────────────────────────────────────────────────────────
+  /loans:
+    get:
+      tags: [loans]
+      summary: List loans visible to the user
+      description: |
+        Returns the user's own loans plus the loans of accepted family group
+        members. Mutations are owner-only.
+      operationId: listLoans
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, paid_off, canceled]
+      responses:
+        '200':
+          description: Loan list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LoanResponse'
+        '401':
+          description: Authentication required
+    post:
+      tags: [loans]
+      summary: Create a loan or register an already-started loan
+      description: |
+        With paid_installments = 0, principal, term_total and first_due_date are
+        required and the full schedule is generated. With paid_installments > 0,
+        current_balance, remaining_installments and next_due_date are required
+        instead and only future installments are generated.
+      operationId: createLoan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanCreate'
+      responses:
+        '201':
+          description: Loan created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanResponse'
+        '401':
+          description: Authentication required
+        '422':
+          description: Invalid fields, missing conditional fields or inconsistent TNA/TEA
+
+  /loans/{loan_id}:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [loans]
+      summary: Get one loan
+      operationId: getLoan
+      responses:
+        '200':
+          description: Loan detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanResponse'
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not visible to the user
+    put:
+      tags: [loans]
+      summary: Update a loan owned by the user
+      description: |
+        When current_balance, term_total, tna or tea changes, only pending
+        installments are recalculated; their dates and count are preserved and
+        paid installments are never modified.
+      operationId: updateLoan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanUpdate'
+      responses:
+        '200':
+          description: Loan updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanResponse'
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or the user is not the owner
+        '422':
+          description: Invalid values or inconsistent TNA/TEA
+
+  /loans/{loan_id}/schedule:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [loans]
+      summary: Get the installment schedule
+      description: |
+        Returns every installment in the loan unit. For UVA loans, amount_ars is
+        an estimate computed with the latest UVA value and is null when no rate
+        is available; the frontend displays ARS only for the next 5 pending
+        installments. For ARS loans, amount_ars equals amount.
+      operationId: getLoanSchedule
+      responses:
+        '200':
+          description: Installment schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanScheduleResponse'
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not visible to the user
+
+  /loans/{loan_id}/installments/{number}/pay:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [loans]
+      summary: Mark one installment as paid
+      description: |
+        Only the owner can pay. The installment must exist, be pending and belong
+        to the loan. paid_at defaults to now and paid_amount defaults to the
+        installment amount. Paying the last pending installment sets the loan to
+        paid_off.
+      operationId: payLoanInstallment
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanInstallmentPayRequest'
+      responses:
+        '200':
+          description: Updated loan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanResponse'
+        '400':
+          description: Installment already paid or canceled, or number out of range
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not owned by the user
+
+  /loans/{loan_id}/prepayments:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [loans]
+      summary: Apply a prepayment with strategy B
+      description: |
+        The amount is imputed 100% to capital. Strategy B keeps the original due
+        dates and installment count, recalculates each pending installment over
+        the remaining balance and cancels the pending installments if the balance
+        reaches zero. The fee uses fee_rate unless the prepayment reaches the
+        greater of 25% of the term and 180 days from start_date.
+      operationId: createLoanPrepayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanPrepaymentCreate'
+      responses:
+        '201':
+          description: Prepayment applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanPrepaymentResponse'
+        '400':
+          description: Invalid amount, wrong unit or loan not active
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not owned by the user
+        '422':
+          description: Missing or invalid fields
+
+  /loans/{loan_id}/cancel:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [loans]
+      summary: Cancel a loan and its pending installments
+      description: |
+        Only the owner can cancel. Paid installments are preserved; pending
+        installments are marked canceled.
+      operationId: cancelLoan
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanCancelRequest'
+      responses:
+        '200':
+          description: Loan canceled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanResponse'
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not owned by the user
+
+  /uva/rate:
+    get:
+      tags: [uva]
+      summary: Get the latest cached BCRA UVA value
+      description: |
+        Returns the latest cached UVA value. If the cache is empty it tries BCRA
+        (variable 31, series 7913); it returns 503 when neither source has a
+        value.
+      operationId: getUvaRate
+      responses:
+        '200':
+          description: Latest UVA value
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UvaRateResponse'
+        '401':
+          description: Authentication required
+        '503':
+          description: No cached value and BCRA is unavailable
 components:
   securitySchemes:
     bearerAuth:
@@ -5855,6 +6126,371 @@ components:
         expires_at:
           type: string
           format: date-time
+
+    # ─── LOANS ────────────────────────────────────────────────
+    LoanCreate:
+      type: object
+      description: |
+        New loan or already-started loan. With paid_installments = 0, principal,
+        term_total and first_due_date are required. With paid_installments > 0,
+        current_balance, remaining_installments and next_due_date are required
+        instead.
+      required: [type, entity, unit, tna, tea]
+      properties:
+        type:
+          type: string
+          enum: [hipotecario, prendario, personal]
+        entity:
+          type: string
+          description: Bank or financial institution; stored encrypted.
+        unit:
+          type: string
+          enum: [ARS, UVA]
+        paid_installments:
+          type: integer
+          minimum: 0
+          default: 0
+        principal:
+          type: number
+          nullable: true
+          description: Original principal in the loan unit; required when paid_installments = 0.
+        term_total:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Total installments; required when paid_installments = 0.
+        first_due_date:
+          type: string
+          format: date
+          nullable: true
+          description: First installment due date; required when paid_installments = 0.
+        current_balance:
+          type: number
+          nullable: true
+          description: Current capital balance; required when paid_installments > 0.
+        remaining_installments:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: Pending installments; required when paid_installments > 0.
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+          description: Next due date; required when paid_installments > 0.
+        tna:
+          type: number
+          description: Annual nominal rate as a percentage (7.5 = 7.5%).
+        tea:
+          type: number
+          description: Annual effective rate as a percentage; validated against TNA.
+        fee_rate:
+          type: number
+          default: 0.0363
+          description: Prepayment fee rate; 0.0363 = 3% + IVA.
+        notes:
+          type: string
+          default: ''
+          description: Free-text notes; stored encrypted.
+
+    LoanUpdate:
+      type: object
+      properties:
+        entity:
+          type: string
+        current_balance:
+          type: number
+        term_total:
+          type: integer
+          minimum: 1
+        paid_installments:
+          type: integer
+          minimum: 0
+        next_due_date:
+          type: string
+          format: date
+        tna:
+          type: number
+        tea:
+          type: number
+        fee_rate:
+          type: number
+        notes:
+          type: string
+
+    LoanResponse:
+      type: object
+      required:
+        - id
+        - user_id
+        - user_name
+        - type
+        - entity
+        - unit
+        - principal
+        - current_balance
+        - current_balance_ars
+        - payment
+        - payment_ars
+        - tna
+        - tea
+        - term_total
+        - paid_installments
+        - remaining_installments
+        - start_date
+        - next_due_date
+        - status
+        - fee_rate
+        - uva_value
+        - uva_date
+        - created_at
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        user_name:
+          type: string
+        type:
+          type: string
+          enum: [hipotecario, prendario, personal]
+        entity:
+          type: string
+        unit:
+          type: string
+          enum: [ARS, UVA]
+        principal:
+          type: number
+          nullable: true
+        current_balance:
+          type: number
+          description: Current capital balance in the loan unit.
+        current_balance_ars:
+          type: number
+          nullable: true
+          description: Current balance in ARS for UVA loans; null for ARS loans or without a UVA rate.
+        payment:
+          type: number
+          description: Next installment amount in the loan unit.
+        payment_ars:
+          type: number
+          nullable: true
+          description: Next installment in ARS for UVA loans; null for ARS loans or without a UVA rate.
+        tna:
+          type: number
+        tea:
+          type: number
+        term_total:
+          type: integer
+        paid_installments:
+          type: integer
+        remaining_installments:
+          type: integer
+        start_date:
+          type: string
+          format: date
+        next_due_date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [active, paid_off, canceled]
+        fee_rate:
+          type: number
+        uva_value:
+          type: number
+          nullable: true
+        uva_date:
+          type: string
+          format: date
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    LoanInstallmentResponse:
+      type: object
+      required:
+        - id
+        - number
+        - due_date
+        - amount
+        - amount_ars
+        - capital
+        - interest
+        - balance
+        - status
+        - paid_at
+        - paid_amount
+      properties:
+        id:
+          type: integer
+        number:
+          type: integer
+        due_date:
+          type: string
+          format: date
+        amount:
+          type: number
+          description: Installment total in the loan unit.
+        amount_ars:
+          type: number
+          nullable: true
+          description: ARS estimate; null for UVA loans without a rate.
+        capital:
+          type: number
+        interest:
+          type: number
+        balance:
+          type: number
+        status:
+          type: string
+          enum: [pending, paid, canceled]
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_amount:
+          type: number
+          nullable: true
+
+    LoanScheduleResponse:
+      type: object
+      required: [loan_id, unit, uva_value, uva_date, installments]
+      properties:
+        loan_id:
+          type: integer
+        unit:
+          type: string
+          enum: [ARS, UVA]
+        uva_value:
+          type: number
+          nullable: true
+        uva_date:
+          type: string
+          format: date
+          nullable: true
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanInstallmentResponse'
+
+    LoanInstallmentPayRequest:
+      type: object
+      properties:
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Defaults to now.
+        paid_amount:
+          type: number
+          nullable: true
+          description: Defaults to the installment amount, in the loan unit.
+
+    LoanPrepaymentCreate:
+      type: object
+      required: [amount, unit]
+      properties:
+        amount:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: Amount imputed to capital; must not exceed the remaining balance.
+        unit:
+          type: string
+          enum: [ARS, UVA]
+          description: ARS loans accept only ARS; UVA loans accept ARS or UVA.
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: Defaults to today.
+        strategy:
+          type: string
+          enum: [reduce_installment]
+          default: reduce_installment
+        notes:
+          type: string
+          default: ''
+
+    LoanPrepayment:
+      type: object
+      required:
+        - id
+        - loan_id
+        - date
+        - amount
+        - amount_ars
+        - fee
+        - strategy
+        - notes
+        - created_at
+      properties:
+        id:
+          type: integer
+        loan_id:
+          type: integer
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+          description: Amount imputed to capital in the loan unit.
+        amount_ars:
+          type: number
+          nullable: true
+        fee:
+          type: number
+          description: Prepayment fee in ARS; zero when exempt.
+        strategy:
+          type: string
+          enum: [reduce_installment]
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    LoanPrepaymentResponse:
+      type: object
+      required: [loan, prepayment]
+      properties:
+        loan:
+          $ref: '#/components/schemas/LoanResponse'
+        prepayment:
+          $ref: '#/components/schemas/LoanPrepayment'
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanInstallmentResponse'
+
+    LoanCancelRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          default: ''
+
+    UvaRateResponse:
+      type: object
+      required: [date, value, source, fetched_at]
+      properties:
+        date:
+          type: string
+          format: date
+        value:
+          type: number
+        source:
+          type: string
+        fetched_at:
+          type: string
+          format: date-time
+
     InviteRequest:
       properties:
         invite_code:
