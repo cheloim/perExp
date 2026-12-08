@@ -51,6 +51,7 @@ def mark_report_pending(report: MonthlyReport) -> None:
     report.generated_at = None
     report.created_at = datetime.utcnow()
 
+
 LOAN_TYPE_LABELS = {
     "hipotecario": "Hipotecario",
     "prendario": "Prendario",
