@@ -1490,13 +1490,13 @@
             <div class="phone-block">
               <div class="phone-label"><span>Dashboard · 390 px</span><a href="?screen=dashboard&amp;capture=1">Abrir</a></div>
               <div class="phone-frame">
-                <iframe data-src="?screen=dashboard&amp;capture=1" title="Dashboard en 390 píxeles" loading="lazy"></iframe>
+                <iframe data-mobile-frame title="Dashboard en 390 píxeles" loading="lazy"></iframe>
               </div>
             </div>
             <div class="phone-block">
               <div class="phone-label"><span>Categorías B · 390 px</span><a href="?screen=categories-b&amp;capture=1">Abrir</a></div>
               <div class="phone-frame">
-                <iframe data-src="?screen=categories-b&amp;capture=1" title="Categorías B en 390 píxeles" loading="lazy"></iframe>
+                <iframe data-mobile-frame title="Categorías B en 390 píxeles" loading="lazy"></iframe>
               </div>
             </div>
           </div>
@@ -1575,8 +1575,14 @@
         // está activa; si no, cada iframe volvería a cargar el documento con
         // su propio showcase y se anidarían.
         if (currentScreen === "mobile") {
-          document.querySelectorAll("iframe[data-src]").forEach((frame) => {
-            frame.src = frame.getAttribute("data-src");
+          // Lista blanca: nunca copiamos un atributo del DOM a un src. El
+          // orden coincide con los dos frames del showcase mobile.
+          const mobileFrameSources = [
+            "?screen=dashboard&capture=1",
+            "?screen=categories-b&capture=1",
+          ];
+          document.querySelectorAll("iframe[data-mobile-frame]").forEach((frame, index) => {
+            frame.src = mobileFrameSources[index] ?? "";
           });
         }
 
