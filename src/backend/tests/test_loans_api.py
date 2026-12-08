@@ -341,6 +341,35 @@ def test_uva_response_uses_cached_rate(db, test_user):
     )
 
 
+def test_started_uva_loan_keeps_original_and_current_balance_in_uva(db, test_user):
+    db.query(UvaRate).delete()
+    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
+    db.flush()
+    client = _client(db, test_user)
+
+    response = client.post(
+        "/loans",
+        json={
+            "type": "hipotecario",
+            "entity": "Banco Nación",
+            "unit": "UVA",
+            "paid_installments": 12,
+            "principal": "35000",
+            "current_balance": "34214.88",
+            "remaining_installments": 228,
+            "next_due_date": "2026-12-10",
+            "tna": "7.5",
+            "tea": str(expected_tea(Decimal("7.5"))),
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["principal"] == 35000.0
+    assert body["current_balance"] == 34214.88
+    assert body["current_balance_ars"] == pytest.approx(68429760.0)
+
+
 def test_loan_encrypts_entity_and_notes(db, test_user):
     client = _client(db, test_user)
     loan_id = _loan_id(

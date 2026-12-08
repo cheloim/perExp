@@ -92,7 +92,9 @@ describe("LoansPage query states", () => {
     fireEvent.change(screen.getByLabelText("Entidad"), {
       target: { value: "Banco Galicia" },
     });
-    fireEvent.change(screen.getByLabelText(/Monto original/), { target: { value: "1000000" } });
+    fireEvent.change(screen.getByLabelText(/Deuda original \(ARS\)/), {
+      target: { value: "1000000" },
+    });
     fireEvent.change(screen.getByLabelText(/Plazo \(meses\)/), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText(/Primer vencimiento/), {
       target: { value: "2027-01-10" },
