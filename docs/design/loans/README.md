@@ -6,8 +6,10 @@ ficticios.
 
 ## Archivos
 
-- `loans-left-panel-blur.png`: captura del panel izquierdo (sidebar + lista de créditos) con
-  el modal abierto y el fondo difuminado.
+- `loans-left-panel.png`: captura del panel izquierdo (sidebar + lista de créditos) sin el
+  modal, para ver la jerarquía y las cards con claridad.
+- `loans-left-panel-blur.png`: captura del panel izquierdo con el modal abierto y el fondo
+  difuminado.
 - `loans-ui-mockup.html`: mockup navegable completo. Se abre directo en el navegador; no
   necesita servidor ni dependencias.
 
