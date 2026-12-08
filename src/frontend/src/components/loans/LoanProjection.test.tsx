@@ -31,4 +31,27 @@ describe("LoanProjection", () => {
     expect(screen.getByText(/Con adelanto mensual de 100,00 UVA/)).toBeInTheDocument();
     expect(screen.getByText("Saldo (UVA)")).toBeInTheDocument();
   });
+
+  it("ignores paid installments in the baseline and interest savings", () => {
+    const loan = makeLoan();
+    const schedule = makeSchedule(loan);
+    const paid = {
+      ...schedule.installments[0],
+      id: 9999,
+      number: 1,
+      status: "paid" as const,
+      interest: 9_999_999,
+      capital: 0,
+      amount: 9_999_999,
+      balance: loan.current_balance,
+    };
+    const withPaid = { ...schedule, installments: [paid, ...schedule.installments] };
+
+    const first = render(<LoanProjection loan={loan} schedule={schedule} />);
+    const baseSavings = screen.getByText("Ahorro de intereses").parentElement?.textContent;
+    first.unmount();
+
+    render(<LoanProjection loan={loan} schedule={withPaid} />);
+    expect(screen.getByText("Ahorro de intereses").parentElement?.textContent).toBe(baseSavings);
+  });
 });

@@ -43,14 +43,21 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
     setExtra(Math.max(step, roundToStep(loan.payment * 0.35, step)));
   }, [loan.id, loan.payment, step]);
 
-  const baseline = useMemo(() => baselineSeries(loan, schedule?.installments), [loan, schedule]);
+  const futureInstallments = useMemo(
+    () => schedule?.installments?.filter((installment) => installment.status === "pending") ?? [],
+    [schedule],
+  );
+  const baseline = useMemo(
+    () => baselineSeries(loan, futureInstallments),
+    [loan, futureInstallments],
+  );
   const accelerated = useMemo(() => simulateProjection(loan, extra), [loan, extra]);
   const baselineInterest = useMemo(() => {
-    if (schedule?.installments?.length) {
-      return schedule.installments.reduce((sum, installment) => sum + installment.interest, 0);
+    if (futureInstallments.length) {
+      return futureInstallments.reduce((sum, installment) => sum + installment.interest, 0);
     }
     return remainingInterest(loan.current_balance, loan.tna, loan.remaining_installments);
-  }, [loan, schedule]);
+  }, [futureInstallments, loan]);
 
   const savings = Math.max(0, baselineInterest - accelerated.totalInterest);
   const monthsSaved = Math.max(0, loan.term_total - accelerated.payoff);
