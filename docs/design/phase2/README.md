@@ -42,7 +42,9 @@ full-page mobile baja la barra fija al final) y `&rail=1` (sidebar en rail de 64
 | **ChartCard único cross-site** | Aprobado. Aplica a cards con plot/leyenda; no a tablas, listas sin gráfico ni KPIs sueltos. Documentado en `docs/Design-System.md`. |
 | **Categorías B** (barras horizontales + detalle) | Aprobada. A queda como referencia histórica, sin borrar. |
 | **Dashboard** propuesto | Aprobado después de fase 1: sin KPIs de Inversiones/Créditos, título “Dashboard”, cards principales **6/6** y gráficos unificados. El total no se repite dentro de la dona: el KPI ya lo muestra. |
-| **Escala mobile** | Aprobada y aplicada: headers de página, headers de card y leyendas con los mismos tamaños en todas las pantallas. `h1` 24 px, card 15 px, leyenda 12/14 px. |
+| **KPI / summary unificado** | Aprobado: una sola barra de 4 celdas en Dashboard, Categorías, Presupuesto, Programados e Inversiones. No hay cards KPI separadas en una pantalla y summary bar en otra. |
+| **Tema claro/oscuro** | Aprobada la reubicación: botón en el header del sidebar (desktop) y en el header mobile, junto a Notificaciones; sale del UserPanel. El mock es claro; el toggle real sigue en `ThemeContext`. |
+| **Escala mobile** | Aprobada y aplicada: headers de página, headers de card y leyendas con los mismos tamaños en todas las pantallas. `h1` 24 px, card 15 px, leyenda 12/14 px. El chip de estado va en línea propia y la barra período/acciones usa 44 px; la acción secundaria/primaria ocupa una fila completa. |
 | **Paleta y proporciones** | Aprobado el feedback: paleta GNOME 50 atenuada, Dashboard y todas las filas de dos cards en 6/6. En producción, BudgetPage debe migrar su `h1` de `adw-title-2` (20 px) al mismo header de 24 px mobile que el resto; **pendiente de implementación**. |
 | **Sidebar** | Alineado con #711: Reportes vive en **Herramientas**, junto a Aviso/Asistente/Importar/Guía. La primera versión del mock lo tenía en Principal; corregido. |
 | **Gastos y Clasificación** | Cambio menor, sin rediseño estructural. No son ChartCards. |
@@ -117,6 +119,10 @@ La especificación completa está en `docs/Design-System.md` § ChartCard. En co
 - **Sin total duplicado**: si un KPI, summary o header ya muestra el total, la dona no lo
   repite en el centro. El centro de una dona sólo se usa para un dato que no esté en otra
   parte de la pantalla.
+- **KPI/summary único**: la barra de 4 celdas es el único patrón de KPIs. En mobile se
+  apila 2×2; no se mezcla con cards KPI separadas.
+- **Tema**: el control claro/oscuro vive en el header del sidebar (desktop) y en el header
+  mobile, a un clic. No se duplica dentro de `UserPanel`.
 - **No aplica** a tablas/listas sin plot, KPIs sueltos, formularios, modales ni paneles
   laterales. Una barra de progreso o un sparkline decorativo no convierten una card en
   ChartCard.

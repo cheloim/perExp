@@ -97,6 +97,22 @@ indicados.
   `docs/design/phase2/styles.css` (`--type-*`) y la verifica a 1440 y 390. Todas las filas
   de dos cards usan 6/6; no se usa 7/5 en el mock.
 
+### Resumen de KPIs (cross-site)
+
+Todas las pantallas con indicadores usan la misma **summary bar** de cuatro celdas, no
+cards KPI separadas. Desktop: cuatro columnas; mobile: 2×2. La etiqueta va en 12 px
+uppercase, el valor en 20 px desktop / 17 px mobile y la metadata en 12 px. Las celdas
+pueden ser enlaces, pero conservan la misma superficie y separadores. No se repite el
+mismo total en otro componente de la misma pantalla.
+
+### Tema claro/oscuro
+
+El control vive en el **header del sidebar** (desktop), junto al pin, y en el **header
+mobile**, junto a Notificaciones. Es un botón de un clic, con ícono sol/luna y
+`aria-label`/`title`; no se esconde dentro de `UserPanel` ni se duplica en cada pantalla.
+El mock lo muestra en su ubicación propuesta; la implementación de producción debe
+mantener `ThemeContext` como única fuente de estado.
+
 ### Estados de presupuesto
 
 Los cuatro cortes se distinguen **sin color**: cada uno tiene etiqueta, ícono y color.
@@ -275,6 +291,7 @@ hasta entonces no reemplaza los tokens de producción. Los textos siguen usando
 | --------------------- | ----------------------------------------- | ---------------------------------------------------------- |
 | Grilla                | 6/6 en todas las filas de dos cards | Una columna                                                |
 | Header de card        | Título + contexto a la izquierda; acciones a la derecha | Puede envolver; acciones en una fila propia si no entran |
+| Header mobile         | —                                         | Chip de estado en línea propia; barra período/acciones de 44 px y acción principal/secundaria en fila completa |
 | Plot                  | 180–220 px                                | 160–180 px                                                 |
 | Leyenda               | Al costado o footer                       | Debajo del plot, ancho completo                            |
 | Acciones              | 32–40 px                                  | 44 px mínimos                                              |

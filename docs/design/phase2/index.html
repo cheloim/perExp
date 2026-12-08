@@ -74,6 +74,13 @@
         <path d="M9 3h6l-1 6 4 4v2H6v-2l4-4Z" />
         <path d="M12 15v6" />
       </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19" />
+      </symbol>
       <symbol id="i-chevron-left" viewBox="0 0 24 24">
         <path d="m15 5-7 7 7 7" />
       </symbol>
@@ -195,6 +202,15 @@
             </span>
           </div>
           <button
+            class="icon-btn theme-btn"
+            type="button"
+            data-theme-toggle
+            aria-label="Cambiar a tema oscuro"
+            title="Cambiar a tema oscuro"
+          >
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-moon"></use></svg>
+          </button>
+          <button
             class="icon-btn pin-btn"
             type="button"
             data-rail-toggle
@@ -289,6 +305,9 @@
           <span class="mobile-brand-name">Oikonomia</span>
         </a>
         <div class="mobile-actions">
+          <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">
+            <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg>
+          </button>
           <button class="icon-btn" type="button" aria-label="Notificaciones, 3 sin leer" title="Notificaciones">
             <svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg>
             <span class="mobile-badge" aria-hidden="true">3</span>
@@ -406,26 +425,26 @@
                 </div>
               </header>
 
-              <section class="kpi-grid" aria-label="Indicadores del mes">
-                <div class="card kpi">
-                  <span class="kpi-label">Total gastado</span>
-                  <span class="kpi-value">$ 1.842.500</span>
-                  <span class="kpi-meta">128 movimientos</span>
+              <section class="card summary-bar" aria-label="Resumen del mes">
+                <div class="summary-cell">
+                  <span class="summary-label">Total gastado</span>
+                  <span class="summary-value">$ 1.842.500</span>
+                  <span class="summary-meta">128 movimientos</span>
                 </div>
-                <div class="card kpi">
-                  <span class="kpi-label">Deuda tarjetas</span>
-                  <span class="kpi-value">$ 486.200</span>
-                  <span class="kpi-meta">9 cuotas pendientes</span>
+                <div class="summary-cell">
+                  <span class="summary-label">Deuda tarjetas</span>
+                  <span class="summary-value">$ 486.200</span>
+                  <span class="summary-meta">9 cuotas pendientes</span>
                 </div>
-                <div class="card kpi">
-                  <span class="kpi-label">Cuotas este mes</span>
-                  <span class="kpi-value">$ 312.400</span>
-                  <span class="kpi-meta">6 cuotas · 2 en U$S</span>
+                <div class="summary-cell">
+                  <span class="summary-label">Cuotas este mes</span>
+                  <span class="summary-value">$ 312.400</span>
+                  <span class="summary-meta">6 cuotas · 2 en U$S</span>
                 </div>
-                <div class="card kpi">
-                  <span class="kpi-label">vs mes anterior</span>
-                  <span class="kpi-value text-danger">↑ 8,4%</span>
-                  <span class="kpi-meta">vs octubre</span>
+                <div class="summary-cell">
+                  <span class="summary-label">vs mes anterior</span>
+                  <span class="summary-value text-danger">↑ 8,4%</span>
+                  <span class="summary-meta">vs octubre</span>
                 </div>
               </section>
 

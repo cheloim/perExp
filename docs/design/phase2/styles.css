@@ -565,8 +565,18 @@ body.capture .sidebar {
   color: var(--primary-text);
 }
 
-.pin-btn {
+.pin-btn,
+.theme-btn {
   color: var(--primary-text);
+}
+
+.theme-btn {
+  color: var(--text-2);
+}
+
+.theme-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 .pin-btn:hover {
@@ -1113,50 +1123,6 @@ body.capture .sidebar {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
-}
-
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 24px;
-}
-
-.kpi {
-  padding: 16px 18px;
-}
-
-.kpi-label {
-  display: block;
-  overflow: hidden;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.kpi-value {
-  display: block;
-  margin-top: 6px;
-  color: var(--text);
-  font-size: 23px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.kpi-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 5px;
-  margin-top: 6px;
-  color: var(--text-3);
-  font-size: 12px;
 }
 
 .summary-bar {
@@ -3324,10 +3290,6 @@ body.capture .sidebar {
 }
 
 @media (max-width: 1023px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .audit-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3395,12 +3357,39 @@ body.capture .sidebar {
   }
 
   .page-sub {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
     font-size: var(--type-page-subtitle-mobile);
   }
 
   .page-actions {
     width: 100%;
-    justify-content: space-between;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  /* Mobile: una sola barra de período/acciones, con altura táctil común. */
+  .page-actions .period-nav {
+    height: 44px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .page-actions .period-nav span {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .page-actions .btn,
+  .page-actions .icon-btn,
+  .page-actions .help-btn {
+    min-height: 44px;
+  }
+
+  .page-actions .icon-btn {
+    width: 44px;
+    height: 44px;
   }
 
   /* La acción primaria de página ocupa su propia fila en mobile. */
@@ -3408,36 +3397,13 @@ body.capture .sidebar {
     flex: 1 0 100%;
   }
 
-  .help-btn {
-    width: 44px;
-    height: 44px;
+  /* Exportar/acción secundaria también ocupa su fila, igual que el primary. */
+  .page-actions .period-nav + .btn-secondary {
+    flex: 1 0 100%;
   }
 
-  .period-nav {
-    flex: 1;
-  }
-
-  .period-nav span {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .kpi-grid {
-    gap: 12px;
-    margin-top: 18px;
-  }
-
-  .kpi {
-    padding: 13px 14px;
-  }
-
-  .kpi-label {
-    font-size: 12px;
-    letter-spacing: 0.04em;
-  }
-
-  .kpi-value {
-    font-size: 19px;
+  .page-actions > .btn:only-child {
+    flex: 1 0 100%;
   }
 
   .summary-bar {
