@@ -137,7 +137,7 @@ export default function ReportsPage() {
         <button
           type="button"
           onClick={() => setShowGenerateModal(true)}
-          className="gnome-btn-primary-round text-sm"
+          className="gnome-btn-primary-strong rounded-full text-sm"
         >
           <span aria-hidden="true" className="text-base leading-none">
             +
@@ -169,15 +169,17 @@ export default function ReportsPage() {
           <SkeletonCard lines={2} />
         </div>
       ) : reports.length === 0 ? (
-        <div className="card p-2">
-          <EmptyState
-            variant="illustration"
-            icon="chart-bar"
-            title="Todavía no hay reportes"
-            description="El primero se genera solo al cierre del mes. También podés pedir uno de los últimos doce meses."
-            action={{ label: "Generar reporte", onClick: () => setShowGenerateModal(true) }}
-          />
-        </div>
+        !isError && (
+          <div className="card p-2">
+            <EmptyState
+              variant="illustration"
+              icon="chart-bar"
+              title="Todavía no hay reportes"
+              description="El primero se genera solo al cierre del mes. También podés pedir uno de los últimos doce meses."
+              action={{ label: "Generar reporte", onClick: () => setShowGenerateModal(true) }}
+            />
+          </div>
+        )
       ) : (
         <div className="space-y-3">
           {hasFailed && (
@@ -226,7 +228,7 @@ export default function ReportsPage() {
                       </span>
                     )}
                     {isPending && (
-                      <span className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-medium text-[var(--color-primary-strong)]">
+                      <span className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-medium text-[var(--text-primary)]">
                         Generando
                       </span>
                     )}
@@ -255,7 +257,7 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => downloadReportPdf(report.month)}
-                    className="gnome-btn-primary text-sm"
+                    className="gnome-btn-primary-strong text-sm"
                   >
                     Descargar
                   </button>
@@ -272,7 +274,7 @@ export default function ReportsPage() {
                       generateMut.mutate(report.month);
                     }}
                     disabled={generateMut.isPending}
-                    className="gnome-btn-primary text-sm disabled:opacity-60"
+                    className="gnome-btn-primary-strong text-sm disabled:opacity-60"
                   >
                     {isRetrying ? "Reintentando..." : "Reintentar"}
                   </button>

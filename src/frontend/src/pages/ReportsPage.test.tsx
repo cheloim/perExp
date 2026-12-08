@@ -65,6 +65,19 @@ describe("ReportsPage", () => {
     expect(h.generateMonthlyReport.mock.calls[0]?.[0]).toBe("2026-09");
   });
 
+  it("does not show the empty state when the request fails", async () => {
+    h.getMonthlyReports.mockRejectedValue(new Error("network"));
+
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        "No pudimos cargar tus reportes. Revisá tu conexión y volvé a intentar.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Todavía no hay reportes")).not.toBeInTheDocument();
+  });
+
   it("downloads a ready report", async () => {
     h.getMonthlyReports.mockResolvedValue({
       reports: [
