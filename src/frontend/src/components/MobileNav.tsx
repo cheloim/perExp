@@ -29,7 +29,7 @@ export default function MobileNav({ tabs, showMore, onToggleMore }: MobileNavPro
 
   return (
     <nav
-      className="md:hidden border-t border-[var(--border-color)] bg-sidebar flex items-center justify-around pb-safe pt-1 z-40 fixed inset-x-0 bottom-0 translate-y-[var(--browser-bottom-inset)]"
+      className="md:hidden border-t border-[var(--border-color)] bg-sidebar flex items-stretch justify-around pb-safe pt-1 z-40 fixed inset-x-0 bottom-0 translate-y-[var(--browser-bottom-inset)]"
       role="navigation"
       aria-label="Navegación inferior"
     >
@@ -40,28 +40,46 @@ export default function MobileNav({ tabs, showMore, onToggleMore }: MobileNavPro
           end={tab.exact}
           aria-label={tab.label}
           className={({ isActive }) => `
-            flex flex-col items-center gap-1 p-2 min-w-[64px] text-xs font-medium transition-colors
-            ${isActive ? "text-primary" : "text-[var(--color-sidebar-icon)]"}
+            flex min-h-11 min-w-[64px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 text-xs font-medium transition-colors
+            ${isActive ? "text-[var(--color-primary-strong)]" : "text-[var(--color-sidebar-icon)]"}
           `}
         >
-          <span className="w-5 h-5 mb-0.5">
-            {sidebarIcons[tab.icon as keyof typeof sidebarIcons]}
-          </span>
-          <span className="truncate w-full text-center">{tab.label.split(" ")[0]}</span>
+          {({ isActive }) => (
+            <>
+              <span
+                className={`flex h-7 w-10 items-center justify-center rounded-full transition-colors ${
+                  isActive ? "bg-[var(--color-primary)]/10" : ""
+                }`}
+              >
+                <span className="flex h-5 w-5 items-center justify-center">
+                  {sidebarIcons[tab.icon as keyof typeof sidebarIcons]}
+                </span>
+              </span>
+              <span className="w-full truncate text-center">{tab.label.split(" ")[0]}</span>
+            </>
+          )}
         </NavLink>
       ))}
 
       {/* "Más" button — GNOME HIG: accessible overflow menu */}
-      <div className="relative" ref={menuRef}>
+      <div className="relative flex flex-1 justify-center" ref={menuRef}>
         <button
           onClick={() => onToggleMore(!showMore)}
           aria-expanded={showMore}
           aria-haspopup="menu"
           aria-label="Más opciones de navegación"
-          className="flex flex-col items-center gap-1 p-2 min-w-[64px] text-xs font-medium transition-colors text-[var(--color-sidebar-icon)]"
+          className={`flex min-h-11 min-w-[64px] flex-1 flex-col items-center justify-center gap-0.5 px-1 py-1 text-xs font-medium transition-colors ${
+            showMore ? "text-[var(--color-primary-strong)]" : "text-[var(--color-sidebar-icon)]"
+          }`}
         >
-          <span className="w-5 h-5 mb-0.5">{sidebarIcons.more}</span>
-          <span className="truncate w-full text-center">Más</span>
+          <span
+            className={`flex h-7 w-10 items-center justify-center rounded-full transition-colors ${
+              showMore ? "bg-[var(--color-primary)]/10" : ""
+            }`}
+          >
+            <span className="flex h-5 w-5 items-center justify-center">{sidebarIcons.more}</span>
+          </span>
+          <span className="w-full truncate text-center">Más</span>
         </button>
 
         {showMore && (
@@ -72,7 +90,7 @@ export default function MobileNav({ tabs, showMore, onToggleMore }: MobileNavPro
               aria-hidden="true"
             />
             <div
-              className="absolute bottom-full right-2 mb-2 bg-[var(--color-surface)] border border-[var(--border-color)] rounded-lg shadow-lg py-2 min-w-[180px] z-40"
+              className="absolute bottom-full right-2 mb-2 bg-[var(--color-surface)] border border-[var(--border-color)] rounded-lg shadow-lg py-2 min-w-[200px] z-40"
               role="menu"
               aria-label="Menú de navegación adicional"
             >
@@ -84,15 +102,16 @@ export default function MobileNav({ tabs, showMore, onToggleMore }: MobileNavPro
                   role="menuitem"
                   onClick={() => onToggleMore(false)}
                   className={({ isActive }) => `
-                    flex items-center gap-3 px-4 py-2.5 text-sm transition-colors
+                    flex min-h-11 items-center gap-3 px-4 py-2 text-sm transition-colors
+                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40
                     ${
                       isActive
-                        ? "text-primary bg-primary/5"
+                        ? "bg-[var(--color-primary)]/10 font-semibold text-[var(--color-primary-strong)]"
                         : "text-[var(--text-primary)] hover:bg-[var(--color-base-alt)]"
                     }
                   `}
                 >
-                  <span className="w-5 h-5">
+                  <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center">
                     {sidebarIcons[tab.icon as keyof typeof sidebarIcons]}
                   </span>
                   <span>{tab.label}</span>
