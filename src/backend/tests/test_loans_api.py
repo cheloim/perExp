@@ -121,12 +121,17 @@ def test_started_loan_maps_paid_and_remaining_installments(db, test_user):
     assert body["remaining_installments"] == 228
     assert body["start_date"] == "2025-11-10"
 
+    db.query(UvaRate).delete()
+    db.add(UvaRate(date=date(2026, 12, 5), value=Decimal("2229.300000"), source="BCRA"))
+    db.flush()
     schedule = client.get(f"/loans/{body['id']}/schedule").json()
     numbers = [row["number"] for row in schedule["installments"]]
     assert numbers[0] == 13
     assert numbers[-1] == 240
-    assert schedule["uva_value"] is None
-    assert schedule["installments"][0]["amount_ars"] is None
+    assert schedule["uva_value"] == 2229.3
+    assert schedule["installments"][0]["amount_ars"] == pytest.approx(
+        schedule["installments"][0]["amount"] * 2229.3
+    )
 
 
 def test_inconsistent_tna_tea_is_rejected(db, test_user):

@@ -16,6 +16,7 @@ import requests
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 
+from app.database import SessionLocal
 from app.models import Loan, LoanInstallment, LoanPrepayment, User, UvaRate
 from app.schemas.loans import (
     LoanCancelRequest,
@@ -685,3 +686,43 @@ def refresh_uva_rate(db: Session) -> UvaRate | None:
     db.commit()
     db.refresh(row)
     return row
+
+
+def refresh_uva_now(db: Session) -> tuple[UvaRate | None, bool]:
+    """Admin/manual refresh. Returns the row and whether BCRA answered."""
+    fetched = fetch_bcra_uva()
+    if fetched is None:
+        return get_cached_uva_rate(db), False
+    row = save_uva_rate(db, fetched)
+    db.commit()
+    db.refresh(row)
+    return row, True
+
+
+def ensure_uva_rate_cached(db: Session | None = None) -> None:
+    """Populate the UVA cache once when the app starts with an empty table.
+
+    The monthly task keeps it fresh afterwards. This bootstrap is what makes a
+    fresh deploy show ARS valuations immediately instead of waiting for day 1.
+    """
+    owns_session = db is None
+    session = db or SessionLocal()
+    try:
+        if get_cached_uva_rate(session) is not None:
+            return
+        fetched = fetch_bcra_uva()
+        if fetched is None:
+            logger.warning("UVA bootstrap: BCRA did not return a value")
+            return
+        save_uva_rate(session, fetched)
+        if owns_session:
+            session.commit()
+        else:
+            session.flush()
+    except Exception as exc:
+        logger.warning("UVA bootstrap failed: %s", exc)
+        if owns_session:
+            session.rollback()
+    finally:
+        if owns_session:
+            session.close()
