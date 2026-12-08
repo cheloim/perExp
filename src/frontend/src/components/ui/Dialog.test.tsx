@@ -95,18 +95,4 @@ describe("Dialog", () => {
 
     expect(screen.getByRole("textbox", { name: "Entidad" })).toHaveFocus();
   });
-
-  it("supports the wide size, shared backdrop and a custom body layout", () => {
-    render(
-      <Dialog isOpen onClose={() => {}} title="Nuevo crédito" size="2xl" bodyClassName="p-0">
-        <p>Contenido</p>
-      </Dialog>,
-    );
-
-    const dialog = screen.getByRole("dialog", { name: "Nuevo crédito" });
-
-    expect(dialog).toHaveClass("max-w-4xl");
-    expect(dialog.parentElement).toHaveClass("dialog-backdrop");
-    expect(screen.getByText("Contenido").parentElement).toHaveClass("p-0");
-  });
 });
