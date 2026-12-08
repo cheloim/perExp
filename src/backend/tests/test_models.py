@@ -183,13 +183,13 @@ class TestRelationshipResolution:
 
 
 class TestTableCount:
-    """Verify all 29 tables are registered after models split."""
+    """Verify all 34 tables are registered after models split."""
 
     def test_all_tables_registered(self):
         from app.database import Base
 
         tables = set(Base.metadata.tables.keys())
-        expected_count = 30
+        expected_count = 34
         assert len(tables) == expected_count, (
             f"Expected {expected_count} tables, got {len(tables)}: {sorted(tables)}"
         )
@@ -206,6 +206,10 @@ class TestTableCount:
             "categories",
             "notifications",
             "fx_rates",
+            "loans",
+            "loan_installments",
+            "loan_prepayments",
+            "uva_rates",
         ]
         tables = set(Base.metadata.tables.keys())
         for table in critical:
