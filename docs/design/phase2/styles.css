@@ -91,6 +91,17 @@ html[data-font="inter"] {
     "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+html[data-font="cantarell"] {
+  --font-sans:
+    "Cantarell", "Inter", "Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html[data-font="source-sans"] {
+  --font-sans:
+    "Source Sans 3", "Source Sans Pro", "Inter", "Cantarell", "Ubuntu", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+}
+
 *,
 *::before,
 *::after {

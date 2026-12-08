@@ -65,6 +65,28 @@ código; también se puede fijar con `?font=inter`.
 - Antes el mock declaraba Inter pero no la cargaba; en Linux caía en Cantarell. El switch
   ahora hace explícito qué fuente se está mirando.
 
+### Fuentes comparadas en el mock
+
+El switch del viewer permite comparar cuatro familias. La muestra mide el texto
+“Mensual 2026” a 100 px; el número es sólo una referencia de ancho, no de calidad.
+
+| Fuente | Muestra 100 px | Perfil | A favor | En contra | Veredicto |
+| --- | ---: | --- | --- | --- | --- |
+| **Inter** | 674 | Sans de UI, x-height alto, neutra | Excelente a 12–14 px, `tnum`, ya cargada en producción, cross-platform | Menos “GNOME”; puede sentirse genérica | **Recomendada para producción** |
+| **Source Sans 3** | 570 | Humanista compacta, profesional | Más contenido por fila, clara, buena para tablas densas, OFL | Más compacta: a 12 px se percibe un poco más chica; hay que cargarla/self-hostear | **Mejor alternativa** si se busca densidad y un tono más humanista |
+| **Adwaita Sans** | 678 | Humanista, GNOME 50 | Cohesión total con GNOME/Adwaita, buena en español | Necesita self-host/fallback; algo más ancha; no es universal | **Recomendada sólo si el producto será GNOME-first** |
+| **Cantarell** | 624 | Humanista, GNOME clásico | Cálida, reconocible, disponible en el sistema | Menos precisa en tablas y números pequeños; menos pesos; no es una mejora para datos densos | **No la elegiría para este sitio** |
+
+- Las cuatro mantienen **dígitos tabulares**: `1.111` y `8.888` miden lo mismo con
+  `font-variant-numeric: tabular-nums`; `1.234,56` y `8.765,43` también.
+- Las cuatro cubren español, acentos y signos de moneda; la diferencia es óptica, no de
+  cobertura.
+- **Recomendación**: mantener **Inter** en producción. Es la opción más segura para un
+  dashboard financiero denso, ya está cargada y no introduce una migración. Si se quiere
+  un cambio visible, **Source Sans 3** es la alternativa que mejor combina simple,
+  profesional y compacta. **Adwaita Sans** queda como apuesta GNOME-first; **Cantarell** no
+  la recomiendo para tablas.
+
 ## Escala única (desktop / mobile)
 
 Se aplica desde `styles.css` con las variables `--type-*`; ninguna pantalla sobreescribe
