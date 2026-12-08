@@ -52,6 +52,7 @@ from app.routers import (
     health,
     import_jobs,
     investments,
+    loans,
     mfa,
     notifications,
     recurring,
@@ -169,6 +170,8 @@ app = FastAPI(
         {"name": "card-closings", "description": "Card billing period closing/due dates"},
         {"name": "expenses", "description": "Expense CRUD, bulk operations, filtering"},
         {"name": "investments", "description": "Investment portfolio tracking (IOL/PPI)"},
+        {"name": "loans", "description": "Mortgage, auto and personal loans with amortization"},
+        {"name": "uva", "description": "UVA index rate from BCRA"},
         {"name": "fx", "description": "USD/ARS exchange rate resolution"},
         {"name": "import-jobs", "description": "PDF/CSV/XLSX bank statement import pipeline"},
         {"name": "dashboard", "description": "Dashboard summaries, charts, and reports"},
@@ -226,6 +229,8 @@ app.include_router(categories.router)
 app.include_router(card_closings.router)
 app.include_router(expenses.router)
 app.include_router(investments.router)
+app.include_router(loans.router)
+app.include_router(loans.uva_router)
 app.include_router(fx.router)
 app.include_router(import_jobs.router)
 app.include_router(dashboard.router)

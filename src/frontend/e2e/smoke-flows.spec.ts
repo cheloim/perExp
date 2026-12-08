@@ -192,7 +192,7 @@ test.describe("critical flows smoke", () => {
 
     await page.goto("/import-jobs/7");
     await expect(page.getByText("Supermercado Coto")).toBeVisible();
-    await page.getByRole("button", { name: "Importar", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Importar", exact: true }).click();
 
     await expect(page.getByText("Importación completada")).toBeVisible();
     await expect(page.getByText("Importados")).toBeVisible();

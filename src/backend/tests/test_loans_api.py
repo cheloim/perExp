@@ -1,0 +1,351 @@
+"""Integration tests for the loans HTTP API and its access rules."""
+
+import os
+from datetime import date
+from decimal import Decimal
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-ci-that-is-at-least-32-chars")
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Group, GroupMember, Loan, User, UvaRate
+from app.schemas.loans import expected_tea
+from app.services.auth import get_current_user, get_password_hash
+from main import app
+
+
+def _user(db: Session, email: str, name: str = "Loan Tester") -> User:
+    user = User(
+        email=email,
+        full_name=name,
+        hashed_password=get_password_hash("testpassword"),
+        email_verified=True,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _client(db: Session, user: User) -> TestClient:
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_current_user] = lambda: user
+    return TestClient(app)
+
+
+def _payload(**overrides) -> dict:
+    payload = {
+        "type": "personal",
+        "entity": "Banco Test",
+        "unit": "ARS",
+        "principal": "1000000",
+        "term_total": 12,
+        "first_due_date": "2026-01-10",
+        "tna": "0",
+        "tea": "0",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _loan_id(response) -> int:
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+@pytest.fixture(autouse=True)
+def _clear_overrides():
+    yield
+    app.dependency_overrides.clear()
+
+
+def test_endpoints_require_authentication(db):
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+
+    assert client.get("/loans").status_code == 401
+    assert client.get("/uva/rate").status_code == 401
+
+
+def test_create_read_list_and_schedule(db, test_user):
+    client = _client(db, test_user)
+    created = client.post("/loans", json=_payload())
+    loan_id = _loan_id(created)
+    body = created.json()
+
+    assert body["user_name"] == "Test, User"
+    assert body["entity"] == "Banco Test"
+    assert body["status"] == "active"
+    assert body["current_balance"] == 1000000.0
+    assert body["payment"] == pytest.approx(83333.33)
+    assert body["remaining_installments"] == 12
+
+    listed = client.get("/loans")
+    assert listed.status_code == 200
+    assert [row["id"] for row in listed.json()] == [loan_id]
+
+    detail = client.get(f"/loans/{loan_id}")
+    assert detail.status_code == 200
+    assert detail.json()["id"] == loan_id
+
+    schedule = client.get(f"/loans/{loan_id}/schedule")
+    assert schedule.status_code == 200
+    rows = schedule.json()["installments"]
+    assert [row["number"] for row in rows] == list(range(1, 13))
+    assert rows[0]["amount_ars"] == pytest.approx(rows[0]["amount"])
+
+
+def test_started_loan_maps_paid_and_remaining_installments(db, test_user):
+    client = _client(db, test_user)
+    response = client.post(
+        "/loans",
+        json={
+            "type": "hipotecario",
+            "entity": "Banco Nación",
+            "unit": "UVA",
+            "paid_installments": 12,
+            "current_balance": "34214.88",
+            "remaining_installments": 228,
+            "next_due_date": "2026-12-10",
+            "tna": "7.5",
+            "tea": str(expected_tea(Decimal("7.5"))),
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["term_total"] == 240
+    assert body["paid_installments"] == 12
+    assert body["remaining_installments"] == 228
+    assert body["start_date"] == "2025-11-10"
+
+    schedule = client.get(f"/loans/{body['id']}/schedule").json()
+    numbers = [row["number"] for row in schedule["installments"]]
+    assert numbers[0] == 13
+    assert numbers[-1] == 240
+    assert schedule["uva_value"] is None
+    assert schedule["installments"][0]["amount_ars"] is None
+
+
+def test_inconsistent_tna_tea_is_rejected(db, test_user):
+    client = _client(db, test_user)
+    response = client.post("/loans", json=_payload(tna="36", tea="1"))
+    assert response.status_code == 422
+
+
+def test_create_validates_the_mode_specific_fields(db, test_user):
+    client = _client(db, test_user)
+
+    new_without_principal = _payload()
+    new_without_principal.pop("principal")
+    assert client.post("/loans", json=new_without_principal).status_code == 422
+
+    started_missing_balance = {
+        "type": "personal",
+        "entity": "Banco",
+        "unit": "ARS",
+        "paid_installments": 2,
+        "remaining_installments": 10,
+        "next_due_date": "2026-02-10",
+        "tna": "0",
+        "tea": "0",
+    }
+    assert client.post("/loans", json=started_missing_balance).status_code == 422
+
+    started_with_bad_total = {
+        **started_missing_balance,
+        "current_balance": "100000",
+        "term_total": 99,
+    }
+    assert client.post("/loans", json=started_with_bad_total).status_code == 422
+    assert client.post("/loans", json=_payload(entity="  ")).status_code == 422
+
+
+def test_update_entity_and_balance_recalculates_only_future_installments(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(client.post("/loans", json=_payload()))
+
+    first = client.get(f"/loans/{loan_id}/schedule").json()["installments"][0]
+    response = client.put(
+        f"/loans/{loan_id}",
+        json={"entity": "Banco Nuevo", "current_balance": "500000"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["entity"] == "Banco Nuevo"
+    pending = client.get(f"/loans/{loan_id}/schedule").json()["installments"]
+    assert pending[0]["number"] == first["number"]
+    assert pending[0]["amount"] == pytest.approx(41666.67)
+    assert pending[-1]["balance"] == 0
+
+
+def test_update_with_inconsistent_tna_is_rejected(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(client.post("/loans", json=_payload()))
+
+    response = client.put(f"/loans/{loan_id}", json={"tna": "36"})
+
+    assert response.status_code == 422
+
+
+def test_pay_prepayment_and_cancel_flow(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(client.post("/loans", json=_payload()))
+
+    paid = client.post(
+        f"/loans/{loan_id}/installments/1/pay",
+        json={"paid_at": "2026-01-10", "paid_amount": "83333.33"},
+    )
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["paid_installments"] == 1
+    assert paid.json()["next_due_date"] == "2026-02-10"
+
+    duplicate = client.post(f"/loans/{loan_id}/installments/1/pay")
+    assert duplicate.status_code == 400
+
+    prepayment = client.post(
+        f"/loans/{loan_id}/prepayments",
+        json={"amount": "100000", "unit": "ARS", "date": "2026-01-15"},
+    )
+    assert prepayment.status_code == 201, prepayment.text
+    body = prepayment.json()
+    assert body["loan"]["current_balance"] == pytest.approx(paid.json()["current_balance"] - 100000)
+    assert body["prepayment"]["fee"] == pytest.approx(3630.0)
+    assert body["installments"] is not None
+
+    canceled = client.post(f"/loans/{loan_id}/cancel", json={"notes": "Manual"})
+    assert canceled.status_code == 200, canceled.text
+    assert canceled.json()["status"] == "canceled"
+    statuses = [
+        row["status"] for row in client.get(f"/loans/{loan_id}/schedule").json()["installments"]
+    ]
+    assert statuses[0] == "paid"
+    assert all(status == "canceled" for status in statuses[1:])
+
+
+def test_full_prepayment_closes_the_loan(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(client.post("/loans", json=_payload()))
+
+    response = client.post(
+        f"/loans/{loan_id}/prepayments",
+        json={"amount": "1000000", "unit": "ARS", "date": "2026-01-15"},
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["loan"]["status"] == "paid_off"
+    assert all(row["status"] == "canceled" for row in response.json()["installments"])
+
+
+def test_status_filter(db, test_user):
+    client = _client(db, test_user)
+    first = _loan_id(client.post("/loans", json=_payload()))
+    second = _loan_id(client.post("/loans", json=_payload()))
+    client.post(f"/loans/{second}/cancel")
+
+    active = client.get("/loans", params={"status": "active"}).json()
+    canceled = client.get("/loans", params={"status": "canceled"}).json()
+
+    assert [row["id"] for row in active] == [first]
+    assert [row["id"] for row in canceled] == [second]
+
+
+def test_foreign_loan_is_hidden_and_mutations_return_404(db):
+    owner = _user(db, "owner-loans@example.com", "Owner")
+    other = _user(db, "other-loans@example.com", "Other")
+    owner_client = _client(db, owner)
+    loan_id = _loan_id(owner_client.post("/loans", json=_payload()))
+
+    other_client = _client(db, other)
+    assert loan_id not in [row["id"] for row in other_client.get("/loans").json()]
+    assert other_client.get(f"/loans/{loan_id}").status_code == 404
+    assert other_client.get(f"/loans/{loan_id}/schedule").status_code == 404
+    assert other_client.put(f"/loans/{loan_id}", json={"notes": "x"}).status_code == 404
+    assert other_client.post(f"/loans/{loan_id}/installments/1/pay").status_code == 404
+    assert (
+        other_client.post(
+            f"/loans/{loan_id}/prepayments",
+            json={"amount": "1000", "unit": "ARS"},
+        ).status_code
+        == 404
+    )
+    assert other_client.post(f"/loans/{loan_id}/cancel").status_code == 404
+
+
+def test_accepted_group_member_can_read_but_not_write(db):
+    owner = _user(db, "group-owner@example.com", "Group Owner")
+    member = _user(db, "group-member@example.com", "Group Member")
+    pending = _user(db, "group-pending@example.com", "Pending Member")
+    group = Group(name="Familia", created_by=owner.id)
+    db.add(group)
+    db.flush()
+    for user, status, role in (
+        (owner, "accepted", "owner"),
+        (member, "accepted", "member"),
+        (pending, "pending", "member"),
+    ):
+        db.add(
+            GroupMember(
+                group_id=group.id,
+                user_id=user.id,
+                status=status,
+                role=role,
+            )
+        )
+    db.flush()
+
+    owner_client = _client(db, owner)
+    loan_id = _loan_id(owner_client.post("/loans", json=_payload()))
+
+    member_client = _client(db, member)
+    listed = member_client.get("/loans").json()
+    assert [row["id"] for row in listed] == [loan_id]
+    assert listed[0]["user_name"] == "Group Owner"
+    assert member_client.get(f"/loans/{loan_id}").status_code == 200
+    assert member_client.get(f"/loans/{loan_id}/schedule").status_code == 200
+    assert member_client.put(f"/loans/{loan_id}", json={"notes": "x"}).status_code == 404
+    assert member_client.post(f"/loans/{loan_id}/cancel").status_code == 404
+
+    pending_client = _client(db, pending)
+    assert pending_client.get("/loans").json() == []
+    assert pending_client.get(f"/loans/{loan_id}").status_code == 404
+
+
+def test_uva_response_uses_cached_rate(db, test_user):
+    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
+    db.flush()
+    client = _client(db, test_user)
+
+    response = client.post(
+        "/loans",
+        json=_payload(unit="UVA", principal="35000"),
+    )
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["uva_value"] == 2000.0
+    assert body["uva_date"] == "2026-01-01"
+    assert body["current_balance_ars"] == pytest.approx(70000000.0)
+    schedule = client.get(f"/loans/{body['id']}/schedule").json()
+    assert schedule["uva_value"] == 2000.0
+    assert schedule["installments"][0]["amount_ars"] == pytest.approx(
+        schedule["installments"][0]["amount"] * 2000
+    )
+
+
+def test_loan_encrypts_entity_and_notes(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(
+        client.post(
+            "/loans",
+            json=_payload(entity="  Banco Secreto  ", notes="Nota privada"),
+        )
+    )
+
+    row = db.query(Loan).filter(Loan.id == loan_id).one()
+    assert row.entity == "Banco Secreto"
+    assert row.notes == "Nota privada"
+    assert row.entity_hmac is not None
+    assert row.entity_hmac != "banco secreto"

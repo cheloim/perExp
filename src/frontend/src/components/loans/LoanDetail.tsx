@@ -1,0 +1,461 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Loan, LoanPrepaymentCreate, LoanSchedule } from "../../types/loans";
+import { ConfirmDialog } from "../ConfirmDialog";
+import SymbolicIcon from "../SymbolicIcon";
+import { QueryErrorBanner } from "../ui/QueryState";
+import LoanPrepayment from "./LoanPrepayment";
+import LoanProjection from "./LoanProjection";
+import LoanScheduleView from "./LoanSchedule";
+import {
+  formatDateNumeric,
+  formatLoanAmount,
+  formatMoneyArs,
+  formatPercent,
+  remainingInterest,
+  STATUS_LABEL,
+  typeLabel,
+} from "./loanMath";
+
+type TabKey = "schedule" | "projection" | "prepay" | "data";
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "schedule", label: "Cronograma" },
+  { key: "projection", label: "Proyección" },
+  { key: "prepay", label: "Simular prepago" },
+  { key: "data", label: "Datos del crédito" },
+];
+
+interface LoanDetailProps {
+  loan: Loan;
+  schedule?: LoanSchedule;
+  isScheduleLoading: boolean;
+  isScheduleError: boolean;
+  onRetrySchedule: () => void;
+  onPay: (installmentNumber: number) => Promise<unknown>;
+  isPayPending: boolean;
+  payError?: string | null;
+  onConfirmPrepayment: (data: LoanPrepaymentCreate) => Promise<unknown>;
+  isPrepayPending: boolean;
+  prepayError?: string | null;
+  onCancel: () => Promise<unknown>;
+  isCancelPending: boolean;
+  cancelError?: string | null;
+}
+
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary-strong)]";
+
+export default function LoanDetail({
+  loan,
+  schedule,
+  isScheduleLoading,
+  isScheduleError,
+  onRetrySchedule,
+  onPay,
+  isPayPending,
+  payError = null,
+  onConfirmPrepayment,
+  isPrepayPending,
+  prepayError = null,
+  onCancel,
+  isCancelPending,
+  cancelError = null,
+}: LoanDetailProps) {
+  const [tab, setTab] = useState<TabKey>("schedule");
+  const [payOpen, setPayOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  useEffect(() => {
+    setTab("schedule");
+    setPayOpen(false);
+    setCancelOpen(false);
+  }, [loan.id]);
+
+  const active = loan.status === "active";
+  const nextInstallment = useMemo(
+    () => schedule?.installments.find((installment) => installment.status === "pending"),
+    [schedule],
+  );
+  const nextNumber = nextInstallment?.number ?? loan.paid_installments + 1;
+  const paidPct =
+    loan.term_total > 0 ? Math.round((loan.paid_installments / loan.term_total) * 100) : 0;
+  const futureInterest = useMemo(() => {
+    if (schedule?.installments?.length) {
+      return schedule.installments
+        .filter((installment) => installment.status === "pending")
+        .reduce((sum, installment) => sum + installment.interest, 0);
+    }
+    return remainingInterest(loan.current_balance, loan.tna, loan.remaining_installments);
+  }, [loan, schedule]);
+
+  const selectTab = (key: TabKey) => {
+    setTab(key);
+    const index = TABS.findIndex((item) => item.key === key);
+    tabRefs.current[index]?.focus();
+  };
+
+  const handleTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % TABS.length;
+    if (event.key === "ArrowLeft") next = (index - 1 + TABS.length) % TABS.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = TABS.length - 1;
+    setTab(TABS[next].key);
+    tabRefs.current[next]?.focus();
+  };
+
+  const isUva = loan.unit === "UVA";
+  const statusText = STATUS_LABEL[loan.status];
+  const statusTone =
+    loan.status === "active"
+      ? "text-[var(--color-success-text)]"
+      : loan.status === "canceled"
+        ? "text-[var(--color-danger-text)]"
+        : "text-[var(--text-tertiary)]";
+
+  return (
+    <section aria-label="Detalle del crédito" className="min-w-0">
+      <div className="border-b border-[var(--border-color)] px-4 py-4 sm:px-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <TypeBadge type={loan.type} />
+              <span
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${statusTone}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    loan.status === "active"
+                      ? "bg-[var(--color-success)]"
+                      : loan.status === "canceled"
+                        ? "bg-[var(--color-danger)]"
+                        : "bg-[var(--text-tertiary)]"
+                  }`}
+                />
+                {statusText}
+              </span>
+              {loan.user_name && (
+                <span className="text-xs text-[var(--text-tertiary)]">· {loan.user_name}</span>
+              )}
+            </div>
+            <h2 className="mt-2 text-lg font-semibold text-[var(--text-primary)]">
+              {typeLabel(loan.type)} · {loan.entity}
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              {isUva
+                ? "Sistema francés · capital en UVAs actualizable por CER"
+                : "Sistema francés · tasa fija en pesos"}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPayOpen(true)}
+              disabled={!active || isPayPending}
+              className={`gnome-btn-secondary text-sm disabled:opacity-50 ${FOCUS_RING}`}
+            >
+              <SymbolicIcon name="check" size={14} />
+              Registrar pago
+            </button>
+            <button
+              type="button"
+              onClick={() => selectTab("prepay")}
+              disabled={!active}
+              className={`gnome-btn-primary-strong text-sm disabled:opacity-50 ${FOCUS_RING}`}
+            >
+              <SymbolicIcon name="arrow-up-right" size={14} />
+              Simular prepago
+            </button>
+          </div>
+        </div>
+        {(payError || cancelError) && (
+          <p role="alert" className="mt-3 text-sm text-[var(--color-danger-text)]">
+            {payError ?? cancelError}
+          </p>
+        )}
+      </div>
+
+      <div className="grid gap-0 border-b border-[var(--border-color)] sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryItem
+          label="Saldo de capital"
+          value={formatLoanAmount(loan, loan.current_balance)}
+          detail={
+            isUva
+              ? `${formatMoneyArs(loan.current_balance_ars ?? 0)} · valor BCRA`
+              : "Capital pendiente"
+          }
+        />
+        <SummaryItem
+          label="Cuota actual"
+          value={formatLoanAmount(loan, loan.payment)}
+          detail={
+            isUva
+              ? loan.payment_ars
+                ? `${formatMoneyArs(loan.payment_ars)} estimado`
+                : "Sin valuación UVA"
+              : "Cuota fija en pesos"
+          }
+        />
+        <SummaryItem
+          label="Tasa"
+          value={`TNA ${formatPercent(loan.tna)}`}
+          detail={`TEA ${formatPercent(loan.tea)} · tasa efectiva anual`}
+        />
+        <div className="border-t border-[var(--border-color)] px-4 py-3 sm:border-l sm:border-t-0 xl:px-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+            Plazo
+          </p>
+          <p className="mt-1 text-base font-semibold text-[var(--text-primary)] tabular-nums">
+            {loan.remaining_installments} / {loan.term_total}
+          </p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            {loan.paid_installments} cuotas pagadas
+          </p>
+          <progress
+            className="loan-progress mt-2 w-full"
+            value={paidPct}
+            max={100}
+            aria-label="Avance del crédito"
+          />
+        </div>
+      </div>
+
+      {isUva && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-color)] bg-[var(--color-primary)]/5 px-4 py-2.5 sm:px-5">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+              Valor UVA BCRA
+            </span>
+            <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums">
+              {loan.uva_value ? formatMoneyArs(loan.uva_value) : "Sin valor"}
+            </span>
+            <span className="text-xs text-[var(--text-secondary)]">
+              {loan.uva_date ? `${formatDateNumeric(loan.uva_date)} · serie 7913` : "No disponible"}
+            </span>
+          </div>
+          <p className="text-xs text-[var(--text-tertiary)]">
+            Se usa para estimar las próximas 5 cuotas. Si la consulta falla, se usa el último valor
+            guardado.
+          </p>
+        </div>
+      )}
+
+      <div
+        role="tablist"
+        aria-label="Detalle del crédito"
+        className="flex gap-1 overflow-x-auto border-b border-[var(--border-color)] px-2 pt-2 sm:px-4"
+      >
+        {TABS.map((item, index) => {
+          const selected = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              id={`loan-tab-${item.key}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`loan-panel-${item.key}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => selectTab(item.key)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${FOCUS_RING} ${
+                selected
+                  ? "border-[var(--color-primary-strong)] text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        id={`loan-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`loan-tab-${tab}`}
+        tabIndex={0}
+        className="px-4 py-4 focus:outline-none sm:px-5"
+      >
+        {tab === "schedule" && (
+          <LoanScheduleView
+            loan={loan}
+            schedule={schedule}
+            isLoading={isScheduleLoading}
+            isError={isScheduleError}
+            onRetry={onRetrySchedule}
+          />
+        )}
+        {tab === "projection" && (
+          <>
+            {isScheduleError && (
+              <QueryErrorBanner
+                message="No pudimos actualizar el cronograma. La proyección usa el saldo actual."
+                onRetry={onRetrySchedule}
+              />
+            )}
+            <LoanProjection loan={loan} schedule={schedule} />
+          </>
+        )}
+        {tab === "prepay" && (
+          <>
+            {prepayError && (
+              <p role="alert" className="mb-3 text-sm text-[var(--color-danger-text)]">
+                {prepayError}
+              </p>
+            )}
+            <LoanPrepayment
+              loan={loan}
+              futureInterest={futureInterest}
+              onConfirm={onConfirmPrepayment}
+              isPending={isPrepayPending}
+              onBack={() => selectTab("schedule")}
+            />
+          </>
+        )}
+        {tab === "data" && (
+          <LoanData
+            loan={loan}
+            onCancel={() => setCancelOpen(true)}
+            isCancelPending={isCancelPending}
+          />
+        )}
+      </div>
+
+      <ConfirmDialog
+        isOpen={payOpen}
+        title="Registrar pago"
+        message={
+          nextInstallment
+            ? `¿Marcar como pagada la cuota ${nextInstallment.number} del ${formatDateNumeric(
+                nextInstallment.due_date,
+              )} por ${formatLoanAmount(loan, nextInstallment.amount)}?`
+            : `¿Marcar como pagada la cuota ${nextNumber}?`
+        }
+        confirmLabel="Marcar pagada"
+        variant="primary"
+        pending={isPayPending}
+        onCancel={() => setPayOpen(false)}
+        onConfirm={() => {
+          void onPay(nextNumber)
+            .then(() => setPayOpen(false))
+            .catch(() => {
+              /* The page renders the error above. */
+            });
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={cancelOpen}
+        title="Marcar crédito como cancelado"
+        message="Se marcarán todas las cuotas pendientes como canceladas. Las cuotas pagadas no se modifican."
+        confirmLabel="Cancelar crédito"
+        pending={isCancelPending}
+        onCancel={() => setCancelOpen(false)}
+        onConfirm={() => {
+          void onCancel()
+            .then(() => setCancelOpen(false))
+            .catch(() => {
+              /* The page renders the error above. */
+            });
+        }}
+      />
+    </section>
+  );
+}
+
+function SummaryItem({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return (
+    <div className="border-t border-[var(--border-color)] px-4 py-3 first:border-t-0 sm:border-l sm:border-t-0 sm:first:border-l-0 xl:px-5">
+      <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+        {label}
+      </p>
+      <p className="mt-1 text-base font-semibold text-[var(--text-primary)] tabular-nums">
+        {value}
+      </p>
+      <p className="text-xs text-[var(--text-secondary)]">{detail}</p>
+    </div>
+  );
+}
+
+function TypeBadge({ type }: { type: Loan["type"] }) {
+  const dot =
+    type === "hipotecario"
+      ? "bg-[var(--color-primary)]"
+      : type === "prendario"
+        ? "bg-[var(--gnome-purple-3)]"
+        : "bg-[var(--gnome-orange-3)]";
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-color)] bg-[var(--color-base-alt)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {typeLabel(type)}
+    </span>
+  );
+}
+
+function LoanData({
+  loan,
+  onCancel,
+  isCancelPending,
+}: {
+  loan: Loan;
+  onCancel: () => void;
+  isCancelPending: boolean;
+}) {
+  const isUva = loan.unit === "UVA";
+  const items: [string, string][] = [
+    ["Tipo", typeLabel(loan.type)],
+    ["Entidad", loan.entity],
+    ["Moneda / indexación", isUva ? "UVA (CER)" : "ARS"],
+    ["Sistema", "Francés"],
+    ["TNA", formatPercent(loan.tna)],
+    ["TEA", formatPercent(loan.tea)],
+    ["Monto original", loan.principal != null ? formatLoanAmount(loan, loan.principal) : "—"],
+    ["Saldo actual", formatLoanAmount(loan, loan.current_balance)],
+    ["Cuotas pagadas", String(loan.paid_installments)],
+    ["Cuotas restantes", String(loan.remaining_installments)],
+    ["Próximo vencimiento", formatDateNumeric(loan.next_due_date)],
+    ["Comisión de precancelación", formatPercent(loan.fee_rate * 100)],
+    ["Fuente UVA", isUva ? "BCRA · serie 7913" : "No aplica"],
+    ["Estado", STATUS_LABEL[loan.status]],
+  ];
+
+  return (
+    <div>
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map(([label, value]) => (
+          <div key={label} className="rounded-lg border border-[var(--border-color)] px-3 py-2">
+            <dt className="text-xs font-medium text-[var(--text-tertiary)]">{label}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-xl text-xs text-[var(--text-tertiary)]">
+          {isUva
+            ? "En un crédito UVA, el capital se expresa en UVAs y se actualiza por CER. La cuota en UVAs es la que se recalcula al hacer un adelanto de capital."
+            : "En un crédito a tasa fija en pesos, la cuota se recalcula en pesos al hacer un adelanto de capital."}
+        </p>
+        {loan.status === "active" && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isCancelPending}
+            className={`gnome-btn-outline-danger text-sm disabled:opacity-50 ${FOCUS_RING}`}
+          >
+            Marcar como cancelado
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

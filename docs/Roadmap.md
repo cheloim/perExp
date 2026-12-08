@@ -19,6 +19,7 @@
 | groups | full | ✅ Done | Enables users to create and join family groups for shared expense tracking. Grou... | - | - |
 | import | full | ✅ Done | Smart file import system supporting PDF bank statements, CSV, and Excel files. | - | - |
 | investments | full | ✅ Done | Allows users to track their investment portfolio including stocks, bonds, and ot... | - | - |
+| loans | full | ✅ Done | Loan tracking for Argentine mortgages, pledge loans (prendarios) and personal | - | 700 |
 | notifications | full | ✅ Done | Provides real-time notifications to users via Server-Sent Events (SSE). Notifica... | - | - |
 | recurring-expenses | full | ✅ Done | Auto-detection of recurring expenses by analyzing transaction patterns. | - | - |
 | scheduled-expenses | full | ✅ Done | Allows users to define recurring expenses that are automatically created on a sc... | - | - |

@@ -1,0 +1,416 @@
+"""Unit and service tests for loans: French amortization, fees and lifecycle."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from fastapi import HTTPException
+
+from app.models import Loan, LoanInstallment, User, UvaRate
+from app.schemas.loans import (
+    LoanCancelRequest,
+    LoanCreate,
+    LoanPayRequest,
+    LoanPrepaymentCreate,
+    LoanUpdate,
+    expected_tea,
+    validate_tna_tea,
+)
+from app.services import loans
+from app.services.auth import get_password_hash
+from app.services.date_utils import add_months
+
+
+def _user(db, email: str = "loans-service@example.com") -> User:
+    user = User(
+        email=email,
+        full_name="Service Tester",
+        hashed_password=get_password_hash("testpassword"),
+        email_verified=True,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _create_loan(
+    db,
+    user: User,
+    *,
+    tna: str = "0",
+    principal: str = "1000000",
+    term: int = 12,
+    first_due: date = date(2026, 1, 10),
+    unit: str = "ARS",
+    fee_rate: str = "0.0363",
+) -> Loan:
+    payload = LoanCreate(
+        type="personal",
+        entity="Banco Test",
+        unit=unit,
+        principal=Decimal(principal),
+        term_total=term,
+        first_due_date=first_due,
+        tna=Decimal(tna),
+        tea=expected_tea(Decimal(tna)),
+        fee_rate=Decimal(fee_rate),
+    )
+    return loans.create_loan(db, user, payload)
+
+
+def test_french_rows_amortize_the_principal_exactly():
+    rows = loans.amortization_rows(Decimal("1000000"), Decimal("36"), 12)
+
+    assert len(rows) == 12
+    assert sum(row["capital"] for row in rows) == Decimal("1000000.00")
+    assert rows[0]["interest"] == Decimal("30000.00")
+    assert rows[-1]["balance"] == Decimal("0.00")
+    assert all(row["amount"] > 0 for row in rows)
+
+
+def test_zero_rate_splits_the_principal_in_equal_installments():
+    rows = loans.amortization_rows(Decimal("120000"), Decimal("0"), 12)
+
+    assert rows[0]["amount"] == Decimal("10000.00")
+    assert rows[0]["interest"] == Decimal("0.00")
+    assert sum(row["capital"] for row in rows) == Decimal("120000.00")
+
+
+def test_tea_validation_uses_five_hundredths_tolerance():
+    tna = Decimal("7.5")
+    expected = expected_tea(tna)
+    validate_tna_tea(tna, expected)
+    validate_tna_tea(tna, expected + Decimal("0.04"))
+
+    with pytest.raises(ValueError):
+        validate_tna_tea(tna, expected + Decimal("0.06"))
+
+
+def test_fee_exemption_uses_the_later_of_quarter_term_and_180_days():
+    start = date(2025, 1, 10)
+
+    # 240 installments -> 60 months (2030-01-10), later than 180 days.
+    assert loans.fee_exemption_threshold(start, 240) == date(2030, 1, 10)
+    # 12 installments -> 3 months, earlier than 180 days.
+    assert loans.fee_exemption_threshold(start, 12) == start + timedelta(days=180)
+
+
+def test_create_new_loan_generates_the_full_schedule(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36")
+
+    assert loan.status == "active"
+    assert loan.start_date == date(2025, 12, 10)
+    assert loan.next_due_date == date(2026, 1, 10)
+    assert loan.paid_installments == 0
+    assert loan.current_balance == Decimal("1000000.00")
+    assert [item.number for item in loan.installments] == list(range(1, 13))
+    assert loan.installments[0].due_date == date(2026, 1, 10)
+    assert loan.installments[-1].balance == 0
+    assert all(item.status == "pending" for item in loan.installments)
+
+
+def test_create_started_loan_generates_only_future_installments(db):
+    user = _user(db)
+    payload = LoanCreate(
+        type="hipotecario",
+        entity="Banco Nación",
+        unit="UVA",
+        paid_installments=12,
+        current_balance=Decimal("34214.88"),
+        remaining_installments=228,
+        next_due_date=date(2026, 12, 10),
+        tna=Decimal("7.5"),
+        tea=Decimal("7.76"),
+    )
+
+    loan = loans.create_loan(db, user, payload)
+
+    assert loan.term_total == 240
+    assert loan.paid_installments == 12
+    assert loan.start_date == add_months(date(2026, 12, 10), -13)
+    assert [item.number for item in loan.installments] == list(range(13, 241))
+    assert loan.installments[0].due_date == date(2026, 12, 10)
+    assert loan.installments[-1].due_date == add_months(date(2026, 12, 10), 227)
+
+
+def test_prepayment_keeps_dates_and_recalculates_future_amounts(db):
+    user = _user(db)
+    loan = _create_loan(db, user, term=12)
+    original_dates = [item.due_date for item in loan.installments]
+
+    loan, prepayment, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("500000"), date=date(2026, 1, 5)),
+    )
+
+    assert loan.current_balance == Decimal("500000.00")
+    assert loan.status == "active"
+    assert prepayment.amount == Decimal("500000.00")
+    assert prepayment.fee == Decimal("18150.00")
+    assert [item["due_date"] for item in installments] == original_dates
+    assert all(item["amount"] == pytest.approx(41666.67) for item in installments[:-1])
+    assert installments[-1]["amount"] == pytest.approx(41666.63)
+    assert installments[-1]["balance"] == 0
+
+
+def test_prepayment_after_exemption_has_no_fee(db):
+    user = _user(db)
+    loan = _create_loan(db, user, term=12)
+
+    _, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(
+            amount=Decimal("100000"),
+            date=loan.start_date + timedelta(days=180),
+        ),
+    )
+
+    assert prepayment.fee == Decimal("0.00")
+
+
+def test_full_prepayment_cancels_pending_installments(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+
+    loan, _, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("1000000"), date=date(2026, 1, 5)),
+    )
+
+    assert loan.current_balance == 0
+    assert loan.status == "paid_off"
+    assert all(item["status"] == "canceled" for item in installments)
+
+
+def test_pay_installment_updates_balance_and_rejects_double_payment(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36")
+    first = loan.installments[0]
+    expected_balance = first.balance
+
+    loan = loans.pay_installment(db, user, loan.id, 1, LoanPayRequest(paid_at=date(2026, 1, 10)))
+
+    assert loan.paid_installments == 1
+    assert loan.current_balance == expected_balance
+    assert loan.next_due_date == date(2026, 2, 10)
+    assert loan.installments[0].status == "paid"
+    assert loan.installments[0].paid_amount == first.amount
+    assert loan.installments[0].paid_at is not None
+
+    with pytest.raises(HTTPException) as exc:
+        loans.pay_installment(db, user, loan.id, 1, None)
+    assert exc.value.status_code == 400
+
+
+def test_paying_every_installment_closes_the_loan(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+
+    for number in range(1, 13):
+        loan = loans.pay_installment(db, user, loan.id, number, None)
+
+    assert loan.status == "paid_off"
+    assert loan.current_balance == 0
+    assert loan.paid_installments == 12
+
+
+def test_cancel_marks_pending_but_keeps_paid_installments(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+    loan = loans.pay_installment(db, user, loan.id, 1, None)
+    paid_amount = loan.installments[0].paid_amount
+
+    loan = loans.cancel_loan(
+        db, user, loan.id, LoanCancelRequest(date=date(2026, 2, 1), notes="Refinanciado")
+    )
+
+    assert loan.status == "canceled"
+    assert loan.installments[0].status == "paid"
+    assert loan.installments[0].paid_amount == paid_amount
+    assert all(item.status == "canceled" for item in loan.installments[1:])
+    assert "Refinanciado" in loan.notes
+
+
+def test_update_recalculates_pending_without_touching_paid(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36")
+    loan = loans.pay_installment(db, user, loan.id, 1, None)
+    paid_row = loan.installments[0]
+    paid_amount = paid_row.amount
+    paid_balance = paid_row.balance
+
+    loan = loans.update_loan(
+        db,
+        user,
+        loan.id,
+        LoanUpdate(tna=Decimal("0"), tea=Decimal("0")),
+    )
+
+    assert loan.installments[0].amount == paid_amount
+    assert loan.installments[0].balance == paid_balance
+    assert loan.installments[1].interest == 0
+    assert loan.installments[1].amount == Decimal("84503.45")
+    assert sum(item.capital for item in loan.installments[1:]) == loan.current_balance
+
+
+def test_uva_loan_without_a_cached_rate_keeps_ars_values_empty(db):
+    user = _user(db)
+    loan = _create_loan(db, user, unit="UVA", principal="35000")
+    response = loans.loan_to_response(db, loan, uva=None)
+    schedule = loans.schedule_response(loan, None)
+
+    assert response["uva_value"] is None
+    assert response["current_balance_ars"] is None
+    assert all(item["amount_ars"] is None for item in schedule["installments"])
+
+
+def test_uva_loan_uses_the_cached_rate_for_ars_estimates(db):
+    user = _user(db)
+    loan = _create_loan(db, user, unit="UVA", principal="35000")
+    rate = UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA")
+    db.add(rate)
+    db.flush()
+
+    response = loans.loan_to_response(db, loan, uva=rate)
+    schedule = loans.schedule_response(loan, rate)
+
+    assert response["uva_value"] == 2000.0
+    assert response["current_balance_ars"] == 70000000.0
+    assert response["payment_ars"] == pytest.approx(schedule["installments"][0]["amount_ars"])
+    assert schedule["installments"][0]["amount_ars"] == pytest.approx(
+        float(loan.installments[0].amount) * 2000
+    )
+
+
+def test_prepayment_over_the_remaining_balance_is_rejected(db):
+    user = _user(db)
+    loan = _create_loan(db, user, principal="100000")
+
+    with pytest.raises(HTTPException) as exc:
+        loans.create_prepayment(
+            db,
+            user,
+            loan.id,
+            LoanPrepaymentCreate(amount=Decimal("100001"), date=date(2026, 1, 5)),
+        )
+    assert exc.value.status_code == 422
+
+
+def test_ars_loan_rejects_a_uva_prepayment(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+
+    with pytest.raises(HTTPException) as exc:
+        loans.create_prepayment(
+            db,
+            user,
+            loan.id,
+            LoanPrepaymentCreate(amount=Decimal("100"), unit="UVA", date=date(2026, 1, 5)),
+        )
+    assert exc.value.status_code == 422
+
+
+def test_uva_prepayment_in_ars_converts_to_uva_and_keeps_dates(db):
+    user = _user(db)
+    loan = _create_loan(db, user, unit="UVA", principal="35000", term=12)
+    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
+    db.flush()
+
+    loan, prepayment, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(
+            amount=Decimal("7000000"),
+            unit="ARS",
+            date=date(2026, 1, 5),
+        ),
+    )
+
+    assert loan.current_balance == Decimal("31500.00")
+    assert prepayment.amount == Decimal("3500.00")
+    assert prepayment.amount_ars == Decimal("7000000.00")
+    assert prepayment.fee == Decimal("254100.00")
+    assert installments[0]["due_date"] == date(2026, 1, 10)
+
+
+def test_uva_prepayment_in_uva_uses_the_cached_rate_for_the_fee(db):
+    user = _user(db)
+    loan = _create_loan(db, user, unit="UVA", principal="35000", term=12)
+    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
+    db.flush()
+
+    loan, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(
+            amount=Decimal("3500"),
+            unit="UVA",
+            date=date(2026, 1, 5),
+        ),
+    )
+
+    assert loan.current_balance == Decimal("31500.00")
+    assert prepayment.amount_ars == Decimal("7000000.00")
+    assert prepayment.fee == Decimal("254100.00")
+
+
+def test_uva_payment_records_the_ars_equivalent(db):
+    user = _user(db)
+    loan = _create_loan(db, user, unit="UVA", principal="35000", term=12)
+    db.add(UvaRate(date=date(2026, 1, 1), value=Decimal("2000.000000"), source="BCRA"))
+    db.flush()
+    expected_ars = loan.installments[0].amount * Decimal("2000")
+
+    loan = loans.pay_installment(db, user, loan.id, 1, None)
+
+    assert loan.installments[0].paid_amount_ars == expected_ars.quantize(Decimal("0.01"))
+
+
+def test_update_paid_installments_aligns_the_next_due_date(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+
+    loan = loans.update_loan(db, user, loan.id, LoanUpdate(paid_installments=3))
+
+    assert loan.paid_installments == 3
+    assert loan.next_due_date == date(2026, 4, 10)
+
+
+def test_canceled_installments_cannot_be_paid(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+    loans.cancel_loan(db, user, loan.id, None)
+
+    with pytest.raises(HTTPException) as exc:
+        loans.pay_installment(db, user, loan.id, 1, None)
+    assert exc.value.status_code == 400
+
+
+def test_update_cannot_set_term_below_paid_installments(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+    loans.pay_installment(db, user, loan.id, 1, None)
+    loans.pay_installment(db, user, loan.id, 2, None)
+
+    with pytest.raises(HTTPException) as exc:
+        loans.update_loan(db, user, loan.id, LoanUpdate(term_total=1))
+
+    assert exc.value.status_code == 422
+
+
+def test_installments_are_persisted_as_rows(db):
+    user = _user(db)
+    loan = _create_loan(db, user)
+
+    rows = db.query(LoanInstallment).filter(LoanInstallment.loan_id == loan.id).all()
+    assert len(rows) == 12
+    assert all(row.status == "pending" for row in rows)

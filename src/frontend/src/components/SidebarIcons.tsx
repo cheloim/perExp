@@ -32,6 +32,25 @@ export const sidebarIcons = {
       <path d="M2 8h16" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   ),
+  bank: (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M2 18h16M2 9h16M4 6l6-3 6 3M4 9v9M16 9v9M7 12v3m3-3v3m3-3v3"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
   tags: (
     <svg
       aria-hidden="true"

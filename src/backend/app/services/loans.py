@@ -1,0 +1,687 @@
+"""Loans domain service: French amortization, UVA and prepayment rules.
+
+The router only binds HTTP to these functions. All amounts are handled as
+``Decimal`` and persisted with ``Numeric``; floats only appear in the response
+contract.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from datetime import date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+
+import requests
+from fastapi import HTTPException
+from sqlalchemy.orm import Session, selectinload
+
+from app.models import Loan, LoanInstallment, LoanPrepayment, User, UvaRate
+from app.schemas.loans import (
+    LoanCancelRequest,
+    LoanCreate,
+    LoanPayRequest,
+    LoanPrepaymentCreate,
+    LoanUpdate,
+    validate_tna_tea,
+)
+from app.services.access import scoped_user_ids_for
+from app.services.date_utils import add_months
+from app.services.encryption import compute_hmac
+
+logger = logging.getLogger(__name__)
+
+TWO_PLACES = Decimal("0.01")
+FOUR_PLACES = Decimal("0.0001")
+SIX_PLACES = Decimal("0.000001")
+# BCRA variable 31 = UVA (serie 7913), served by the v4 monetary series API.
+BCRA_UVA_URL = "https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/31?limit=1"
+UVA_FETCH_TIMEOUT = 10
+
+
+def _dec(value: Decimal | int | float | str) -> Decimal:
+    if isinstance(value, Decimal):
+        return value
+    return Decimal(str(value))
+
+
+def _money(value: Decimal | int | float | str) -> Decimal:
+    return _dec(value).quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+def _rate(value: Decimal | int | float | str) -> Decimal:
+    return _dec(value).quantize(FOUR_PLACES, rounding=ROUND_HALF_UP)
+
+
+def _uva_value(value: Decimal | int | float | str) -> Decimal:
+    return _dec(value).quantize(SIX_PLACES, rounding=ROUND_HALF_UP)
+
+
+def _float(value: Decimal | int | float | None) -> float | None:
+    return None if value is None else float(value)
+
+
+def monthly_rate(tna: Decimal | int | float | str) -> Decimal:
+    return _dec(tna) / Decimal(100) / Decimal(12)
+
+
+def french_payment(principal: Decimal, tna: Decimal, installments: int) -> Decimal:
+    """Fixed French-system payment for ``installments`` months at ``tna`` percent."""
+    balance = _dec(principal)
+    if installments <= 0 or balance <= 0:
+        return _money(0)
+    rate = monthly_rate(tna)
+    if rate == 0:
+        return _money(balance / Decimal(installments))
+    with localcontext() as ctx:
+        ctx.prec = 28
+        factor = Decimal(1) - (Decimal(1) + rate) ** (-installments)
+        return _money(balance * rate / factor)
+
+
+def amortization_rows(
+    principal: Decimal, tna: Decimal, installments: int
+) -> list[dict[str, Decimal]]:
+    """Capital/interest breakdown for a French loan.
+
+    The last row clears the remaining balance exactly, so the sum of capital
+    always equals the principal even after per-row rounding.
+    """
+    balance = _money(principal)
+    if installments <= 0:
+        return []
+    rate = monthly_rate(tna)
+    payment = french_payment(balance, tna, installments)
+    rows: list[dict[str, Decimal]] = []
+    for number in range(1, installments + 1):
+        interest = _money(balance * rate)
+        if number == installments:
+            capital = balance
+        else:
+            capital = _money(payment - interest)
+            if capital <= 0:
+                # Degenerate cases (very small balance / high rounding) must
+                # still produce a valid schedule instead of a zero amortization.
+                capital = _money(balance / Decimal(installments - number + 1))
+        capital = min(capital, balance)
+        amount = _money(capital + interest)
+        balance = _money(balance - capital)
+        if balance < 0:
+            balance = _money(0)
+        rows.append(
+            {
+                "amount": amount,
+                "capital": capital,
+                "interest": interest,
+                "balance": balance,
+            }
+        )
+    return rows
+
+
+def fee_exemption_threshold(start_date: date, term_total: int) -> date:
+    """The greater of 25% of the term (rounded up) and 180 days from start."""
+    term_months = math.ceil(term_total * 0.25)
+    by_term = add_months(start_date, term_months)
+    by_days = start_date + timedelta(days=180)
+    return max(by_term, by_days)
+
+
+def is_fee_exempt(start_date: date, term_total: int, prepayment_date: date) -> bool:
+    return prepayment_date >= fee_exemption_threshold(start_date, term_total)
+
+
+def _entity_hmac(entity: str) -> str:
+    return compute_hmac(entity.strip().lower())
+
+
+def _user_name(db: Session, user_id: int) -> str | None:
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        return None
+    return user.full_name or user.email
+
+
+def _visible_loan(db: Session, user: User, loan_id: int) -> Loan:
+    user_ids = scoped_user_ids_for(user.id, db)
+    loan = (
+        db.query(Loan)
+        .options(selectinload(Loan.installments))
+        .filter(Loan.id == loan_id, Loan.user_id.in_(user_ids))
+        .first()
+    )
+    if loan is None:
+        raise HTTPException(status_code=404, detail="Crédito no encontrado")
+    return loan
+
+
+def _owned_loan(db: Session, user: User, loan_id: int) -> Loan:
+    loan = (
+        db.query(Loan)
+        .options(selectinload(Loan.installments))
+        .filter(Loan.id == loan_id, Loan.user_id == user.id)
+        .first()
+    )
+    if loan is None:
+        raise HTTPException(status_code=404, detail="Crédito no encontrado")
+    return loan
+
+
+def _pending(loan: Loan) -> list[LoanInstallment]:
+    return sorted(
+        (item for item in loan.installments if item.status == "pending"),
+        key=lambda item: item.number,
+    )
+
+
+def _installment_response(item: LoanInstallment, unit: str, uva: UvaRate | None) -> dict:
+    amount_ars: Decimal | None
+    if unit == "UVA":
+        amount_ars = _money(item.amount * uva.value) if uva else None
+    else:
+        amount_ars = _money(item.amount)
+    return {
+        "id": item.id,
+        "number": item.number,
+        "due_date": item.due_date,
+        "amount": float(item.amount),
+        "amount_ars": _float(amount_ars),
+        "capital": float(item.capital),
+        "interest": float(item.interest),
+        "balance": float(item.balance),
+        "status": item.status,
+        "paid_at": item.paid_at,
+        "paid_amount": _float(item.paid_amount),
+        "paid_amount_ars": _float(item.paid_amount_ars),
+    }
+
+
+def loan_to_response(
+    db: Session,
+    loan: Loan,
+    *,
+    uva: UvaRate | None = None,
+    user_name: str | None = None,
+) -> dict:
+    installments = list(loan.installments)
+    pending = [item for item in installments if item.status == "pending"]
+    next_installment = (
+        min(pending, key=lambda item: (item.due_date, item.number)) if pending else None
+    )
+    payment = next_installment.amount if next_installment else Decimal(0)
+    if user_name is None:
+        user_name = _user_name(db, loan.user_id)
+
+    if loan.unit == "UVA" and uva is not None:
+        balance_ars = _money(loan.current_balance * uva.value)
+        payment_ars = _money(payment * uva.value)
+        uva_value = _float(uva.value)
+        uva_date = uva.date
+    else:
+        balance_ars = None
+        payment_ars = None
+        uva_value = None
+        uva_date = None
+
+    return {
+        "id": loan.id,
+        "user_id": loan.user_id,
+        "user_name": user_name,
+        "type": loan.type,
+        "entity": loan.entity,
+        "unit": loan.unit,
+        "principal": _float(loan.principal),
+        "current_balance": float(loan.current_balance),
+        "current_balance_ars": _float(balance_ars),
+        "payment": _float(payment),
+        "payment_ars": _float(payment_ars),
+        "tna": float(loan.tna),
+        "tea": float(loan.tea),
+        "term_total": loan.term_total,
+        "paid_installments": loan.paid_installments,
+        "remaining_installments": len(pending),
+        "start_date": loan.start_date,
+        "next_due_date": loan.next_due_date,
+        "status": loan.status,
+        "fee_rate": float(loan.fee_rate),
+        "notes": loan.notes,
+        "uva_value": uva_value,
+        "uva_date": uva_date,
+        "created_at": loan.created_at,
+        "updated_at": loan.updated_at,
+    }
+
+
+def prepayment_response(item: LoanPrepayment) -> dict:
+    return {
+        "id": item.id,
+        "loan_id": item.loan_id,
+        "date": item.date,
+        "amount": float(item.amount),
+        "amount_ars": _float(item.amount_ars),
+        "fee": float(item.fee),
+        "strategy": item.strategy,
+        "notes": item.notes,
+        "created_at": item.created_at,
+    }
+
+
+def schedule_response(loan: Loan, uva: UvaRate | None) -> dict:
+    return {
+        "loan_id": loan.id,
+        "unit": loan.unit,
+        "uva_value": _float(uva.value) if uva else None,
+        "uva_date": uva.date if uva else None,
+        "installments": [
+            _installment_response(item, loan.unit, uva)
+            for item in sorted(loan.installments, key=lambda row: row.number)
+        ],
+    }
+
+
+def _apply_rows(installments: list[LoanInstallment], rows: list[dict[str, Decimal]]) -> None:
+    for item, row in zip(installments, rows, strict=True):
+        item.amount = row["amount"]
+        item.capital = row["capital"]
+        item.interest = row["interest"]
+        item.balance = row["balance"]
+
+
+def _recalculate_pending(loan: Loan, new_balance: Decimal) -> None:
+    pending = _pending(loan)
+    if not pending or new_balance <= 0:
+        return
+    # Dates and the number of installments are preserved: rule B keeps the term.
+    _apply_rows(pending, amortization_rows(new_balance, loan.tna, len(pending)))
+
+
+def create_loan(db: Session, user: User, data: LoanCreate) -> Loan:
+    paid = data.paid_installments
+    fee_rate = _rate(data.fee_rate)
+
+    if paid == 0:
+        balance = _dec(data.principal)  # type: ignore[arg-type]
+        principal = balance
+        term_total = int(data.term_total)  # type: ignore[arg-type]
+        first_due_date = data.first_due_date  # type: ignore[assignment]
+        start_date = add_months(first_due_date, -1)
+        next_due_date = first_due_date
+        remaining = term_total
+    else:
+        balance = _dec(data.current_balance)
+        principal = _dec(data.principal) if data.principal is not None else None
+        remaining = int(data.remaining_installments)  # type: ignore[arg-type]
+        term_total = paid + remaining
+        next_due_date = data.next_due_date  # type: ignore[assignment]
+        # ``next_due_date`` is the first unpaid installment. The first due date
+        # was ``paid`` months earlier, and the loan itself started one month
+        # before that first due date.
+        start_date = add_months(next_due_date, -(paid + 1))
+
+    loan = Loan(
+        user_id=user.id,
+        type=data.type,
+        entity=data.entity,
+        entity_hmac=_entity_hmac(data.entity),
+        unit=data.unit,
+        principal=principal,
+        current_balance=_money(balance),
+        tna=_rate(data.tna),
+        tea=_rate(data.tea),
+        term_total=term_total,
+        paid_installments=paid,
+        start_date=start_date,
+        next_due_date=next_due_date,
+        status="active",
+        fee_rate=fee_rate,
+        notes=data.notes or "",
+    )
+    db.add(loan)
+    db.flush()
+
+    rows = amortization_rows(balance, loan.tna, remaining)
+    for offset, row in enumerate(rows):
+        number = paid + 1 + offset
+        db.add(
+            LoanInstallment(
+                loan_id=loan.id,
+                number=number,
+                due_date=add_months(next_due_date, offset),
+                amount=row["amount"],
+                capital=row["capital"],
+                interest=row["interest"],
+                balance=row["balance"],
+                status="pending",
+            )
+        )
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+def list_loans(db: Session, user: User, status: str | None = None) -> list[dict]:
+    user_ids = scoped_user_ids_for(user.id, db)
+    query = (
+        db.query(Loan).options(selectinload(Loan.installments)).filter(Loan.user_id.in_(user_ids))
+    )
+    if status:
+        query = query.filter(Loan.status == status)
+    loans = query.order_by(Loan.created_at.desc(), Loan.id.desc()).all()
+
+    users = db.query(User).filter(User.id.in_(user_ids)).all()
+    names = {row.id: (row.full_name or row.email) for row in users}
+    uva = get_cached_uva_rate(db) if any(loan.unit == "UVA" for loan in loans) else None
+    return [
+        loan_to_response(db, loan, uva=uva, user_name=names.get(loan.user_id)) for loan in loans
+    ]
+
+
+def get_loan(db: Session, user: User, loan_id: int) -> dict:
+    loan = _visible_loan(db, user, loan_id)
+    uva = get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return loan_to_response(db, loan, uva=uva)
+
+
+def get_schedule(db: Session, user: User, loan_id: int) -> dict:
+    loan = _visible_loan(db, user, loan_id)
+    uva = get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return schedule_response(loan, uva)
+
+
+def update_loan(db: Session, user: User, loan_id: int, data: LoanUpdate) -> Loan:
+    loan = _owned_loan(db, user, loan_id)
+    changes = data.model_dump(exclude_unset=True)
+
+    if "entity" in changes and changes["entity"] is not None:
+        loan.entity = changes["entity"]
+        loan.entity_hmac = _entity_hmac(changes["entity"])
+    if "notes" in changes and changes["notes"] is not None:
+        loan.notes = changes["notes"]
+
+    for field in (
+        "current_balance",
+        "term_total",
+        "paid_installments",
+        "next_due_date",
+        "fee_rate",
+    ):
+        if field in changes and changes[field] is not None:
+            value = _rate(changes[field]) if field == "fee_rate" else changes[field]
+            setattr(loan, field, value)
+    for field in ("tna", "tea"):
+        if field in changes and changes[field] is not None:
+            setattr(loan, field, _rate(changes[field]))
+
+    try:
+        validate_tna_tea(loan.tna, loan.tea)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    if loan.term_total < loan.paid_installments:
+        raise HTTPException(
+            status_code=422,
+            detail="term_total no puede ser menor que las cuotas pagas",
+        )
+
+    recalculate = any(
+        field in changes and changes[field] is not None
+        for field in ("current_balance", "term_total", "tna", "tea")
+    )
+    if recalculate and loan.current_balance > 0:
+        _recalculate_pending(loan, loan.current_balance)
+
+    if "paid_installments" in changes and "next_due_date" not in changes:
+        next_number = loan.paid_installments + 1
+        candidate = next(
+            (item for item in loan.installments if item.number == next_number),
+            None,
+        )
+        if candidate is not None:
+            loan.next_due_date = candidate.due_date
+
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+def pay_installment(
+    db: Session,
+    user: User,
+    loan_id: int,
+    number: int,
+    payload: LoanPayRequest | None,
+) -> Loan:
+    loan = _owned_loan(db, user, loan_id)
+    if loan.status != "active":
+        raise HTTPException(status_code=400, detail="El crédito no está activo")
+
+    installment = next(
+        (item for item in loan.installments if item.number == number),
+        None,
+    )
+    if installment is None:
+        raise HTTPException(status_code=404, detail="Cuota no encontrada")
+    if installment.status == "paid":
+        raise HTTPException(status_code=400, detail="La cuota ya está paga")
+    if installment.status == "canceled":
+        raise HTTPException(status_code=400, detail="La cuota está cancelada")
+
+    paid_date = payload.paid_at if payload and payload.paid_at else date.today()
+    paid_amount = (
+        _dec(payload.paid_amount)
+        if payload and payload.paid_amount is not None
+        else _dec(installment.amount)
+    )
+    installment.status = "paid"
+    installment.paid_at = datetime.combine(paid_date, time.min)
+    installment.paid_amount = _money(paid_amount)
+    if loan.unit == "UVA":
+        uva = get_cached_uva_rate(db)
+        installment.paid_amount_ars = _money(paid_amount * uva.value) if uva is not None else None
+    else:
+        installment.paid_amount_ars = _money(paid_amount)
+
+    loan.current_balance = max(
+        _money(_dec(loan.current_balance) - _dec(installment.capital)),
+        _money(0),
+    )
+    loan.paid_installments = loan.paid_installments + 1
+
+    pending = _pending(loan)
+    if pending:
+        loan.next_due_date = min(item.due_date for item in pending)
+    else:
+        loan.status = "paid_off"
+
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+def create_prepayment(
+    db: Session, user: User, loan_id: int, data: LoanPrepaymentCreate
+) -> tuple[Loan, LoanPrepayment, list[dict]]:
+    loan = _owned_loan(db, user, loan_id)
+    if loan.status != "active":
+        raise HTTPException(status_code=400, detail="El crédito no está activo")
+
+    uva: UvaRate | None = None
+    if loan.unit == "ARS" and data.unit == "UVA":
+        raise HTTPException(
+            status_code=422,
+            detail="Un crédito en ARS sólo acepta precancelaciones en ARS",
+        )
+    if loan.unit == "UVA" or data.unit == "UVA":
+        uva = get_uva_rate(db)
+
+    if loan.unit == "UVA":
+        assert uva is not None
+        if data.unit == "UVA":
+            amount = _money(data.amount)
+            amount_ars = _money(amount * uva.value)
+        else:
+            amount_ars = _money(data.amount)
+            amount = _money(amount_ars / uva.value)
+    else:
+        amount = _money(data.amount)
+        amount_ars = amount
+
+    if amount <= 0:
+        raise HTTPException(status_code=422, detail="El monto debe ser mayor a cero")
+    if amount > loan.current_balance + TWO_PLACES:
+        raise HTTPException(
+            status_code=422,
+            detail="El monto no puede superar el saldo pendiente",
+        )
+    if amount > loan.current_balance:
+        # Rounding the ARS→UVA conversion can overshoot by one cent. Clamp it
+        # instead of rejecting a prepayment the user meant as "pay it all".
+        amount = _money(loan.current_balance)
+        if loan.unit == "UVA":
+            assert uva is not None
+            amount_ars = _money(amount * uva.value)
+
+    exempt = is_fee_exempt(loan.start_date, loan.term_total, data.date)
+    fee = _money(0) if exempt else _money(amount_ars * _dec(loan.fee_rate))
+    new_balance = _money(_dec(loan.current_balance) - amount)
+    if new_balance < 0:
+        new_balance = _money(0)
+
+    prepayment = LoanPrepayment(
+        loan_id=loan.id,
+        date=data.date,
+        amount=amount,
+        amount_ars=amount_ars,
+        fee=fee,
+        strategy=data.strategy,
+        notes=data.notes or "",
+    )
+    db.add(prepayment)
+    loan.current_balance = new_balance
+
+    if new_balance == 0:
+        for item in _pending(loan):
+            item.status = "canceled"
+        loan.status = "paid_off"
+    else:
+        _recalculate_pending(loan, new_balance)
+
+    db.commit()
+    db.refresh(loan)
+    db.refresh(prepayment)
+    return (
+        loan,
+        prepayment,
+        [
+            _installment_response(item, loan.unit, uva)
+            for item in sorted(loan.installments, key=lambda row: row.number)
+        ],
+    )
+
+
+def cancel_loan(db: Session, user: User, loan_id: int, payload: LoanCancelRequest | None) -> Loan:
+    loan = _owned_loan(db, user, loan_id)
+    for item in _pending(loan):
+        item.status = "canceled"
+    loan.status = "canceled"
+
+    if payload and payload.notes and payload.notes.strip():
+        stamp = (payload.date or date.today()).isoformat()
+        entry = f"[{stamp}] {payload.notes.strip()}"
+        loan.notes = f"{loan.notes}\n{entry}".strip() if loan.notes else entry
+
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+# ── UVA (BCRA) ───────────────────────────────────────────────────────────────
+
+
+def parse_bcra_uva(payload: dict) -> dict | None:
+    """Read the latest UVA value from the BCRA v4 (or legacy v3) response."""
+    candidates: list[tuple[date, Decimal]] = []
+    for item in payload.get("results") or []:
+        rows = item.get("detalle") if isinstance(item, dict) else None
+        if not rows:
+            rows = [item] if isinstance(item, dict) else []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            raw_date = row.get("fecha")
+            raw_value = row.get("valor")
+            if raw_date is None or raw_value is None:
+                continue
+            try:
+                parsed_date = date.fromisoformat(str(raw_date)[:10])
+                parsed_value = _uva_value(raw_value)
+            except (TypeError, ValueError):
+                continue
+            if parsed_value > 0:
+                candidates.append((parsed_date, parsed_value))
+    if not candidates:
+        return None
+    latest_date, latest_value = max(candidates, key=lambda row: row[0])
+    return {"date": latest_date, "value": latest_value, "source": "BCRA"}
+
+
+def fetch_bcra_uva() -> dict | None:
+    try:
+        response = requests.get(BCRA_UVA_URL, timeout=UVA_FETCH_TIMEOUT)
+        response.raise_for_status()
+        data = parse_bcra_uva(response.json())
+        if data is None:
+            logger.warning("BCRA returned no UVA values")
+        return data
+    except Exception as exc:
+        logger.warning("BCRA UVA rate unavailable: %s", exc)
+        return None
+
+
+def save_uva_rate(db: Session, data: dict) -> UvaRate:
+    row = db.query(UvaRate).filter(UvaRate.date == data["date"]).first()
+    if row is None:
+        row = UvaRate(
+            date=data["date"],
+            value=_uva_value(data["value"]),
+            source=data.get("source") or "BCRA",
+            fetched_at=datetime.utcnow(),
+        )
+        db.add(row)
+    else:
+        row.value = _uva_value(data["value"])
+        row.source = data.get("source") or "BCRA"
+        row.fetched_at = datetime.utcnow()
+    db.flush()
+    return row
+
+
+def get_cached_uva_rate(db: Session) -> UvaRate | None:
+    return db.query(UvaRate).order_by(UvaRate.date.desc()).first()
+
+
+def get_uva_rate(db: Session) -> UvaRate:
+    cached = get_cached_uva_rate(db)
+    if cached is not None:
+        return cached
+    fetched = fetch_bcra_uva()
+    if fetched is None:
+        raise HTTPException(
+            status_code=503,
+            detail="No hay valor de UVA disponible; BCRA no respondió",
+        )
+    row = save_uva_rate(db, fetched)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def refresh_uva_rate(db: Session) -> UvaRate | None:
+    """Task entry point: upsert the latest BCRA value, keep the cache on failure."""
+    fetched = fetch_bcra_uva()
+    if fetched is None:
+        return get_cached_uva_rate(db)
+    row = save_uva_rate(db, fetched)
+    db.commit()
+    db.refresh(row)
+    return row

@@ -157,6 +157,47 @@
 │ details            │
 │ created_at         │
 └────────────────────┘
+
+┌──────────────────────┐          ┌──────────────────────────┐
+│        Loan          │1       * │    LoanInstallment       │
+│──────────────────────│──────────│──────────────────────────│
+│ id                   │          │ id                       │
+│ user_id          FK  │          │ loan_id              FK  │
+│ type                 │          │ number                   │
+│ entity (enc)         │          │ due_date                 │
+│ entity_hmac          │          │ amount                   │
+│ unit                 │          │ capital                  │
+│ principal            │          │ interest                 │
+│ current_balance      │          │ balance                  │
+│ tna / tea            │          │ status                   │
+│ term_total           │          │ paid_at                  │
+│ paid_installments    │          │ paid_amount              │
+│ start_date           │          │ paid_amount_ars          │
+│ next_due_date        │          └──────────────────────────┘
+│ status               │
+│ fee_rate             │          ┌──────────────────────────┐
+│ notes (enc)          │1       * │     LoanPrepayment       │
+│ created_at           │──────────│──────────────────────────│
+│ updated_at           │          │ id                       │
+└──────────┬───────────┘          │ loan_id              FK  │
+           │                      │ date                     │
+           │ *                    │ amount                   │
+           ▼                      │ amount_ars               │
+   User.id (CASCADE)              │ fee                      │
+                                  │ strategy                 │
+                                  │ notes (enc)              │
+                                  │ created_at               │
+                                  └──────────────────────────┘
+
+┌──────────────────────┐
+│       UvaRate        │   global cache, no user_id
+│──────────────────────│
+│ id                   │
+│ date (unique)        │
+│ value                │
+│ source               │
+│ fetched_at           │
+└──────────────────────┘
 ```
 
 ## Entity Details
@@ -496,6 +537,81 @@
 | `user_agent` | EncryptedType | nullable | Encrypted |
 | `details` | Text | nullable | Additional context |
 | `created_at` | DateTime | default `utcnow` | |
+
+### Loan
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `user_id` | Integer | FK → users.id, NOT NULL, indexed, CASCADE | Owner; list/read shared with the family group |
+| `type` | String(20) | NOT NULL | `hipotecario` / `prendario` / `personal` |
+| `entity` | EncryptedType | NOT NULL | Bank or financial institution, AES-encrypted |
+| `entity_hmac` | String(64) | NOT NULL, indexed | Keyed HMAC for lookup |
+| `unit` | String(3) | NOT NULL | `ARS` / `UVA` |
+| `principal` | Numeric(16,2) | nullable | Original principal; null for started loans with unknown original amount |
+| `current_balance` | Numeric(16,2) | NOT NULL | Current capital balance in `unit` |
+| `tna` | Numeric(7,4) | NOT NULL | Annual nominal rate as a percentage |
+| `tea` | Numeric(7,4) | NOT NULL | Annual effective rate as a percentage |
+| `term_total` | Integer | NOT NULL | Paid plus remaining installments |
+| `paid_installments` | Integer | NOT NULL, default `0` | Installments already paid |
+| `start_date` | Date | NOT NULL | Loan origination date: first due date minus one month |
+| `next_due_date` | Date | NOT NULL, indexed | Next pending due date |
+| `status` | String(12) | NOT NULL, default `active`, indexed | `active` / `paid_off` / `canceled` |
+| `fee_rate` | Numeric(5,4) | NOT NULL, default `0.0363` | Prepayment fee (3% + IVA) |
+| `notes` | EncryptedType | default `""` | AES-encrypted |
+| `created_at` | DateTime | default `utcnow` | |
+| `updated_at` | DateTime | default `utcnow`, onupdate | |
+
+**Indexes:** (`user_id`), (`status`), (`next_due_date`), (`entity_hmac`)
+
+### LoanInstallment
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `loan_id` | Integer | FK → loans.id, NOT NULL, indexed, CASCADE | Parent loan |
+| `number` | Integer | NOT NULL | 1..term_total |
+| `due_date` | Date | NOT NULL, indexed | |
+| `amount` | Numeric(16,2) | NOT NULL | Installment total in the loan unit |
+| `capital` | Numeric(16,2) | NOT NULL | Capital component |
+| `interest` | Numeric(16,2) | NOT NULL | Interest component |
+| `balance` | Numeric(16,2) | NOT NULL | Remaining capital after this installment |
+| `status` | String(12) | NOT NULL, indexed | `pending` / `paid` / `canceled` |
+| `paid_at` | DateTime | nullable | |
+| `paid_amount` | Numeric(16,2) | nullable | Amount paid in the loan unit |
+| `paid_amount_ars` | Numeric(16,2) | nullable | Amount paid in ARS for UVA loans |
+
+**Constraints:** UNIQUE(`loan_id`, `number`)
+
+**Indexes:** (`loan_id`), (`status`), (`due_date`)
+
+### LoanPrepayment
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `loan_id` | Integer | FK → loans.id, NOT NULL, indexed, CASCADE | Parent loan |
+| `date` | Date | NOT NULL | Date the prepayment is applied |
+| `amount` | Numeric(16,2) | NOT NULL | Amount imputed to capital in the loan unit |
+| `amount_ars` | Numeric(16,2) | nullable | ARS equivalent for UVA loans |
+| `fee` | Numeric(16,2) | NOT NULL, default `0` | Fee in ARS; zero when exempt |
+| `strategy` | String(20) | NOT NULL, default `reduce_installment` | Strategy B keeps the term and lowers the installment |
+| `notes` | EncryptedType | default `""` | AES-encrypted |
+| `created_at` | DateTime | default `utcnow` | |
+
+**Indexes:** (`loan_id`)
+
+### UvaRate
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `date` | Date | UNIQUE, NOT NULL, indexed | Date of the UVA value |
+| `value` | Numeric(12,6) | NOT NULL | UVA value in ARS |
+| `source` | String(20) | NOT NULL, default `BCRA` | Data source |
+| `fetched_at` | DateTime | default `utcnow` | Last fetch timestamp |
+
+Global cache table: no `user_id`, shared by every UVA loan. The monthly Celery task upserts one row per date.
 
 ### Additional Tables
 

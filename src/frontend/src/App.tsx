@@ -53,6 +53,7 @@ const CategoryDashboard = lazy(() => import("./pages/CategoryDashboard"));
 const BudgetPage = lazy(() => import("./pages/BudgetPage"));
 const InstallmentsPage = lazy(() => import("./pages/InstallmentsPage"));
 const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
+const LoansPage = lazy(() => import("./pages/LoansPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const OAuthCallbackPage = lazy(() => import("./pages/OAuthCallbackPage"));
 const TelegramCallbackPage = lazy(() => import("./pages/TelegramCallbackPage"));
@@ -80,6 +81,7 @@ const TABS = [
     tour: "sidebar-programados",
   },
   { path: "/investments", label: "Inversiones", icon: "investments", exact: false },
+  { path: "/loans", label: "Créditos", icon: "bank", exact: false },
   {
     path: "/clasificacion",
     label: "Clasificación",
@@ -548,6 +550,14 @@ function MainLayout() {
                       element={
                         <RequireAuth>
                           <InvestmentsPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/loans"
+                      element={
+                        <RequireAuth>
+                          <LoansPage />
                         </RequireAuth>
                       }
                     />

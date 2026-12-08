@@ -1,0 +1,990 @@
+feature: loans
+domain: Loans
+type: full
+version: "1.1.0"
+status: implemented
+owner: full-stack
+created: 2026-12-07
+updated: 2026-12-07
+github_issue: 700
+
+# === WHAT ===
+description: |
+  Loan tracking for Argentine mortgages, pledge loans (prendarios) and personal
+  loans. Users register a loan, get a French-amortization schedule, record paid
+  installments, simulate and record partial prepayments, and follow the balance
+  in ARS or UVAs. Family members can read the loans of the group; only the owner
+  can mutate them. A dashboard KPI surfaces total debt.
+
+  The first version assumes a loan that already exists, either brand new or
+  already started: for started loans the user enters the current balance, the
+  number of paid installments, the remaining installments and the next due date,
+  and past installments are never generated or recalculated.
+
+  Out of scope for v1 is listed in `out_of_scope` below.
+
+out_of_scope:
+  - "Creating Expense, Income, budget or bot records from a loan (no integration with gastos, presupuestos or bots)."
+  - "Importing bank statements, loan statements or payment receipts."
+  - "Variable rates, rate changes over time and refinancing."
+  - "Modeling the pandemic-era rescheduled installment tail."
+  - "Per-entity fee tables: v1 uses a configurable fee_rate per loan."
+  - "Automatic due-date notifications (email, Telegram, WhatsApp or push)."
+  - "Multi-currency loans other than ARS and UVA."
+
+# === REQUIREMENTS ===
+requirements:
+  functional:
+    - id: FR-1
+      requirement: Create, list, read and update loans with type, entity, unit, TNA, TEA, term and dates.
+      priority: must
+    - id: FR-2
+      requirement: Generate a French-amortization schedule for new loans (paid_installments = 0).
+      priority: must
+    - id: FR-3
+      requirement: Support loans that already started, entering current balance, paid installments, remaining installments and next due date without generating past installments.
+      priority: must
+    - id: FR-4
+      requirement: Track loans in ARS or UVA, using the BCRA UVA rate for ARS estimates.
+      priority: must
+    - id: FR-5
+      requirement: Return the full schedule with amounts in the loan unit and ARS estimates when a UVA rate is available.
+      priority: must
+    - id: FR-6
+      requirement: Mark an installment as paid without allowing a double payment.
+      priority: must
+    - id: FR-7
+      requirement: Record a partial prepayment with strategy B (keep term, reduce installment amount).
+      priority: must
+    - id: FR-8
+      requirement: Calculate the prepayment fee with the per-loan fee_rate and exempt it after the greater of 25% of the term and 180 days.
+      priority: must
+    - id: FR-9
+      requirement: Cancel a loan, preserving paid installments and canceling pending ones.
+      priority: must
+    - id: FR-10
+      requirement: Allow family group members to list and read loans while restricting every mutation to the owner.
+      priority: must
+    - id: FR-11
+      requirement: Expose a dashboard KPI with total loan debt and a link to the loans page.
+      priority: should
+    - id: FR-12
+      requirement: Provide a projection view comparing the balance with and without a recurring extra payment.
+      priority: could
+
+  non_functional:
+    - id: NFR-1
+      requirement: The bank entity and free-text notes are encrypted at rest, with an indexed HMAC for the entity.
+      priority: must
+    - id: NFR-2
+      requirement: Every loans endpoint requires a valid JWT; unauthenticated requests return 401.
+      priority: must
+    - id: NFR-3
+      requirement: Monetary amounts use fixed-precision decimals, rounded to 2 decimals, and UVA values to 6 decimals.
+      priority: must
+    - id: NFR-4
+      requirement: The UVA refresh task runs on the first day of each month, is idempotent per date and falls back to the latest cached value when BCRA is unavailable.
+      priority: must
+    - id: NFR-5
+      requirement: Listing up to 20 loans and a schedule of up to 360 installments responds within 500 ms at p95 under normal production load.
+      priority: should
+    - id: NFR-6
+      requirement: The loans page, modal, tabs and entity combobox meet WCAG 2.1 AA keyboard and labeling requirements.
+      priority: must
+    - id: NFR-7
+      requirement: The curated OpenAPI contract and the generated frontend client stay in sync with the endpoints and schemas of this spec.
+      priority: must
+    - id: NFR-8
+      requirement: Schema changes ship only through an Alembic migration; no startup create_all or ad-hoc migrate scripts.
+      priority: must
+    - id: NFR-9
+      requirement: Plaintext entity names and notes never appear in application logs, error payloads or analytics.
+      priority: must
+
+# === SECURITY ===
+security:
+  sensitive_fields:
+    - field: entity
+      entity: Loan
+      classification: financial
+      protection: encryption
+    - field: entity_hmac
+      entity: Loan
+      classification: financial
+      protection: hashing
+    - field: notes
+      entity: Loan
+      classification: financial
+      protection: encryption
+    - field: notes
+      entity: LoanPrepayment
+      classification: financial
+      protection: encryption
+    - field: principal
+      entity: Loan
+      classification: financial
+      protection: none
+    - field: current_balance
+      entity: Loan
+      classification: financial
+      protection: none
+    - field: amount
+      entity: LoanInstallment
+      classification: financial
+      protection: none
+    - field: amount
+      entity: LoanPrepayment
+      classification: financial
+      protection: none
+  auth_scope: required
+  threat_notes: |
+    Loans are scoped by user_id. List and read include accepted family group
+    members; create, update, pay, prepay and cancel are owner-only. Foreign
+    resources return 404 so their existence is not leaked. The entity name and
+    notes are AES-encrypted fields; entity_hmac is a keyed HMAC used for indexed
+    lookup and never replaces encryption. Amounts are financial data but are
+    needed in plaintext for calculations, so they rely on database access
+    controls and TLS rather than field encryption. Prepayment and payment
+    endpoints must be idempotent-safe against double submission and must not log
+    request bodies containing entity or notes.
+
+# === PRE-EVALUATION ===
+pre_evaluation:
+  dependencies:
+    - "Auth feature: JWT get_current_user dependency."
+    - "Family groups: accepted group membership for read access."
+    - "Encryption helpers used by Card/Account for EncryptedType and HMAC columns."
+    - "Celery worker and beat schedule for the monthly UVA refresh."
+    - "BCRA public API for the UVA index (variable 31, series 7913)."
+    - "Frontend design system and TanStack Query patterns."
+    - "Dashboard page and its KPI grid."
+  data_requirements:
+    - "New tables: loans, loan_installments, loan_prepayments, uva_rates."
+    - "No changes to expenses, income, budgets, cards, accounts or users tables."
+    - "Indexes: loans(user_id), loans(status), loans(next_due_date), loans(entity_hmac); loan_installments(loan_id), loan_installments(status), loan_installments(due_date); loan_prepayments(loan_id); uva_rates(date) unique."
+    - "Unique constraint (loan_id, number) on loan_installments."
+  api_changes:
+    - "GET /loans - list visible loans, optional status filter."
+    - "POST /loans - create a new or already-started loan and generate future installments."
+    - "GET /loans/{loan_id} - loan detail."
+    - "PUT /loans/{loan_id} - owner update, recalculating only future installments when needed."
+    - "GET /loans/{loan_id}/schedule - full installment schedule with UVA/ARS estimates."
+    - "POST /loans/{loan_id}/installments/{number}/pay - mark one installment paid."
+    - "POST /loans/{loan_id}/prepayments - partial prepayment with strategy B."
+    - "POST /loans/{loan_id}/cancel - cancel loan and pending installments."
+    - "GET /uva/rate - latest cached BCRA UVA value."
+  ui_changes:
+    - "New LoansPage at /loans with KPI strip, loan sidebar and master-detail."
+    - "LoanFormModal with type/unit cards, searchable entity combobox and started-loan mode."
+    - "LoanScheduleTab, LoanProjectionTab, LoanPrepaymentTab and LoanDataTab."
+    - "Dashboard loans KPI card."
+  migration_needed: true
+  rebuild_required:
+    backend: true
+    frontend: true
+  risks:
+    - "UVA data unavailable on first run: schedule must not break, ARS estimates are null and the UI shows an explicit empty state."
+    - "Rounding differences between the bank statement and the calculated schedule: the user can update the current balance and future schedule."
+    - "Double payment or double prepayment from a duplicated request: transitions must be validated server-side."
+    - "Month-end date arithmetic for due dates and the 25% term threshold."
+    - "BCRA API changes or outages: cached fallback and monthly idempotent refresh mitigate it."
+    - "Very long terms (up to 360 installments) must not produce an unresponsive schedule query."
+  open_questions:
+    - question: "Are prepayment fees calculated the same for partial and total prepayments?"
+      resolution: resolved
+      answer: "Yes for v1: the fee_rate rule and exemption apply to both. This is a simplification; each bank may charge differently and that is out of scope."
+    - question: "Does the app recalculate past installments when the balance or rate changes?"
+      resolution: resolved
+      answer: "No. Only pending installments are recalculated; paid installments are immutable."
+    - question: "Should the UVA rate be refreshed manually?"
+      resolution: resolved
+      answer: "No. A Celery task updates it on day 1 of each month; GET /uva/rate only reads the cache and falls back to BCRA when the cache is empty."
+    - question: "Are variable rates and refinancing supported?"
+      resolution: deferred
+      rationale: "Explicitly out of scope for v1; the data model stores one TNA/TEA per loan."
+    - question: "Should due dates trigger notifications?"
+      resolution: deferred
+      rationale: "Out of scope for v1; notifications would be a separate feature."
+
+# === WHO ===
+users:
+  - role: authenticated_user
+    can: [list, read, create, update, pay_installment, prepay, cancel, simulate_projection]
+    description: "Owns the loans they create and can mutate them."
+  - role: family_member
+    can: [list, read]
+    description: "Accepted member of the owner's family group; read-only."
+  - role: system_task
+    can: [upsert_uva_rate]
+    description: "Celery beat task that refreshes the BCRA UVA value."
+
+# === DATA ===
+entities:
+  - name: Loan
+    table: loans
+    description: A mortgage, pledge or personal loan owned by one user.
+    fields:
+      - name: id
+        type: integer
+        required: true
+        description: Auto-increment primary key.
+        constraints: [primary_key]
+      - name: user_id
+        type: integer
+        required: true
+        description: Owner of the loan.
+        constraints: [foreign_key: users.id, indexed, ondelete: CASCADE]
+      - name: type
+        type: string
+        required: true
+        description: Loan type.
+        constraints: [enum: hipotecario|prendario|personal]
+      - name: entity
+        type: string
+        required: true
+        description: Bank or financial institution, AES-encrypted.
+        constraints: [encrypted]
+      - name: entity_hmac
+        type: string
+        required: true
+        description: Keyed HMAC of entity for indexed lookup.
+        constraints: [indexed, hmac_sha256, max_length: 64]
+      - name: unit
+        type: string
+        required: true
+        description: Unit in which balance and installments are stored.
+        constraints: [enum: ARS|UVA]
+      - name: principal
+        type: decimal
+        required: false
+        description: Original principal in unit; null for a started loan whose original amount is unknown.
+        constraints: [numeric: 16,2, nullable]
+      - name: current_balance
+        type: decimal
+        required: true
+        description: Current capital balance in unit.
+        constraints: [numeric: 16,2, non_negative]
+      - name: tna
+        type: decimal
+        required: true
+        description: Annual nominal rate as a percentage (for example 7.5000).
+        constraints: [numeric: 7,4, non_negative]
+      - name: tea
+        type: decimal
+        required: true
+        description: Annual effective rate as a percentage, validated against TNA.
+        constraints: [numeric: 7,4, non_negative]
+      - name: term_total
+        type: integer
+        required: true
+        description: Total number of installments, paid plus remaining.
+        constraints: [positive]
+      - name: paid_installments
+        type: integer
+        required: true
+        default: 0
+        description: Number of installments already paid at registration or through the app.
+        constraints: [non_negative, less_than_or_equal: term_total]
+      - name: start_date
+        type: date
+        required: true
+        description: Loan start date; derived from the due dates for new and started loans.
+      - name: next_due_date
+        type: date
+        required: true
+        description: Next pending installment due date.
+      - name: status
+        type: string
+        required: true
+        default: active
+        description: Loan lifecycle state.
+        constraints: [enum: active|paid_off|canceled]
+      - name: fee_rate
+        type: decimal
+        required: true
+        default: 0.0363
+        description: Prepayment fee rate (3% + IVA = 3.63% by default).
+        constraints: [numeric: 5,4, non_negative]
+      - name: notes
+        type: string
+        required: false
+        default: ""
+        description: Free-text notes, AES-encrypted.
+        constraints: [encrypted]
+      - name: created_at
+        type: datetime
+        required: true
+        description: Creation timestamp.
+      - name: updated_at
+        type: datetime
+        required: true
+        description: Last update timestamp.
+    indexes:
+      - columns: [user_id]
+      - columns: [status]
+      - columns: [next_due_date]
+      - columns: [entity_hmac]
+    relationships:
+      - type: many-to-one
+        target: User
+        via: user_id
+        ondelete: CASCADE
+      - type: one-to-many
+        target: LoanInstallment
+        via: loan_id
+        ondelete: CASCADE
+      - type: one-to-many
+        target: LoanPrepayment
+        via: loan_id
+        ondelete: CASCADE
+
+  - name: LoanInstallment
+    table: loan_installments
+    description: One scheduled installment of a loan.
+    fields:
+      - name: id
+        type: integer
+        required: true
+        description: Auto-increment primary key.
+        constraints: [primary_key]
+      - name: loan_id
+        type: integer
+        required: true
+        description: Parent loan.
+        constraints: [foreign_key: loans.id, indexed, ondelete: CASCADE]
+      - name: number
+        type: integer
+        required: true
+        description: Installment number from 1 to term_total.
+        constraints: [positive, unique_with: loan_id]
+      - name: due_date
+        type: date
+        required: true
+        description: Due date.
+        constraints: [indexed]
+      - name: amount
+        type: decimal
+        required: true
+        description: Installment total in the loan unit (UVA or ARS).
+        constraints: [numeric: 16,2, non_negative]
+      - name: capital
+        type: decimal
+        required: true
+        description: Capital component in the loan unit.
+        constraints: [numeric: 16,2, non_negative]
+      - name: interest
+        type: decimal
+        required: true
+        description: Interest component in the loan unit.
+        constraints: [numeric: 16,2, non_negative]
+      - name: balance
+        type: decimal
+        required: true
+        description: Remaining capital after this installment, in the loan unit.
+        constraints: [numeric: 16,2, non_negative]
+      - name: status
+        type: string
+        required: true
+        default: pending
+        description: Installment state.
+        constraints: [enum: pending|paid|canceled, indexed]
+      - name: paid_at
+        type: datetime
+        required: false
+        description: Payment timestamp.
+      - name: paid_amount
+        type: decimal
+        required: false
+        description: Amount actually paid in the loan unit.
+        constraints: [numeric: 16,2, nullable]
+      - name: paid_amount_ars
+        type: decimal
+        required: false
+        description: Amount actually paid in ARS for UVA loans.
+        constraints: [numeric: 16,2, nullable]
+    constraints:
+      - "UNIQUE(loan_id, number)"
+    indexes:
+      - columns: [loan_id]
+      - columns: [status]
+      - columns: [due_date]
+    relationships:
+      - type: many-to-one
+        target: Loan
+        via: loan_id
+        ondelete: CASCADE
+
+  - name: LoanPrepayment
+    table: loan_prepayments
+    description: A partial or total capital prepayment applied to a loan.
+    fields:
+      - name: id
+        type: integer
+        required: true
+        description: Auto-increment primary key.
+        constraints: [primary_key]
+      - name: loan_id
+        type: integer
+        required: true
+        description: Parent loan.
+        constraints: [foreign_key: loans.id, indexed, ondelete: CASCADE]
+      - name: date
+        type: date
+        required: true
+        description: Date the prepayment is applied.
+      - name: amount
+        type: decimal
+        required: true
+        description: Amount imputed to capital, in the loan unit.
+        constraints: [numeric: 16,2, positive]
+      - name: amount_ars
+        type: decimal
+        required: false
+        description: Equivalent amount in ARS for UVA loans.
+        constraints: [numeric: 16,2, nullable]
+      - name: fee
+        type: decimal
+        required: true
+        default: 0
+        description: Prepayment fee in ARS; zero when exempt.
+        constraints: [numeric: 16,2, non_negative]
+      - name: strategy
+        type: string
+        required: true
+        default: reduce_installment
+        description: Prepayment strategy; v1 supports only B.
+        constraints: [enum: reduce_installment]
+      - name: notes
+        type: string
+        required: false
+        default: ""
+        description: Free-text notes, AES-encrypted.
+        constraints: [encrypted]
+      - name: created_at
+        type: datetime
+        required: true
+        description: Creation timestamp.
+    relationships:
+      - type: many-to-one
+        target: Loan
+        via: loan_id
+        ondelete: CASCADE
+
+  - name: UvaRate
+    table: uva_rates
+    description: Global cache of the BCRA UVA value; no user_id.
+    fields:
+      - name: id
+        type: integer
+        required: true
+        description: Auto-increment primary key.
+        constraints: [primary_key]
+      - name: date
+        type: date
+        required: true
+        description: Date of the UVA value.
+        constraints: [unique, indexed]
+      - name: value
+        type: decimal
+        required: true
+        description: UVA value in ARS.
+        constraints: [numeric: 12,6, positive]
+      - name: source
+        type: string
+        required: true
+        default: BCRA
+        description: Data source identifier.
+        constraints: [max_length: 20]
+      - name: fetched_at
+        type: datetime
+        required: true
+        description: When the value was fetched from the source.
+
+# === API ===
+endpoints:
+  - method: GET
+    path: /loans
+    summary: List loans visible to the authenticated user (own plus accepted family group).
+    auth: required
+    query_params:
+      - name: status
+        type: string
+        required: false
+        description: "Filter by lifecycle state: active, paid_off or canceled."
+    response:
+      type: array
+      items: LoanResponse
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+
+  - method: POST
+    path: /loans
+    summary: Create a new loan or register an already-started loan.
+    auth: required
+    request: LoanCreate
+    response: LoanResponse
+    status: 201
+    validation:
+      - "type, entity, unit, tna and tea are always required."
+      - "paid_installments = 0 requires principal, term_total and first_due_date."
+      - "paid_installments > 0 requires current_balance, remaining_installments and next_due_date."
+      - "TEA must match (1 + tna/1200)^12 - 1 within 0.05 percentage points."
+      - "term_total = paid_installments + remaining_installments for started loans."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 422
+        condition: Invalid enum, missing conditional fields or inconsistent TNA/TEA.
+
+  - method: GET
+    path: /loans/{loan_id}
+    summary: Get one loan visible to the user.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    response: LoanResponse
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan does not exist or is not visible to the user.
+
+  - method: PUT
+    path: /loans/{loan_id}
+    summary: Update a loan owned by the user.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    request: LoanUpdate
+    response: LoanResponse
+    validation:
+      - "Only the owner can update; group members receive 404."
+      - "If current_balance, term_total, tna or tea changes, recalculate only pending installments keeping their dates and count."
+      - "Paid installments are never modified."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan does not exist or the user is not the owner.
+      - status: 422
+        condition: Invalid values or inconsistent TNA/TEA.
+
+  - method: GET
+    path: /loans/{loan_id}/schedule
+    summary: Get the full installment schedule with ARS estimates for UVA loans.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    response: LoanScheduleResponse
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan does not exist or is not visible to the user.
+
+  - method: POST
+    path: /loans/{loan_id}/installments/{number}/pay
+    summary: Mark one pending installment as paid.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+      - name: number
+        type: integer
+        required: true
+    request: LoanInstallmentPayRequest
+    response: LoanResponse
+    validation:
+      - "Only the owner can pay."
+      - "The installment must exist, be pending and belong to the loan."
+      - "paid_at defaults to now; paid_amount defaults to the installment amount."
+      - "Update paid_installments and next_due_date; set paid_off when no pending installment remains."
+    errors:
+      - status: 400
+        condition: Installment already paid or canceled, or number out of range.
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan not found or not owned by the user.
+
+  - method: POST
+    path: /loans/{loan_id}/prepayments
+    summary: Apply a partial or total prepayment with strategy B.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    request: LoanPrepaymentCreate
+    response: LoanPrepaymentResponse
+    status: 201
+    validation:
+      - "Only the owner can prepay."
+      - "amount must be greater than zero and at most the remaining balance."
+      - "For ARS loans unit must be ARS; for UVA loans ARS is converted using the current UVA value."
+      - "The amount is imputed 100% to capital; dates and installment count are preserved and each future amount is recalculated."
+      - "If the remaining balance reaches zero, pending installments are canceled and the loan becomes paid_off."
+      - "The fee uses fee_rate unless the prepayment date reaches the exemption threshold."
+    errors:
+      - status: 400
+        condition: Invalid amount, wrong unit or loan not active.
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan not found or not owned by the user.
+      - status: 422
+        condition: Missing or invalid fields.
+
+  - method: POST
+    path: /loans/{loan_id}/cancel
+    summary: Cancel a loan and all pending installments.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    request: LoanCancelRequest
+    response: LoanResponse
+    validation:
+      - "Only the owner can cancel."
+      - "Set status = canceled and cancel pending installments; paid installments are untouched."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan not found or not owned by the user.
+
+  - method: GET
+    path: /uva/rate
+    summary: Get the latest cached BCRA UVA value.
+    auth: required
+    response: UvaRateResponse
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 503
+        condition: No cached value and BCRA is unavailable.
+
+# === BUSINESS RULES ===
+business_rules:
+  - id: BR-1
+    rule: Every loan belongs to one user; list and read include accepted family group members, every mutation is owner-only and foreign resources return 404.
+    enforced_in: router
+    rationale: Protects financial data and avoids leaking the existence of loans outside the user's scope.
+
+  - id: BR-2
+    rule: "type is one of hipotecario, prendario or personal; unit is ARS or UVA; status is active, paid_off or canceled."
+    enforced_in: model + schema
+    rationale: Closed vocabularies keep reporting, filters and the UI predictable.
+
+  - id: BR-3
+    rule: "The schedule uses the French system: payment = P * i / (1 - (1+i)^-n), with i = tna / 100 / 12 and n = remaining installments; when i = 0, payment = P / n."
+    enforced_in: service
+    rationale: It is the amortization system used by the mortgage, pledge and personal loans in scope.
+
+  - id: BR-4
+    rule: "TNA and TEA are mandatory percentages. TEA must equal (1 + tna/1200)^12 - 1 within 0.05 percentage points; otherwise the request fails with 422."
+    enforced_in: schema + service
+    rationale: Prevents inconsistent rates that would make the schedule disagree with the bank statement.
+
+  - id: BR-5
+    rule: "UVA values come from BCRA variable 31, series 7913. The app caches the latest value in uva_rates, uses the latest cached value as fallback, and a Celery task refreshes it on day 1 of each month idempotently by date. There is no manual refresh button."
+    enforced_in: service + task
+    rationale: The UVA is a public daily index; caching makes the schedule resilient to BCRA outages and avoids a request per page view.
+
+  - id: BR-6
+    rule: "For UVA loans, capital and installments are stored in UVAs. The schedule returns an ARS estimate using the current UVA value for every installment, but the frontend shows ARS amounts only for the next 5 installments; the rest stays in UVAs because the final amount is reported by the bank."
+    enforced_in: service + frontend
+    rationale: UVA loans are settled at the bank's UVA value on each due date, so only near-term ARS estimates are meaningful.
+
+  - id: BR-7
+    rule: "For a new loan (paid_installments = 0), principal, term_total and first_due_date are required, start_date = first_due_date - 1 month, and installments 1..term_total are generated."
+    enforced_in: service
+    rationale: Gives a complete schedule from the first due date without inventing a start date.
+
+  - id: BR-8
+    rule: "For a started loan (paid_installments >= 1), current_balance, remaining_installments and next_due_date are required; term_total = paid_installments + remaining_installments; next_due_date is the first unpaid installment, so start_date is derived from next_due_date minus (paid_installments + 1) months; only future installments are generated and past ones are never recalculated."
+    enforced_in: service
+    rationale: Users adopt loans mid-life; reconstructing past payments would create fictional data that the bank never charged.
+
+  - id: BR-9
+    rule: "An installment can be paid once. Paying updates paid_at, paid_amount, paid_amount_ars, increments paid_installments, moves next_due_date to the next pending installment and sets paid_off when none remain. Paying an already paid or canceled installment fails with 400."
+    enforced_in: router + service
+    rationale: Keeps the paid history immutable and prevents double-counting a payment.
+
+  - id: BR-10
+    rule: "Prepayment strategy B imputes 100% of the amount to capital, keeps the original due dates and installment count, and recalculates the amount of each pending installment over the remaining balance and remaining term. If the balance reaches zero, pending installments are canceled and the loan becomes paid_off."
+    enforced_in: service
+    rationale: "It matches the chosen bank behavior: the user pays the same number of installments but a lower amount, with no schedule rewrite."
+
+  - id: BR-11
+    rule: "The prepayment fee is amount_ars * fee_rate, with fee_rate configurable per loan and default 0.0363 (3% + IVA). It is exempt when the prepayment date is on or after max(start_date + ceil(term_total * 0.25) months, start_date + 180 days). V1 applies the same rule to partial and total prepayments."
+    enforced_in: service
+    rationale: Reproduces the common Argentine mortgage rule; the 25%/180-day simplification covers the banks in scope and can be refined per entity later.
+
+  - id: BR-12
+    rule: "PUT recalculates only pending installments when current_balance, term_total, tna or tea changes, preserving their due dates and count. Paid installments and prepayment history are not touched."
+    enforced_in: service
+    rationale: Lets the user correct the loan after a bank statement without destroying the audited payment history.
+
+  - id: BR-13
+    rule: "Canceling a loan sets status = canceled and cancels pending installments; paid installments remain paid and the loan is not deleted."
+    enforced_in: router + service
+    rationale: Preserves financial history while removing the loan from active tracking.
+
+  - id: BR-14
+    rule: "Money uses fixed-precision decimals rounded to 2 decimals; UVA values use 6 decimals. Totals are calculated from the stored precision values, never from binary floats."
+    enforced_in: service
+    rationale: Avoids cent drift in schedules and matches accounting expectations.
+
+  - id: BR-15
+    rule: "The bank entity and notes are encrypted at rest and never logged in plaintext; entity_hmac supports indexed lookup without decrypting every row."
+    enforced_in: model + logging
+    rationale: Bank names and free-text notes are sensitive financial context.
+
+  - id: BR-16
+    rule: "Loans never create Expense, Income or budget records, never import statements, never model variable rates or refinancing, and never send due-date notifications."
+    enforced_in: service + frontend
+    rationale: Keeps v1 bounded and avoids coupling to features whose lifecycle is independent.
+
+# === UI ===
+frontend:
+  pages:
+    - name: LoansPage
+      route: /loans
+      description: "KPI strip, loan sidebar with cards/progress/status, master-detail and the four tabs."
+      components:
+        - LoansSidebar
+        - LoansKpiStrip
+        - LoanDetailHeader
+        - LoanScheduleTab
+        - LoanProjectionTab
+        - LoanPrepaymentTab
+        - LoanDataTab
+        - LoanFormModal
+    - name: DashboardPage
+      route: /dashboard
+      description: "Adds a dedicated total-debt KPI card that links to /loans."
+      components:
+        - LoansKpiCard
+  components:
+    - name: LoanFormModal
+      description: "Create/edit modal with type and unit cards, searchable entity combobox, paid-installments field that switches to started-loan mode, computed term, side summary with the 25% threshold and TNA/TEA, fixed footer and validation."
+    - name: LoansSidebar
+      description: "List of loans with type, entity, unit, progress bar (paid/term) and status badge; selecting one updates the detail."
+    - name: LoanScheduleTab
+      description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states."
+    - name: LoanProjectionTab
+      description: "SVG chart comparing the balance without prepayments against a recurring extra payment, with a slider, cancellation point and summary of installments, savings and cumulative advance."
+    - name: LoanPrepaymentTab
+      description: "Simulator in ARS or UVA, strategy B, fee or exemption, resulting installment and total to disburse, plus recording a real prepayment."
+    - name: LoanDataTab
+      description: "Read-only loan data plus owner edit and cancel actions."
+    - name: LoansKpiCard
+      description: "Dashboard card with total debt and a link to /loans."
+  interactions:
+    - action: "User opens the new-loan modal."
+      result: "Focus moves into the dialog, Escape closes it, labels are associated and the footer actions stay visible."
+    - action: "User types at least one paid installment."
+      result: "The form automatically switches to 'Crédito en curso' mode and asks for current balance, remaining installments and next due date instead of principal, term and first due date."
+    - action: "User searches an entity in the combobox."
+      result: "Filtering works by keyboard with ArrowUp/ArrowDown, Enter selects and Escape closes the listbox."
+    - action: "User opens the schedule of a UVA loan."
+      result: "Amounts are shown in UVAs; the UVA reference is visible; ARS estimates appear only for the next 5 pending installments and a missing UVA shows an explicit empty state."
+    - action: "User moves the projection slider."
+      result: "The SVG and the summary recalculate locally without a network request."
+    - action: "User simulates a prepayment."
+      result: "The simulator shows the fee or its exemption, the new installment under rule B and the total to disburse before confirmation."
+    - action: "User confirms a payment, prepayment or cancellation."
+      result: "The mutation invalidates the loan list and detail queries and refreshes the schedule."
+    - action: "User cancels the loan."
+      result: "A confirmation explains that pending installments will be canceled and paid history preserved."
+    - action: "User opens /loans with no loans."
+      result: "An empty state explains how to add the first loan and opens the form modal."
+    - action: "User navigates the tabs."
+      result: "Tabs expose role=tablist/tab/tabpanel, ArrowLeft/ArrowRight move focus and the selected tab is announced."
+
+# === INTEGRATIONS ===
+integrations:
+  - system: bcra_uva_api
+    how: "Fetches variable 31, series 7913 and stores the value in uva_rates; the latest cached value is the fallback when BCRA is unavailable."
+  - system: celery
+    how: "Monthly beat task refreshes the UVA value on day 1, idempotent by date."
+  - system: dashboard
+    how: "Dashboard renders a dedicated loan-debt KPI and links to /loans; it reads loan data without mutating it."
+  - system: family_groups
+    how: "Accepted group membership grants read access to the owner's loans; mutations stay owner-only."
+  - system: auth
+    how: "All routes use the JWT get_current_user dependency."
+  - system: openapi_client
+    how: "The curated OpenAPI contract defines the loans schemas and operationIds; orval regenerates the frontend client."
+
+# === MIGRATIONS ===
+migrations:
+  - script: 000000000008_loans.py
+    description: >
+      Alembic migration creating loans, loan_installments, loan_prepayments and
+      uva_rates with their indexes and the UNIQUE(loan_id, number) constraint.
+      Confirm the revision id against the current head before implementing.
+      Downgrade drops the four tables in reverse dependency order.
+    idempotent: false
+    run_before: []
+    tables_affected: [loans, loan_installments, loan_prepayments, uva_rates]
+
+# === TESTS ===
+tests:
+  - id: T-1
+    scenario: Create a new ARS loan and generate the full French schedule.
+    type: integration
+    given: Authenticated user with no loans.
+    when: "POST /loans with type=personal, unit=ARS, principal=1000000, term_total=12, first_due_date, tna=60, tea=79.586."
+    then: "201 with loan and 12 pending installments whose capital plus interest equals amount and whose last balance is 0."
+    priority: high
+  - id: T-2
+    scenario: Reject an inconsistent TEA.
+    type: integration
+    given: Authenticated user.
+    when: "POST /loans with tna=60 and tea=50."
+    then: "422 with a clear TNA/TEA message and no loan created."
+    priority: high
+  - id: T-3
+    scenario: Register an already-started loan without generating past installments.
+    type: integration
+    given: Authenticated user with a loan already 12 installments in.
+    when: "POST /loans with paid_installments=12, current_balance, remaining_installments=228 and next_due_date."
+    then: "201, term_total=240, no installment with number <= 12, first generated number is 13, start_date is derived correctly."
+    priority: high
+  - id: T-4
+    scenario: Started-loan request missing conditional fields.
+    type: integration
+    given: Authenticated user.
+    when: "POST /loans with paid_installments=5 but no current_balance, remaining_installments or next_due_date."
+    then: "422 listing the missing fields."
+    priority: high
+  - id: T-5
+    scenario: Pay a pending installment and advance the next due date.
+    type: integration
+    given: Active loan with pending installments.
+    when: "POST /loans/{id}/installments/1/pay."
+    then: "The installment is paid, paid_installments increments, next_due_date moves to installment 2 and the response is the updated loan."
+    priority: high
+  - id: T-6
+    scenario: Reject paying the same installment twice.
+    type: integration
+    given: An installment already paid.
+    when: "POST /loans/{id}/installments/{number}/pay again."
+    then: "400 and the installment/payment history is unchanged."
+    priority: high
+  - id: T-7
+    scenario: Pay the last pending installment closes the loan.
+    type: integration
+    given: Loan with exactly one pending installment.
+    when: "Pay that installment."
+    then: "status=paid_off and no pending installments remain."
+    priority: high
+  - id: T-8
+    scenario: Partial prepayment keeps dates and count and lowers future installments.
+    type: integration
+    given: Active loan with a known balance and tna.
+    when: "POST /loans/{id}/prepayments with a valid amount before the exemption threshold."
+    then: "The fee is charged, current_balance drops, each pending installment has the same due date and number but a lower amount."
+    priority: high
+  - id: T-9
+    scenario: Total prepayment cancels remaining installments.
+    type: integration
+    given: Active loan with a known balance.
+    when: "POST /loans/{id}/prepayments with amount equal to the remaining balance."
+    then: "Balance is 0, pending installments are canceled, loan status is paid_off and paid installments are unchanged."
+    priority: high
+  - id: T-10
+    scenario: Fee exemption at the greater of 25% of term and 180 days.
+    type: unit
+    given: Loan with term_total=240, start_date and fee_rate.
+    when: "A prepayment is applied exactly at the threshold date and another one day earlier."
+    then: "The threshold date has fee=0; the earlier date charges amount * fee_rate."
+    priority: high
+  - id: T-11
+    scenario: UVA schedule uses the cached rate and handles a missing rate.
+    type: integration
+    given: UVA loan and a cached UvaRate.
+    when: "GET /loans/{id}/schedule."
+    then: "amount_ars = amount * rate.value for every installment; without any rate, amount_ars and uva_value are null and the request still returns 200."
+    priority: high
+  - id: T-12
+    scenario: Group read and owner-only write scoping.
+    type: integration
+    given: Loan owned by another accepted group member, and a loan owned by an unrelated user.
+    when: "GET /loans, GET /loans/{id}, PUT /loans/{id}, pay and prepay."
+    then: "The group loan is listed and readable; mutations return 404; the unrelated loan returns 404 for every operation."
+    priority: high
+  - id: T-13
+    scenario: UVA refresh task is monthly and idempotent by date.
+    type: integration
+    given: A UvaRate for a date and a mocked BCRA response for the same date.
+    when: "The refresh task runs twice."
+    then: "Only one row exists for the date, the value/source/fetched_at are updated consistently and no duplicate is created."
+    priority: high
+  - id: T-14
+    scenario: Frontend form auto-switches to started-loan mode.
+    type: unit
+    given: The new-loan modal is open in new-loan mode.
+    when: "The user types 12 in 'Cuotas ya pagas'."
+    then: "The form shows current balance, remaining installments and next due date, hides principal/term/first due date and validates the new required fields."
+    priority: high
+  - id: T-15
+    scenario: Frontend entity combobox is keyboard operable.
+    type: unit
+    given: The loan form is open with entity options.
+    when: "The user focuses the combobox and presses ArrowDown, ArrowDown and Enter."
+    then: "The second option is selected and the listbox closes."
+    priority: medium
+  - id: T-16
+    scenario: Frontend schedule shows ARS only for the next 5 pending UVA installments.
+    type: unit
+    given: A UVA loan with more than 5 pending installments and a UVA rate.
+    when: "The schedule tab renders."
+    then: "The first 5 pending rows show an ARS estimate; later rows show UVAs only, and paid rows keep their paid state."
+    priority: high
+  - id: T-17
+    scenario: Frontend prepayment simulator explains exemption and rule B.
+    type: unit
+    given: A loan at or after the exemption threshold.
+    when: "The user enters a prepayment amount."
+    then: "The simulator shows fee=0 as exempt, the recalculated installment and the total to disburse, and requires confirmation before mutating."
+    priority: medium
+  - id: T-18
+    scenario: Frontend projection reacts to the slider.
+    type: unit
+    given: The projection tab is open.
+    when: "The user moves the monthly extra-payment slider."
+    then: "The SVG paths and the installments/savings/advance summary update without a network request."
+    priority: low
+
+# === DOCUMENTATION DELIVERABLES ===
+documentation:
+  - file: docs/specs/openapi.yaml
+    action: update
+    description: "Curated contract with loan and UVA paths, stable operationIds and the Loan/Uva schemas."
+  - file: docs/specs/architecture/data-model.md
+    action: update
+    description: "Add loans, loan_installments, loan_prepayments and uva_rates to the ERD and entity details."
+  - file: docs/specs/features/loans.spec.yaml
+    action: create
+    description: "This feature spec."
+
+# === SPEC HISTORY ===
+changelog:
+  - date: 2026-12-07
+    version: "1.0.0"
+    change: "Initial full spec: scope, French amortization, TNA/TEA, UVA, started loans, payments, prepayment B, fee and exemption, security, API, UI, migrations and tests."
+  - date: 2026-12-07
+    version: "1.1.0"
+    change: "Implemented backend, frontend, UVA monthly refresh, Alembic migration and tests."
