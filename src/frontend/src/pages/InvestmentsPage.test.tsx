@@ -194,6 +194,33 @@ describe("InvestmentsPage filters", () => {
   });
 });
 
+describe("InvestmentsPage portfolio summary", () => {
+  it("summarizes the portfolio with total value, P&L, dollars and brokers", async () => {
+    renderPage();
+    await waitForTable();
+
+    const summary = screen.getByRole("region", { name: "Resumen de la cartera" });
+
+    expect(within(summary).getByText("Valor total")).toBeInTheDocument();
+    expect(within(summary).getByText("$ 300,00")).toBeInTheDocument();
+    expect(within(summary).getByText("+$ 100,00")).toBeInTheDocument();
+    expect(within(summary).getByText("+50.0%")).toBeInTheDocument();
+    expect(within(summary).getByText("U$S 0,00")).toBeInTheDocument();
+    expect(within(summary).getByText("2")).toBeInTheDocument();
+    expect(within(summary).getByText("InvertirOnline · Portfolio Personal")).toBeInTheDocument();
+  });
+
+  it("renders each chart inside one card with a single title", async () => {
+    renderPage();
+    await waitForTable();
+
+    expect(screen.getAllByRole("heading", { name: "Composición por tipo" })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { name: "Por broker" })).toHaveLength(1);
+    expect(screen.getByRole("article", { name: "Composición por tipo" })).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Por broker" })).toBeInTheDocument();
+  });
+});
+
 describe("InvestmentsPage query states", () => {
   it("shows the error state and retries the investments query", async () => {
     vi.mocked(getInvestments).mockRejectedValue(new Error("network"));
