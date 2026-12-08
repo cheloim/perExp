@@ -696,7 +696,7 @@ export default function Dashboard() {
               </ResponsiveContainer>
 
               <table className="sr-only">
-                <caption>Gastos por categoría</caption>
+                <caption className="sr-only">Gastos por categoría</caption>
                 <thead>
                   <tr>
                     <th scope="col">Categoría</th>
