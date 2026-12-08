@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import LoansPage from "./LoansPage";
+import { makeLoan, makeSchedule } from "../components/loans/loanFixtures";
+
+const h = vi.hoisted(() => ({
+  getLoans: vi.fn(),
+  getLoanSchedule: vi.fn(),
+  createLoan: vi.fn(),
+  createPrepayment: vi.fn(),
+  payInstallment: vi.fn(),
+  cancelLoan: vi.fn(),
+}));
+
+vi.mock("../api/loans", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../api/loans")>();
+  return { ...actual, ...h };
+});
+
+function renderPage() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <LoansPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  const loan = makeLoan();
+  h.getLoanSchedule.mockResolvedValue(makeSchedule(loan));
+});
+
+describe("LoansPage query states", () => {
+  it("shows a loading skeleton before the first response", () => {
+    h.getLoans.mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    expect(screen.getAllByLabelText("Cargando...").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Sin créditos registrados")).not.toBeInTheDocument();
+  });
+
+  it("shows an error with retry", async () => {
+    h.getLoans.mockRejectedValue(new Error("network"));
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar los créditos.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+
+    await waitFor(() => expect(h.getLoans).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows an empty state with the create action", async () => {
+    h.getLoans.mockResolvedValue([]);
+    renderPage();
+
+    expect(await screen.findByText("Sin créditos registrados")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cargar mi primer crédito" }));
+    expect(screen.getByRole("dialog", { name: "Nuevo crédito" })).toBeInTheDocument();
+  });
+
+  it("renders the selected loan and its schedule", async () => {
+    const loan = makeLoan();
+    h.getLoans.mockResolvedValue([loan]);
+    renderPage();
+
+    expect(await screen.findByText("Deuda total")).toBeInTheDocument();
+    expect(screen.getAllByText("Banco Galicia").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: "Cronograma" })).toBeInTheDocument();
+    expect(screen.getByRole("table")).toHaveTextContent("$ 500.000,00");
+  });
+
+  it("creates a loan, invalidates the list and closes the modal", async () => {
+    const loan = makeLoan();
+    h.getLoans.mockResolvedValue([loan]);
+    h.createLoan.mockResolvedValue(makeLoan({ id: 99 }));
+    renderPage();
+
+    await screen.findByText("Deuda total");
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo crédito" }));
+
+    fireEvent.change(screen.getByLabelText("Entidad"), {
+      target: { value: "Banco Galicia" },
+    });
+    fireEvent.change(screen.getByLabelText(/Monto original/), { target: { value: "1000000" } });
+    fireEvent.change(screen.getByLabelText(/Plazo \(meses\)/), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText(/Primer vencimiento/), {
+      target: { value: "2027-01-10" },
+    });
+    fireEvent.change(screen.getByLabelText(/TNA \(%\)/), { target: { value: "7.5" } });
+    fireEvent.change(screen.getByLabelText(/TEA \(%\)/), { target: { value: "7.76" } });
+    fireEvent.click(screen.getByRole("button", { name: "Crear crédito" }));
+
+    await waitFor(() =>
+      expect(h.createLoan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entity: "Banco Galicia",
+          principal: 1_000_000,
+          term_total: 12,
+          tna: 7.5,
+          tea: 7.76,
+        }),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(h.getLoans.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});
