@@ -20,14 +20,19 @@ export default function MobileHeader({
   onOpenUserPanel,
   onOpenNotifications,
 }: MobileHeaderProps) {
+  const appInitial = APP_NAME.trim().charAt(0).toUpperCase();
+
   return (
     <header className="md:hidden h-14 border-b border-[var(--border-color)] bg-sidebar flex items-center justify-between px-4 sticky top-0 z-20">
       {/* Left: logo + app name */}
       <div className="flex items-center gap-2">
-        <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center text-white text-xs font-bold">
-          A
+        <div
+          className="w-8 h-8 rounded-lg bg-[var(--color-primary-strong)] flex items-center justify-center text-[var(--color-on-primary-strong)] text-sm font-bold"
+          aria-hidden="true"
+        >
+          {appInitial}
         </div>
-        <span className="font-semibold text-[var(--color-on-sidebar)] tracking-tight">
+        <span className="text-sm font-semibold text-[var(--color-on-sidebar)] tracking-tight">
           {APP_NAME}
         </span>
       </div>
