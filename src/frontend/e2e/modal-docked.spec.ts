@@ -42,6 +42,10 @@ test.describe("modals with the docked assistant", () => {
       await page.addInitScript((w) => {
         window.localStorage.setItem("ai_drawer_mode", "docked");
         window.localStorage.setItem("ai_drawer_width", String(w));
+        // This test is about the modal stacking above the docked assistant, not
+        // about the sidebar width. At 720px the pinned sidebar would leave too
+        // little room for the expenses table, so use the rail here.
+        window.localStorage.setItem("oikonomia:sidebar-pinned", "0");
       }, width);
       await mockBackend(page, OVERRIDES);
       await page.route(/\/api\/expenses(\?.*)?$/, (route) =>
