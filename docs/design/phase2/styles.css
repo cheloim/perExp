@@ -2374,6 +2374,10 @@ body.capture .sidebar {
   font-size: var(--type-legend);
 }
 
+.budget-group-values > span {
+  white-space: nowrap;
+}
+
 .budget-group-values strong {
   color: var(--text);
   font-size: var(--type-legend-value);

@@ -49,6 +49,18 @@ full-page mobile baja la barra fija al final) y `&rail=1` (sidebar en rail de 64
 | **Sidebar** | Alineado con #711: Reportes vive en **Herramientas**, junto a Aviso/Asistente/Importar/Guía. La primera versión del mock lo tenía en Principal; corregido. |
 | **Gastos y Clasificación** | Cambio menor, sin rediseño estructural. No son ChartCards. |
 
+## Tipografía
+
+El mock carga **Inter** desde Google Fonts con el mismo stack que producción
+(`Inter, Cantarell, Ubuntu, system-ui, ...`). Antes el mock no cargaba Inter y en Linux caía
+en Cantarell sin avisar; ahora la fuente es determinista y coincide con la app.
+
+GNOME 50 usa **Adwaita Sans** como fuente del sistema. No lo adoptamos en este mock
+porque implicaría una migración tipográfica de todo el producto y no es necesario para
+validar layout/color. Si se decide migrar, hay que hacerlo en producción, self-hostear o
+declarar el fallback, y repetir las capturas; no se debe dejar que el navegador elija una
+fuente distinta por máquina.
+
 ## Escala única (desktop / mobile)
 
 Se aplica desde `styles.css` con las variables `--type-*`; ninguna pantalla sobreescribe

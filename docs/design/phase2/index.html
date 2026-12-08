@@ -8,6 +8,15 @@
       content="Prototipo estático de la fase 2 de unificación visual de Oikonomia."
     />
     <title>Oikonomia · Fase 2 — Unificación visual</title>
+    <!-- Same Inter load as the production SPA. Without this, a machine without
+         Inter installed falls through to Cantarell and the mock stops matching
+         the product typeface. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
