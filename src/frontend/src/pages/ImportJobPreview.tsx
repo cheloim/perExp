@@ -437,7 +437,7 @@ export default function ImportJobPreview() {
       )}
 
       {showDiscardModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+        <div className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center">
           <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-6 w-full max-w-sm mx-4 shadow-xl">
             <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-2">
               Descartar importación
@@ -467,7 +467,7 @@ export default function ImportJobPreview() {
       )}
 
       {showResultModal && importResult && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+        <div className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center">
           <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-6 w-full max-w-sm mx-4 shadow-xl">
             <div className="text-center mb-4">
               <div className="text-4xl mb-2">✅</div>

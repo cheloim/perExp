@@ -45,7 +45,7 @@ export default function NotificationDetailModal({
 
   return (
     <div
-      className={`fixed inset-0 ${zClassName} flex items-center justify-center p-4 animate-modal-backdrop bg-black/40`}
+      className={`dialog-backdrop fixed inset-0 ${zClassName} flex items-center justify-center p-4 animate-modal-backdrop`}
       onClick={onClose}
     >
       <div

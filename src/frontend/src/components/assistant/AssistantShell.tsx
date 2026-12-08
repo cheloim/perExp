@@ -965,7 +965,7 @@ export function AssistantShell({
       ) : (
         <div
           data-testid="assistant-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 animate-modal-backdrop bg-black/60"
+          className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 animate-modal-backdrop"
           onClick={onToggle}
         >
           {panel}

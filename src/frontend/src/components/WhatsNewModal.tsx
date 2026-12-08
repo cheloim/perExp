@@ -17,7 +17,7 @@ function WhatsNewModal({ onClose }: WhatsNewModalProps) {
   if (!SHOW_WHATS_NEW) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div className="dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4">
       <div className="card w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-to-r from-[var(--color-primary)] to-[#62a0ea] p-6 text-white shrink-0">
