@@ -34,6 +34,7 @@ import {
   getUncategorizedCount,
   getMe,
 } from "../api/client";
+import { getLoans } from "../api/loans";
 import type { Expense, ExpenseCreate } from "../types";
 import {
   formatMoney,
@@ -310,6 +311,20 @@ export default function Dashboard() {
     staleTime: 60_000,
     enabled: deferred,
   });
+
+  // Loans KPI. The endpoint is the single source: never recompute a schedule
+  // here, only add the ARS valuation the list already returns.
+  const { data: loansData = [], isLoading: loansLoading } = useQuery({
+    queryKey: ["loans"],
+    queryFn: () => getLoans(),
+    staleTime: 60_000,
+    enabled: deferred,
+  });
+  const activeLoans = loansData.filter((loan) => loan.status === "active");
+  const loansDebt = activeLoans.reduce((sum, loan) => {
+    if (loan.unit === "ARS") return sum + loan.current_balance;
+    return sum + (loan.current_balance_ars ?? 0);
+  }, 0);
 
   // USD exchange rate for conversion (Tier 3: deferred)
   const { data: usdRate } = useQuery({
@@ -592,8 +607,8 @@ export default function Dashboard() {
 
       {/* KPI Row */}
       <div
-        className={`grid grid-cols-2 ${
-          savingsArs > 0 || totalUsd > 0 ? "md:grid-cols-5" : "md:grid-cols-4"
+        className={`grid grid-cols-2 md:grid-cols-3 ${
+          savingsArs > 0 || totalUsd > 0 ? "xl:grid-cols-6" : "xl:grid-cols-5"
         } gap-4`}
       >
         <Link
@@ -673,6 +688,22 @@ export default function Dashboard() {
             </div>
           </Link>
         )}
+        <Link
+          to="/loans"
+          className="card p-5 cursor-pointer hover:bg-[var(--color-base-alt)] transition-colors"
+        >
+          <p className="text-xs text-tertiary uppercase mb-1">Créditos</p>
+          <p className="text-lg font-bold text-[var(--color-danger-text)]">
+            {loansLoading ? "—" : formatMoney(loansDebt, "ARS")}
+          </p>
+          <p className="text-xs text-tertiary mt-1">
+            {activeLoans.length > 0
+              ? `${activeLoans.length} crédito${activeLoans.length === 1 ? "" : "s"} activo${
+                  activeLoans.length === 1 ? "" : "s"
+                } · ver detalle →`
+              : "Sin créditos activos · cargar →"}
+          </p>
+        </Link>
       </div>
 
       {/* Gastos por Categoría + Transacciones — side by side */}

@@ -667,6 +667,31 @@
     padding: 0.75rem;
   }
 
+  /* Native <progress> styled as the loan card/progress bar. Keeps the value
+     semantics for assistive tech and avoids inline widths in the UI. */
+  .loan-progress {
+    display: block;
+    height: 6px;
+    width: 100%;
+    border: 0;
+    border-radius: 9999px;
+    overflow: hidden;
+    appearance: none;
+    background: var(--color-base-alt);
+  }
+  .loan-progress::-webkit-progress-bar {
+    border-radius: 9999px;
+    background: var(--color-base-alt);
+  }
+  .loan-progress::-webkit-progress-value {
+    border-radius: 9999px;
+    background: var(--color-primary);
+  }
+  .loan-progress::-moz-progress-bar {
+    border-radius: 9999px;
+    background: var(--color-primary);
+  }
+
   /* ── Input (Adwaita entry) ── */
   .input {
     width: 100%;
