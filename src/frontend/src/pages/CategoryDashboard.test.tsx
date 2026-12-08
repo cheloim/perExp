@@ -88,6 +88,20 @@ describe("CategoryDashboard query states", () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument();
   });
 
+  it("names the screen-reader table without adding a visible caption", async () => {
+    h.getMyGroup.mockResolvedValue(null);
+    h.getDashboard.mockResolvedValue(SUMMARY);
+    h.getCategoryTrend.mockResolvedValue({ rows: [], categories: [] });
+    h.getTopMerchants.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByRole("table", { name: "Gastos por categoría" })).toBeInTheDocument();
+    // Firefox paints a table's <caption> even when the table is clipped by
+    // `sr-only`; the accessible name must come from aria-label instead.
+    expect(screen.queryByText("Gastos por categoría")).not.toBeInTheDocument();
+  });
+
   it("keeps the previous data and the other cards when a refetch fails", async () => {
     h.getMyGroup.mockResolvedValue(null);
     h.getDashboard.mockResolvedValueOnce(SUMMARY).mockRejectedValueOnce(new Error("network"));

@@ -35,6 +35,29 @@ const DASHBOARD_WITH_CATEGORIES = {
   ],
 };
 
+test("renders the category chart heading only once", async ({ page }) => {
+  await seedAuth(page);
+  await mockBackend(page, {
+    "/dashboard/summary": DASHBOARD_WITH_CATEGORIES,
+    "/dashboard/scheduled-summary": { installments: [], manual: [] },
+    "/dashboard/credit-card-pasivos": { total_pasivos: 0, count: 0, pasivos: [] },
+    "/investments/usd-rate": { rate: 1000, date: "2026-11-01", source: "e2e" },
+    "/dashboard/tag-summary": [],
+    "/dashboard/installments/monthly-load": [],
+    "/dashboard/top-merchants": [],
+    "/expenses/uncategorized-count": { count: 0 },
+  });
+  await page.goto("/");
+
+  const card = page.locator(".card").filter({ hasText: "Gastos por categoría" }).first();
+  await expect(card).toBeVisible({ timeout: 20_000 });
+
+  // Firefox paints a <caption> even inside an sr-only table, which leaked this
+  // second copy over the card heading and the donut.
+  await expect(card.getByText("Gastos por categoría", { exact: true })).toHaveCount(1);
+  await expect(card.getByRole("table", { name: "Gastos por categoría" })).toHaveCount(1);
+});
+
 test.describe("dashboard layout with the docked assistant", () => {
   test.skip(({ isMobile }) => isMobile === true, "docking only applies on desktop");
 

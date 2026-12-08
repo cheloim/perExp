@@ -695,8 +695,7 @@ export default function Dashboard() {
                 </PieChart>
               </ResponsiveContainer>
 
-              <table className="sr-only">
-                <caption>Gastos por categoría</caption>
+              <table className="sr-only" aria-label="Gastos por categoría">
                 <thead>
                   <tr>
                     <th scope="col">Categoría</th>
