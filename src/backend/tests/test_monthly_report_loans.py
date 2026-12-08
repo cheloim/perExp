@@ -39,6 +39,7 @@ def _loan(db, user: User, *, entity: str, unit: str, principal: str) -> loans.Lo
 
 def test_monthly_report_includes_active_loans_and_month_payments(db):
     user = _user(db)
+    db.query(UvaRate).delete()
     db.add(UvaRate(date=date(2026, 12, 5), value=Decimal("2000.000000"), source="BCRA"))
     db.flush()
     uva_loan = _loan(db, user, entity="Banco UVA", unit="UVA", principal="35000")
