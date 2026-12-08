@@ -1,6 +1,12 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { seedAuth, mockBackend, settleOpenAnimations } from "./helpers";
+import {
+  seedAuth,
+  mockBackend,
+  openAssistant,
+  reopenTrigger,
+  settleOpenAnimations,
+} from "./helpers";
 
 /**
  * e2e coverage for the investments surface of the unified assistant.
@@ -19,15 +25,6 @@ async function openInvestmentsApp(page: import("@playwright/test").Page) {
   await seedAuth(page);
   await mockBackend(page);
   await page.goto("/investments");
-}
-
-/** The investments surface owns its own floating trigger. */
-async function openAssistant(page: import("@playwright/test").Page) {
-  const trigger = page.getByRole("button", {
-    name: "Abrir Asistente de Inversiones",
-  });
-  await trigger.waitFor({ state: "visible", timeout: 15_000 });
-  await trigger.click();
 }
 
 test.describe("investments assistant", () => {
@@ -53,9 +50,7 @@ test.describe("investments assistant", () => {
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Abrir Asistente de Inversiones" }),
-    ).toBeVisible();
+    await expect(reopenTrigger(page)).toBeVisible();
   });
 
   test("Enter sends and Shift+Enter inserts a newline", async ({ page }) => {
