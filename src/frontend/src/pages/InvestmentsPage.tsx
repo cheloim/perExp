@@ -25,11 +25,14 @@ import { InvestmentDetailModal } from "../components/InvestmentDetailModal";
 // Parses "1.234,56" or "1234,56" or "1234.56" → 1234.56
 import { CurrencyInput } from "../components/ui/CurrencyInput";
 import Dialog from "../components/ui/Dialog";
+import ChartCard from "../components/ui/ChartCard";
 import FilterChip from "../components/ui/FilterChip";
 import Money from "../components/ui/Money";
+import PageHeader from "../components/ui/PageHeader";
 import PageState from "../components/ui/PageState";
 import { QueryErrorBanner } from "../components/ui/QueryState";
 import { SkeletonCard } from "../components/ui/Skeleton";
+import SummaryBar from "../components/ui/SummaryBar";
 
 const INVESTMENT_TYPES = [
   "Acción",
@@ -45,17 +48,35 @@ const INVESTMENT_TYPES = [
 
 const BROKERS = ["InvertirOnline", "Portfolio Personal"];
 
+const DEFAULT_TYPE_COLOR = "var(--gnome-gray-2)";
+
+/**
+ * Chart palette from the app tokens. These are the same hues used by the
+ * phase 2 mocks; labels stay in the regular accessible text token.
+ */
 const TYPE_COLORS: Record<string, string> = {
-  Acción: "#6366f1",
-  Cedear: "#8b5cf6",
-  Bono: "#3b82f6",
-  Letra: "#06b6d4",
-  ON: "#14b8a6",
-  FCI: "#10b981",
-  Caución: "#f59e0b",
-  "Plazo Fijo": "#f97316",
-  Otro: "#94a3b8",
+  Acción: "var(--gnome-blue-4)",
+  Cedear: "var(--gnome-purple-2)",
+  Bono: "var(--gnome-blue-3)",
+  Letra: "var(--gnome-green-4)",
+  ON: "var(--gnome-green-5)",
+  FCI: "var(--gnome-orange-2)",
+  Caución: "var(--gnome-yellow-6)",
+  "Plazo Fijo": "var(--gnome-orange-4)",
+  Otro: "var(--gnome-gray-2)",
 };
+
+const BROKER_COLORS = [
+  "var(--gnome-blue-4)",
+  "var(--gnome-gray-2)",
+  "var(--gnome-purple-2)",
+  "var(--gnome-green-4)",
+  "var(--gnome-orange-2)",
+];
+
+function typeColor(type?: string | null) {
+  return TYPE_COLORS[type ?? ""] ?? DEFAULT_TYPE_COLOR;
+}
 
 function fmtPct(pct: number) {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
@@ -67,29 +88,37 @@ function PnlChip({
   currency,
   showInUsd,
   usdRate,
+  compact = false,
 }: {
   pnl: number | null;
   pnl_pct: number | null;
   currency: string;
   showInUsd?: boolean;
   usdRate?: { rate: number; date: string };
+  compact?: boolean;
 }) {
   if (pnl === null) return <span className="text-tertiary text-xs">—</span>;
   const pos = pnl >= 0;
   const displayPnl = showInUsd && usdRate && currency === "ARS" ? pnl / usdRate.rate : pnl;
   const displayCurrency = showInUsd && usdRate && currency === "ARS" ? "USD" : currency;
   return (
-    <div className={`flex flex-col items-end gap-0.5`}>
+    <div className={compact ? "flex items-center gap-1.5" : "flex flex-col items-end gap-0.5"}>
       <span
-        className={`inline-flex items-center gap-0.5 text-sm font-semibold ${
-          pos ? "text-success" : "text-danger"
-        }`}
+        className={`inline-flex items-center gap-0.5 font-semibold ${
+          compact ? "text-xs" : "text-sm"
+        } ${pos ? "text-success" : "text-danger"}`}
       >
         {pos ? "+" : ""}
-        <Money amount={displayPnl} currency={displayCurrency} />
+        <Money amount={displayPnl} currency={displayCurrency} size={compact ? "sm" : "md"} />
       </span>
       {pnl_pct !== null && (
-        <span className={`text-xs ${pos ? "text-success" : "text-danger"}`}>{fmtPct(pnl_pct)}</span>
+        <span
+          className={`${pos ? "text-success" : "text-danger"} ${
+            compact ? "text-[11px] font-normal opacity-80" : "text-xs"
+          }`}
+        >
+          {fmtPct(pnl_pct)}
+        </span>
       )}
     </div>
   );
@@ -975,6 +1004,34 @@ export default function InvestmentsPage() {
       (b) => b.count > 0 || b.broker === "InvertirOnline" || b.broker === "Portfolio Personal",
     );
 
+  // Summary + chart values are derived from the aggregates above; no new data.
+  const activeBrokerData = brokerData.filter((b) => b.count > 0);
+  const portfolioPositionCount = new Set(
+    investments.map((i) => i.ticker || i.name || `__${i.id}__`),
+  ).size;
+  const totalPortfolioValue = totalArsValue + totalUsdValue;
+  const totalPortfolioPnl = totalArsPnl + totalUsdPnl;
+  const totalPortfolioCost = totalArsCost + totalUsdCost;
+  const portfolioPnlPct = totalPortfolioCost ? (totalPortfolioPnl / totalPortfolioCost) * 100 : 0;
+  const usdShare = totalPortfolioValue ? (totalUsdValue / totalPortfolioValue) * 100 : 0;
+  const pnlTone =
+    (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
+      ? totalPortfolioPnl >= 0
+        ? "success"
+        : "danger"
+      : "default";
+  const topBroker = activeBrokerData.reduce<(typeof activeBrokerData)[number] | null>(
+    (best, broker) => {
+      if (!best) return broker;
+      return broker.arsValue + broker.usdValue > best.arsValue + best.usdValue ? broker : best;
+    },
+    null,
+  );
+  const topBrokerShare =
+    topBroker && totalPortfolioValue
+      ? ((topBroker.arsValue + topBroker.usdValue) / totalPortfolioValue) * 100
+      : 0;
+
   const SortIcon = ({ field }: { field: SortField }) => {
     if (sort.field !== field)
       return (
@@ -993,70 +1050,96 @@ export default function InvestmentsPage() {
     <div className="flex flex-col min-h-0 h-full">
       {/* Header: stays visible in every query state */}
       <div className="px-6 pt-6">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-primary">Inversiones</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Sync status toast */}
-            {syncMsg && (
+        <PageHeader
+          title="Inversiones"
+          subtitle={`Cartera consolidada · ${portfolioPositionCount} posiciones`}
+          badge={
+            syncMsg ? (
               <span
-                className={`text-xs px-3 py-1.5 rounded-lg font-medium ${
+                role="status"
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                   syncMsg.ok ? "bg-success/20 text-success" : "bg-danger/20 text-danger"
                 }`}
               >
                 {syncMsg.text}
               </span>
-            )}
+            ) : undefined
+          }
+          actions={
+            <>
+              {/* ARS / USD display currency */}
+              <div
+                role="group"
+                aria-label="Moneda"
+                className="inline-flex items-center rounded-full border border-[var(--border-color)] bg-[var(--color-base-alt)] p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!showInUsd}
+                  onClick={() => setShowInUsd(false)}
+                  className={`inline-flex min-h-[2.75rem] items-center rounded-full px-3 text-sm font-medium transition-colors ${
+                    !showInUsd
+                      ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  ARS
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showInUsd}
+                  onClick={() => {
+                    if (!showInUsd) handleToggleUsd();
+                  }}
+                  disabled={usdLoading}
+                  className={`inline-flex min-h-[2.75rem] items-center rounded-full px-3 text-sm font-medium transition-colors disabled:opacity-60 ${
+                    showInUsd
+                      ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {usdLoading ? <span className="animate-spin">↻</span> : "USD"}
+                </button>
+              </div>
 
-            {/* Sync all brokers + manual prices */}
-            <button
-              onClick={() => syncAllMut.mutate()}
-              disabled={
-                syncAllMut.isPending || (!settings.iol_configured && !settings.ppi_configured)
-              }
-              title={
-                !settings.iol_configured && !settings.ppi_configured
-                  ? "Configurá las credenciales primero"
-                  : "Sincronizar brokers y actualizar precios"
-              }
-              className={`gnome-btn-secondary-round text-sm ${
-                syncAllMut.isPending ? "opacity-60" : ""
-              }`}
-            >
-              {syncAllMut.isPending ? <span className="animate-spin inline-block">↻</span> : "↻"}
-              <span>Sincronizar</span>
-            </button>
+              {/* Sync all brokers + manual prices */}
+              <button
+                onClick={() => syncAllMut.mutate()}
+                disabled={
+                  syncAllMut.isPending || (!settings.iol_configured && !settings.ppi_configured)
+                }
+                title={
+                  !settings.iol_configured && !settings.ppi_configured
+                    ? "Configurá las credenciales primero"
+                    : "Sincronizar brokers y actualizar precios"
+                }
+                className={`gnome-btn-secondary-round text-sm ${
+                  syncAllMut.isPending ? "opacity-60" : ""
+                }`}
+              >
+                {syncAllMut.isPending ? <span className="animate-spin inline-block">↻</span> : "↻"}
+                <span>Sincronizar</span>
+              </button>
 
-            {/* USD Conversion */}
-            <button
-              onClick={handleToggleUsd}
-              disabled={usdLoading}
-              className={`gnome-btn-secondary-round text-sm ${
-                showInUsd
-                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)] border-transparent"
-                  : ""
-              }`}
-              title="Convertir valores ARS a USD"
-            >
-              {usdLoading ? <span className="animate-spin inline-block">↻</span> : null}
-              <span>{showInUsd ? "USD" : "ARS"}</span>
-            </button>
+              <button
+                onClick={() => setShowCreds(true)}
+                className="gnome-btn-secondary-round text-sm"
+                title="Configurar credenciales"
+              >
+                <span className="text-base leading-none">⚙</span>
+                <span>Config</span>
+              </button>
 
-            <button
-              onClick={() => setShowCreds(true)}
-              className="gnome-btn-secondary-round text-sm"
-              title="Configurar credenciales"
-            >
-              <span className="text-base leading-none">⚙</span>
-              <span>Config</span>
-            </button>
-
-            <button onClick={() => setEditing(null)} className="gnome-btn-primary-round text-sm">
-              <span className="text-base leading-none">+</span>
-              <span>Nueva inversión</span>
-            </button>
-          </div>
-        </div>
+              <button
+                onClick={() => setEditing(null)}
+                className="gnome-btn-primary-round w-full text-sm md:w-auto"
+              >
+                <span className="text-base leading-none">+</span>
+                <span>Nueva inversión</span>
+              </button>
+            </>
+          }
+        />
       </div>
 
       {isLoading && investments.length === 0 ? (
@@ -1097,346 +1180,433 @@ export default function InvestmentsPage() {
             />
           )}
 
-          {/* Hero portfolio value */}
-          <div className="card p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-[var(--text-secondary)] font-medium uppercase tracking-wider mb-1">
-                  Valor total del portafolio
-                </p>
-                <p className="text-3xl font-bold text-[var(--text-primary)]">
-                  {toDisplay(totalArsValue + totalUsdValue, showInUsd ? "USD" : "ARS")}
-                </p>
-                <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  {toDisplay(totalArsValue, "ARS")} + {formatMoney(totalUsdValue, "USD")}
-                </p>
-              </div>
-              <div className="text-right">
-                {(totalArsPnl !== 0 || totalUsdPnl !== 0) && (
-                  <p
-                    className={`text-lg font-bold ${
-                      (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
-                        ? totalArsPnl + totalUsdPnl >= 0
-                          ? "text-success"
-                          : "text-danger"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {toDisplay(totalArsPnl + totalUsdPnl, showInUsd ? "USD" : "ARS")}
-                  </p>
-                )}
-                <p className="text-xs text-[var(--text-secondary)]">P&L total</p>
-              </div>
-            </div>
-          </div>
+          {/* Portfolio summary */}
+          <SummaryBar
+            ariaLabel="Resumen de la cartera"
+            items={[
+              {
+                label: "Valor total",
+                value: toDisplay(totalPortfolioValue, showInUsd ? "USD" : "ARS"),
+                meta:
+                  showInUsd && usdRate
+                    ? `1 USD = ${formatMoney(usdRate.rate, "ARS")}`
+                    : "ARS + USD",
+              },
+              {
+                label: "P&L",
+                value: `${totalPortfolioPnl >= 0 ? "+" : ""}${toDisplay(
+                  totalPortfolioPnl,
+                  showInUsd ? "USD" : "ARS",
+                )}`,
+                meta: `${portfolioPnlPct >= 0 ? "+" : ""}${portfolioPnlPct.toFixed(1)}%`,
+                tone: pnlTone,
+              },
+              {
+                label: "En dólares",
+                value: formatMoney(totalUsdValue, "USD"),
+                meta: `${usdShare.toFixed(1)}% del total`,
+              },
+              {
+                label: "Brokers",
+                value: `${activeBrokerData.length}`,
+                meta: activeBrokerData.map((b) => b.broker).join(" · "),
+              },
+            ]}
+          />
 
-          {/* Resumen de cartera - GNOME 50 style */}
-          <div className="card p-4">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-xs text-[var(--text-secondary)] font-medium uppercase tracking-wider">
-                Resumen de cartera
-              </p>
-              {usdRate && (
-                <p className="text-xs text-[var(--text-tertiary)]">
-                  1 USD = {formatMoney(usdRate.rate, "ARS")}
-                </p>
-              )}
-            </div>
-
-            {/* Broker pills + TOTAL */}
-            <div className="flex items-center justify-between gap-2 mb-3">
-              {/* Broker pills */}
-              <div className="flex flex-wrap items-center gap-1">
-                {brokerData.map((b) => {
-                  const isSelected = brokerFilter === b.broker;
-                  const isOpen = brokerDropdownOpen === b.broker;
-                  return (
-                    <div key={b.broker} className="relative" data-broker-dropdown>
-                      <div
-                        className={`flex items-center rounded-full text-sm font-medium transition-all ${
-                          isSelected
-                            ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
-                            : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:bg-[var(--color-base)]"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => setBrokerFilter(isSelected ? null : b.broker)}
-                          className="flex items-center gap-1.5 rounded-l-full py-1.5 pl-3 pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-                        >
-                          <span aria-hidden="true">{isSelected ? "●" : "○"}</span>
-                          <span>{b.broker}</span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Opciones de ${b.broker}`}
-                          aria-expanded={isOpen}
-                          onClick={() => setBrokerDropdownOpen(isOpen ? null : b.broker)}
-                          className="rounded-r-full py-1.5 pl-0.5 pr-3 text-xs hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-                        >
-                          ▼
-                        </button>
-                      </div>
-                      {/* Dropdown */}
-                      {isOpen && (
-                        <div className="absolute top-full left-0 mt-1 w-48 bg-[var(--color-surface)] border border-[var(--border-color)] rounded-lg shadow-lg py-1 z-20">
-                          <button
-                            onClick={() => {
-                              setBrokerDropdownOpen(null);
-                              setEditing(null);
-                            }}
-                            className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2"
-                          >
-                            <span className="text-[var(--text-tertiary)]">+</span> Agregar inversión
-                          </button>
-                          {(b.broker === "InvertirOnline" || b.broker === "Portfolio Personal") && (
-                            <button
-                              onClick={() => {
-                                setBrokerDropdownOpen(null);
-                                setShowCreds(true);
-                              }}
-                              className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2"
-                            >
-                              <span className="text-[var(--text-tertiary)]">⚙</span> Configurar
-                            </button>
-                          )}
-                          <button
-                            onClick={() => {
-                              setBrokerDropdownOpen(null);
-                              if (
-                                b.broker === "InvertirOnline" ||
-                                b.broker === "Portfolio Personal"
-                              ) {
-                                syncBrokerMut.mutate(b.broker);
-                              } else {
-                                syncAllMut.mutate();
-                              }
-                            }}
-                            disabled={syncAllMut.isPending || syncBrokerMut.isPending}
-                            className="w-full px-3 py-2 text-sm text-left text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] flex items-center gap-2 disabled:opacity-50"
-                          >
-                            <span className="text-[var(--text-tertiary)]">↻</span> Sincronizar
-                          </button>
-                          <div className="border-t border-[var(--border-color)] my-1" />
-                          <div className="px-3 py-2 text-xs text-[var(--text-tertiary)]">
-                            <p className="font-medium text-[var(--text-secondary)] mb-1">
-                              Saldo disponible
-                            </p>
-                            {cashBalances?.iol.configured && b.broker === "InvertirOnline" && (
-                              <p>
-                                ARS:{" "}
-                                {cashBalances.iol.ars !== null
-                                  ? formatMoney(cashBalances.iol.ars, "ARS")
-                                  : "—"}{" "}
-                                | USD:{" "}
-                                {cashBalances.iol.usd !== null
-                                  ? formatMoney(cashBalances.iol.usd, "USD")
-                                  : "—"}
-                              </p>
-                            )}
-                            {cashBalances?.ppi.configured && b.broker === "Portfolio Personal" && (
-                              <p>
-                                ARS:{" "}
-                                {cashBalances.ppi.ars !== null
-                                  ? formatMoney(cashBalances.ppi.ars, "ARS")
-                                  : "—"}{" "}
-                                | USD:{" "}
-                                {cashBalances.ppi.usd !== null
-                                  ? formatMoney(cashBalances.ppi.usd, "USD")
-                                  : "—"}
-                              </p>
-                            )}
-                            {b.broker !== "InvertirOnline" && b.broker !== "Portfolio Personal" && (
-                              <p className="text-[var(--text-tertiary)]">No disponible</p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* TOTAL - right side, info only, clickeable to clear filter */}
-              <div className="flex-shrink-0">
-                <button
-                  onClick={() => {
-                    setBrokerFilter(null);
-                    setBrokerDropdownOpen(null);
-                  }}
-                  className={`flex flex-col items-end px-3 py-1.5 rounded-lg transition-all ${
-                    brokerFilter === null ? "bg-transparent" : "hover:bg-[var(--color-base-alt)]"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-[var(--text-tertiary)] uppercase">Total</span>
-                    {brokerFilter !== null && (
-                      <span aria-hidden="true" className="text-xs text-[var(--color-primary)]">
-                        ●
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-lg font-bold text-[var(--text-primary)]">
-                      {toDisplay(totalArsValue, "ARS")}
-                    </span>
-                    <span className="text-xs text-[var(--text-tertiary)]">ARS</span>
-                  </div>
-                  <div
-                    className={`text-xs font-medium ${
-                      (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
-                        ? totalArsPnl + totalUsdPnl >= 0
-                          ? "text-success"
-                          : "text-danger"
-                        : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {toDisplay(totalArsPnl, "ARS")} + {formatMoney(totalUsdPnl, "USD")} P&L
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            {/* Info del broker seleccionado debajo */}
-            {brokerFilter &&
-              (() => {
-                const b = brokerData.find((x) => x.broker === brokerFilter);
-                if (!b) return null;
-                const arsCost = b.arsValue - b.arsPnl;
-                const arsPnlPct = arsCost > 0 ? (b.arsPnl / arsCost) * 100 : 0;
+          {/* Broker + person filters */}
+          <div className="flex flex-col gap-2">
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Filtrar por broker"
+            >
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Brokers</span>
+              <FilterChip
+                size="sm"
+                selected={brokerFilter === null}
+                onClick={() => {
+                  setBrokerFilter(null);
+                  setBrokerDropdownOpen(null);
+                }}
+              >
+                Todos
+              </FilterChip>
+              {brokerData.map((b) => {
+                const isSelected = brokerFilter === b.broker;
+                const isOpen = brokerDropdownOpen === b.broker;
                 return (
-                  <div className="flex flex-wrap items-center gap-4 px-2 py-2 bg-[var(--color-base-alt)] rounded-lg">
-                    <div>
-                      <p className="text-xs text-[var(--text-tertiary)] uppercase">Valor ARS</p>
-                      <p className="text-sm font-semibold text-[var(--text-primary)]">
-                        {toDisplayMoney(b.arsValue, "ARS")}
-                      </p>
+                  <div key={b.broker} className="relative" data-broker-dropdown>
+                    <div
+                      className={`flex items-center rounded-full text-sm font-medium transition-all ${
+                        isSelected
+                          ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                          : "bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:bg-[var(--color-base)]"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setBrokerFilter(isSelected ? null : b.broker)}
+                        className="flex min-h-9 items-center gap-1.5 rounded-l-full py-1.5 pl-3 pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                      >
+                        <span aria-hidden="true">{isSelected ? "●" : "○"}</span>
+                        <span>{b.broker}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Opciones de ${b.broker}`}
+                        aria-expanded={isOpen}
+                        onClick={() => setBrokerDropdownOpen(isOpen ? null : b.broker)}
+                        className="min-h-9 rounded-r-full py-1.5 pl-0.5 pr-3 text-xs hover:opacity-70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                      >
+                        ▼
+                      </button>
                     </div>
-                    {b.usdValue > 0 && (
-                      <div>
-                        <p className="text-xs text-[var(--text-tertiary)] uppercase">Valor USD</p>
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">
-                          <Money amount={b.usdValue} currency="USD" />
-                        </p>
+                    {/* Dropdown */}
+                    {isOpen && (
+                      <div className="absolute left-0 top-full z-20 mt-1 w-48 max-w-[calc(100vw-2rem)] rounded-lg border border-[var(--border-color)] bg-[var(--color-surface)] py-1 shadow-lg">
+                        <button
+                          onClick={() => {
+                            setBrokerDropdownOpen(null);
+                            setEditing(null);
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--color-base-alt)]"
+                        >
+                          <span className="text-[var(--text-tertiary)]">+</span> Agregar inversión
+                        </button>
+                        {(b.broker === "InvertirOnline" || b.broker === "Portfolio Personal") && (
+                          <button
+                            onClick={() => {
+                              setBrokerDropdownOpen(null);
+                              setShowCreds(true);
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--color-base-alt)]"
+                          >
+                            <span className="text-[var(--text-tertiary)]">⚙</span> Configurar
+                          </button>
+                        )}
+                        <button
+                          onClick={() => {
+                            setBrokerDropdownOpen(null);
+                            if (
+                              b.broker === "InvertirOnline" ||
+                              b.broker === "Portfolio Personal"
+                            ) {
+                              syncBrokerMut.mutate(b.broker);
+                            } else {
+                              syncAllMut.mutate();
+                            }
+                          }}
+                          disabled={syncAllMut.isPending || syncBrokerMut.isPending}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--color-base-alt)] disabled:opacity-50"
+                        >
+                          <span className="text-[var(--text-tertiary)]">↻</span> Sincronizar
+                        </button>
+                        <div className="my-1 border-t border-[var(--border-color)]" />
+                        <div className="px-3 py-2 text-xs text-[var(--text-tertiary)]">
+                          <p className="mb-1 font-medium text-[var(--text-secondary)]">
+                            Saldo disponible
+                          </p>
+                          {cashBalances?.iol.configured && b.broker === "InvertirOnline" && (
+                            <p>
+                              ARS:{" "}
+                              {cashBalances.iol.ars !== null
+                                ? formatMoney(cashBalances.iol.ars, "ARS")
+                                : "—"}{" "}
+                              | USD:{" "}
+                              {cashBalances.iol.usd !== null
+                                ? formatMoney(cashBalances.iol.usd, "USD")
+                                : "—"}
+                            </p>
+                          )}
+                          {cashBalances?.ppi.configured && b.broker === "Portfolio Personal" && (
+                            <p>
+                              ARS:{" "}
+                              {cashBalances.ppi.ars !== null
+                                ? formatMoney(cashBalances.ppi.ars, "ARS")
+                                : "—"}{" "}
+                              | USD:{" "}
+                              {cashBalances.ppi.usd !== null
+                                ? formatMoney(cashBalances.ppi.usd, "USD")
+                                : "—"}
+                            </p>
+                          )}
+                          {b.broker !== "InvertirOnline" && b.broker !== "Portfolio Personal" && (
+                            <p className="text-[var(--text-tertiary)]">No disponible</p>
+                          )}
+                        </div>
                       </div>
                     )}
-                    <div>
-                      <p className="text-xs text-[var(--text-tertiary)] uppercase">P&L</p>
-                      <p
-                        className={`text-sm font-semibold ${
-                          b.arsPnl >= 0 ? "text-success" : "text-danger"
-                        }`}
-                      >
-                        {b.arsPnl >= 0 ? "+" : ""}
-                        {toDisplayMoney(b.arsPnl, "ARS")} ({arsPnlPct >= 0 ? "+" : ""}
-                        {arsPnlPct.toFixed(1)}%)
-                      </p>
-                    </div>
                   </div>
                 );
-              })()}
-          </div>
+              })}
+            </div>
 
-          {/* Composición — bar chart */}
-          {totalValue > 0 && (
-            <div className="card p-4">
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-xs text-tertiary font-medium uppercase tracking-wider">
-                  Composición por tipo
-                </p>
-                {typeFilter && (
-                  <button
-                    type="button"
-                    onClick={() => setTypeFilter(null)}
-                    className="text-xs text-secondary hover:text-[var(--text-primary)]"
-                  >
-                    × {typeFilter}
-                  </button>
-                )}
-              </div>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs text-[var(--text-secondary)]">Tipo:</span>
-                {byTypeEntries.map(([type]) => (
+            {persons.length > 1 && (
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Filtrar por persona"
+              >
+                <span className="text-xs font-medium text-[var(--text-secondary)]">Persona</span>
+                {persons.map((p) => (
                   <FilterChip
-                    key={type}
+                    key={p}
                     size="sm"
-                    selected={typeFilter === type}
-                    dotColor={TYPE_COLORS[type] || "#94a3b8"}
-                    onClick={() => setTypeFilter(typeFilter === type ? null : type)}
+                    selected={personFilter === p}
+                    onClick={() => setPersonFilter(personFilter === p ? null : p)}
                   >
-                    {type}
+                    {p}
                   </FilterChip>
                 ))}
               </div>
-              <div className="space-y-2.5">
-                {byTypeEntries.map(([type, val]) => {
-                  const pctVal = (val / totalValue) * 100;
-                  const color = TYPE_COLORS[type] || "#94a3b8";
-                  const active = typeFilter === type;
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setTypeFilter(active ? null : type)}
-                      className={`flex w-full items-center gap-3 rounded px-1 py-0.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${
-                        active ? "bg-base-alt" : "hover:bg-base-alt"
-                      }`}
-                    >
-                      <span className="text-xs text-tertiary w-20 flex-shrink-0 text-right">
-                        {type}
-                      </span>
-                      <div className="flex-1 h-5 bg-base-alt rounded overflow-hidden">
-                        <div
-                          className="h-full rounded transition-all duration-500"
-                          style={{
-                            width: `${pctVal}%`,
-                            backgroundColor: color,
-                            opacity: active ? 1 : 0.8,
-                          }}
-                        />
-                      </div>
-                      <span className="text-xs font-semibold w-10 flex-shrink-0" style={{ color }}>
-                        {pctVal.toFixed(1)}%
-                      </span>
-                      <span className="text-xs text-tertiary w-32 flex-shrink-0 text-right hidden sm:block">
-                        {toDisplayMoney(val, "ARS")}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+            )}
+          </div>
 
-          {/* Person filter chips */}
-          {persons.length > 1 && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs text-[var(--text-secondary)]">Persona:</span>
-              {persons.map((p) => (
-                <FilterChip
-                  key={p}
-                  size="sm"
-                  selected={personFilter === p}
-                  onClick={() => setPersonFilter(personFilter === p ? null : p)}
+          {/* Composition + broker charts */}
+          {totalValue > 0 && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <ChartCard
+                title="Composición por tipo"
+                subtitle={`Cartera consolidada · ${showInUsd ? "USD" : "ARS"}`}
+                footer={
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <span>{byTypeEntries.length} tipos</span>
+                    {usdRate && <span>1 USD = {formatMoney(usdRate.rate, "ARS")}</span>}
+                    <span>Participación sobre el total</span>
+                  </div>
+                }
+              >
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label="Filtrar por tipo"
                 >
-                  {p}
-                </FilterChip>
-              ))}
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">Tipos</span>
+                  <FilterChip
+                    size="sm"
+                    selected={typeFilter === null}
+                    onClick={() => setTypeFilter(null)}
+                  >
+                    Todos
+                  </FilterChip>
+                  {byTypeEntries.map(([type]) => (
+                    <FilterChip
+                      key={type}
+                      size="sm"
+                      selected={typeFilter === type}
+                      dotColor={typeColor(type)}
+                      onClick={() => setTypeFilter(typeFilter === type ? null : type)}
+                    >
+                      {type}
+                    </FilterChip>
+                  ))}
+                </div>
+
+                <ul className="mt-3 space-y-1" aria-label="Composición de la cartera por tipo">
+                  {byTypeEntries.map(([type, val]) => {
+                    const pctVal = (val / totalValue) * 100;
+                    const color = typeColor(type);
+                    const active = typeFilter === type;
+                    return (
+                      <li key={type}>
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setTypeFilter(active ? null : type)}
+                          className={`block w-full rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${
+                            active
+                              ? "bg-[var(--color-base-alt)]"
+                              : "hover:bg-[var(--color-base-alt)]"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">
+                              {type}
+                            </span>
+                            <span className="text-xs tabular-nums text-[var(--text-secondary)]">
+                              {pctVal.toFixed(1)}%
+                            </span>
+                            <span className="hidden text-sm font-semibold tabular-nums text-[var(--text-primary)] sm:block">
+                              {toDisplayMoney(val, "ARS")}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[var(--color-base-alt)]"
+                          >
+                            <span
+                              className="block h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${pctVal}%`,
+                                backgroundColor: color,
+                                opacity: active ? 1 : 0.85,
+                              }}
+                            />
+                          </span>
+                          <span className="mt-1 block text-xs tabular-nums text-[var(--text-tertiary)] sm:hidden">
+                            {toDisplayMoney(val, "ARS")}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </ChartCard>
+
+              <ChartCard
+                title="Por broker"
+                subtitle="Participación de la cartera"
+                footer={
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <span>{activeBrokerData.length} brokers</span>
+                    <span>Participación sobre el total</span>
+                  </div>
+                }
+              >
+                <ul className="space-y-1" aria-label="Participación de la cartera por broker">
+                  {activeBrokerData.map((b, index) => {
+                    const value = b.arsValue + b.usdValue;
+                    const pctVal = totalPortfolioValue ? (value / totalPortfolioValue) * 100 : 0;
+                    const color = BROKER_COLORS[index % BROKER_COLORS.length];
+                    const active = brokerFilter === b.broker;
+                    return (
+                      <li key={b.broker}>
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setBrokerFilter(active ? null : b.broker)}
+                          className={`block w-full rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] ${
+                            active
+                              ? "bg-[var(--color-base-alt)]"
+                              : "hover:bg-[var(--color-base-alt)]"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">
+                              {b.broker}
+                            </span>
+                            <span className="text-xs tabular-nums text-[var(--text-secondary)]">
+                              {pctVal.toFixed(1)}%
+                            </span>
+                            <span className="hidden text-sm font-semibold tabular-nums text-[var(--text-primary)] sm:block">
+                              {toDisplay(value, showInUsd ? "USD" : "ARS")}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[var(--color-base-alt)]"
+                          >
+                            <span
+                              className="block h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${pctVal}%`,
+                                backgroundColor: color,
+                                opacity: active ? 1 : 0.85,
+                              }}
+                            />
+                          </span>
+                          <span className="mt-1 block text-xs tabular-nums text-[var(--text-tertiary)] sm:hidden">
+                            {toDisplay(value, showInUsd ? "USD" : "ARS")}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {brokerFilter
+                  ? (() => {
+                      const b = brokerData.find((x) => x.broker === brokerFilter);
+                      if (!b) return null;
+                      const arsCost = b.arsValue - b.arsPnl;
+                      const arsPnlPct = arsCost > 0 ? (b.arsPnl / arsCost) * 100 : 0;
+                      return (
+                        <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg bg-[var(--color-base-alt)] px-3 py-2.5">
+                          <div>
+                            <p className="text-xs uppercase text-[var(--text-tertiary)]">
+                              Valor ARS
+                            </p>
+                            <p className="text-sm font-semibold text-[var(--text-primary)]">
+                              {toDisplayMoney(b.arsValue, "ARS")}
+                            </p>
+                          </div>
+                          {b.usdValue > 0 && (
+                            <div>
+                              <p className="text-xs uppercase text-[var(--text-tertiary)]">
+                                Valor USD
+                              </p>
+                              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                                <Money amount={b.usdValue} currency="USD" />
+                              </p>
+                            </div>
+                          )}
+                          <div>
+                            <p className="text-xs uppercase text-[var(--text-tertiary)]">P&L</p>
+                            <p
+                              className={`text-sm font-semibold ${
+                                b.arsPnl >= 0 ? "text-success" : "text-danger"
+                              }`}
+                            >
+                              {b.arsPnl >= 0 ? "+" : ""}
+                              {toDisplayMoney(b.arsPnl, "ARS")} ({arsPnlPct >= 0 ? "+" : ""}
+                              {arsPnlPct.toFixed(1)}%)
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  : topBroker && (
+                      <div className="mt-3 rounded-lg bg-[var(--color-base-alt)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+                        <p>
+                          <strong className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
+                            {topBrokerShare.toFixed(1)}%
+                          </strong>{" "}
+                          de la cartera está en {topBroker.broker}.
+                        </p>
+                        <p className="mt-0.5">
+                          <strong className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
+                            {usdShare.toFixed(1)}%
+                          </strong>{" "}
+                          del total está en dólares.
+                        </p>
+                      </div>
+                    )}
+              </ChartCard>
             </div>
           )}
 
           {/* Holdings table */}
-          <div className="card flex flex-col">
-            <div className="overflow-y-auto overflow-x-auto">
+          <div className="card flex min-w-0 flex-col overflow-hidden">
+            <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Posiciones</h2>
+                <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">
+                  {sorted.length} {sorted.length === 1 ? "posición" : "posiciones"}
+                </p>
+              </div>
+            </header>
+
+            <div className="overflow-y-auto">
               <table className="w-full text-sm">
-                <thead className="bg-[var(--color-surface)] border-b border-[var(--border-color)] sticky top-0 z-10 flex-none">
+                <caption className="sr-only">Posiciones de la cartera</caption>
+                <thead className="sticky top-0 z-10 flex-none border-b border-[var(--border-color)] bg-[var(--color-surface)]">
                   <tr>
                     <th
                       scope="col"
                       aria-sort={sortAria("name")}
-                      className="px-3 py-3 text-left text-secondary font-medium whitespace-nowrap"
+                      className="px-2 py-3 text-left font-medium text-secondary sm:px-3"
                     >
                       <button
                         type="button"
@@ -1449,7 +1619,7 @@ export default function InvestmentsPage() {
                     <th
                       scope="col"
                       aria-sort={sortAria("type")}
-                      className="px-2 py-3 text-left text-secondary font-medium"
+                      className="hidden px-2 py-3 text-left font-medium text-secondary lg:table-cell"
                     >
                       <button
                         type="button"
@@ -1462,7 +1632,7 @@ export default function InvestmentsPage() {
                     <th
                       scope="col"
                       aria-sort={sortAria("broker")}
-                      className="px-2 py-3 text-left text-secondary font-medium"
+                      className="hidden px-2 py-3 text-left font-medium text-secondary lg:table-cell"
                     >
                       <button
                         type="button"
@@ -1474,14 +1644,14 @@ export default function InvestmentsPage() {
                     </th>
                     <th
                       scope="col"
-                      className="px-2 py-3 text-right text-secondary font-medium whitespace-nowrap"
+                      className="hidden px-2 py-3 text-right font-medium text-secondary lg:table-cell"
                     >
                       Precio actual
                     </th>
                     <th
                       scope="col"
                       aria-sort={sortAria("current_value")}
-                      className="px-2 py-3 text-right text-secondary font-medium whitespace-nowrap"
+                      className="px-1.5 py-3 text-right font-medium text-secondary sm:px-2"
                     >
                       <button
                         type="button"
@@ -1494,7 +1664,7 @@ export default function InvestmentsPage() {
                     <th
                       scope="col"
                       aria-sort={sortAria("pnl")}
-                      className="px-2 py-3 text-right text-secondary font-medium"
+                      className="hidden px-2 py-3 text-right font-medium text-secondary sm:table-cell"
                     >
                       <button
                         type="button"
@@ -1506,7 +1676,7 @@ export default function InvestmentsPage() {
                     </th>
                     <th
                       scope="col"
-                      className="px-1 py-3 text-center text-secondary font-medium w-16"
+                      className="hidden w-16 px-1 py-3 text-center font-medium text-secondary lg:table-cell"
                     >
                       Acc.
                     </th>
@@ -1516,11 +1686,11 @@ export default function InvestmentsPage() {
                   {sorted.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-10 text-center">
-                        <p className="text-tertiary mb-3">Sin inversiones registradas</p>
+                        <p className="mb-3 text-tertiary">Sin inversiones registradas</p>
                         <button
                           type="button"
                           onClick={() => setEditing(null)}
-                          className="text-xs px-4 py-2 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:brightness-110 active:scale-95 transition-all font-medium"
+                          className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-xs font-medium text-[var(--color-on-primary)] transition-all hover:brightness-110 active:scale-95"
                         >
                           Agregar tu primera inversión
                         </button>
@@ -1530,67 +1700,132 @@ export default function InvestmentsPage() {
                     sorted.map((inv, idx) => (
                       <tr
                         key={inv.ticker || inv.name || idx}
-                        className="hover:bg-base-alt/30 transition-colors"
+                        className="transition-colors hover:bg-base-alt/30"
                       >
                         <td
-                          className="px-3 py-3 cursor-pointer"
+                          className="cursor-pointer px-2 py-3 sm:px-3"
                           onClick={() => {
                             setViewing(inv.investments[0]);
                             setViewingAggregated(inv);
                           }}
                         >
-                          <div>
-                            {inv.ticker && (
-                              <span className="text-xs font-bold font-mono text-[var(--text-primary)] mr-2">
-                                {inv.ticker}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              {inv.ticker && (
+                                <span className="mr-0 font-mono text-xs font-bold text-[var(--text-primary)]">
+                                  {inv.ticker}
+                                </span>
+                              )}
+                              <span className="font-medium text-[var(--text-primary)]">
+                                {inv.name || "—"}
                               </span>
-                            )}
-                            <span className="text-[var(--text-primary)] font-medium">
-                              {inv.name || "—"}
-                            </span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--text-tertiary)] lg:hidden">
+                              <span>{inv.type || "—"}</span>
+                              {inv.brokers.length > 0 && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{inv.brokers.join(" · ")}</span>
+                                </>
+                              )}
+                              {inv.user_name && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{inv.user_name}</span>
+                                </>
+                              )}
+                              {inv.current_price !== null && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="whitespace-nowrap">
+                                    {toDisplay(inv.current_price, inv.currency)}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <div className="mt-1 flex items-center justify-between gap-2 lg:hidden">
+                              <div className="sm:hidden">
+                                <PnlChip
+                                  pnl={inv.pnl}
+                                  pnl_pct={inv.pnl_pct}
+                                  currency={inv.currency}
+                                  showInUsd={showInUsd}
+                                  usdRate={usdRate ?? undefined}
+                                  compact
+                                />
+                              </div>
+                              <div className="ml-auto flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditing(inv.investments[0]);
+                                  }}
+                                  aria-label={`Editar ${inv.ticker || inv.name}`}
+                                  className="inline-flex h-8 w-8 items-center justify-center text-[var(--text-primary)] hover:brightness-110"
+                                >
+                                  ✏️
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDeleteConfirmId(inv.investments[0].id);
+                                  }}
+                                  aria-label={`Eliminar ${inv.ticker || inv.name}`}
+                                  className="inline-flex h-8 w-8 items-center justify-center text-[var(--color-danger-text)] hover:brightness-110"
+                                >
+                                  🗑️
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         </td>
-                        <td className="px-2 py-3">
+                        <td className="hidden px-2 py-3 lg:table-cell">
                           <span
-                            className="px-2 py-0.5 rounded text-xs font-medium"
+                            className="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium text-[var(--text-primary)]"
                             style={{
-                              backgroundColor: (TYPE_COLORS[inv.type] || "#94a3b8") + "20",
-                              color: TYPE_COLORS[inv.type] || "#94a3b8",
+                              backgroundColor: `color-mix(in srgb, ${typeColor(inv.type)} 14%, transparent)`,
                             }}
                           >
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: typeColor(inv.type) }}
+                            />
                             {inv.type || "—"}
                           </span>
                         </td>
-                        <td className="px-2 py-3">
+                        <td className="hidden px-2 py-3 lg:table-cell">
                           <div className="flex flex-wrap gap-1">
                             {inv.user_name && (
-                              <span className="inline-block px-1.5 py-0.5 rounded text-xs bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
+                              <span className="inline-block rounded bg-[var(--color-primary)]/10 px-1.5 py-0.5 text-xs text-[var(--color-primary)]">
                                 {inv.user_name}
                               </span>
                             )}
                             {inv.brokers.map((b) => (
                               <span
                                 key={b}
-                                className="inline-block px-1.5 py-0.5 rounded text-xs bg-base-alt text-tertiary"
+                                className="inline-block rounded bg-base-alt px-1.5 py-0.5 text-xs text-tertiary"
                               >
                                 {b}
                               </span>
                             ))}
                           </div>
                         </td>
-                        <td className="px-2 py-3 text-right text-secondary text-sm">
+                        <td className="hidden whitespace-nowrap px-2 py-3 text-right text-sm text-secondary lg:table-cell">
                           {inv.current_price !== null
                             ? toDisplayMoney(inv.current_price, inv.currency)
                             : "—"}
                         </td>
-                        <td className="px-2 py-3 text-right font-semibold text-[var(--text-primary)]">
+                        <td className="whitespace-nowrap px-1.5 py-3 text-right font-semibold text-[var(--text-primary)] sm:px-2">
                           {inv.current_value !== null ? (
                             toDisplayMoney(inv.current_value, inv.currency)
                           ) : (
-                            <span className="text-tertiary font-normal">—</span>
+                            <span className="font-normal text-tertiary">—</span>
                           )}
                         </td>
-                        <td className="px-2 py-3 text-right">
+                        <td className="hidden whitespace-nowrap px-2 py-3 text-right sm:table-cell">
                           <PnlChip
                             pnl={inv.pnl}
                             pnl_pct={inv.pnl_pct}
@@ -1599,8 +1834,8 @@ export default function InvestmentsPage() {
                             usdRate={usdRate ?? undefined}
                           />
                         </td>
-                        <td className="px-1 py-3">
-                          <div className="flex items-center justify-center gap-1">
+                        <td className="hidden px-1 py-3 lg:table-cell">
+                          <div className="flex items-center justify-center gap-0.5 sm:gap-1">
                             <button
                               type="button"
                               onClick={() => setEditing(inv.investments[0])}
@@ -1625,12 +1860,11 @@ export default function InvestmentsPage() {
                 </tbody>
               </table>
             </div>
-          </div>
-          {sorted.length > 0 && (
-            <div className="flex-shrink-0 px-4 py-2 border-t border-border-color text-xs text-tertiary text-right">
-              {sorted.length} posiciones
+
+            <div className="border-t border-[var(--border-color)] px-4 py-2 text-xs text-[var(--text-tertiary)]">
+              P&L no realizado · valuación actual
             </div>
-          )}
+          </div>
         </PageState>
       )}
 
