@@ -3689,10 +3689,6 @@ body.capture .sidebar {
     --donut-size: 112px;
   }
 
-  .lab-compact-donut .legend-list .legend-amount {
-    display: none;
-  }
-
   .anatomy-list {
     grid-template-columns: minmax(0, 1fr);
   }
