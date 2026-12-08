@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
@@ -72,5 +72,41 @@ describe("Dialog", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(container).not.toHaveAttribute("inert");
+  });
+
+  it("focuses the initial field instead of the dialog container", () => {
+    function FormHarness() {
+      const inputRef = useRef<HTMLInputElement>(null);
+
+      return (
+        <Dialog
+          isOpen
+          onClose={() => {}}
+          title="Nuevo crédito"
+          initialFocusRef={inputRef}
+          footer={<button type="button">Guardar</button>}
+        >
+          <input ref={inputRef} aria-label="Entidad" />
+        </Dialog>
+      );
+    }
+
+    render(<FormHarness />);
+
+    expect(screen.getByRole("textbox", { name: "Entidad" })).toHaveFocus();
+  });
+
+  it("supports the wide size, shared backdrop and a custom body layout", () => {
+    render(
+      <Dialog isOpen onClose={() => {}} title="Nuevo crédito" size="2xl" bodyClassName="p-0">
+        <p>Contenido</p>
+      </Dialog>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Nuevo crédito" });
+
+    expect(dialog).toHaveClass("max-w-4xl");
+    expect(dialog.parentElement).toHaveClass("dialog-backdrop");
+    expect(screen.getByText("Contenido").parentElement).toHaveClass("p-0");
   });
 });
