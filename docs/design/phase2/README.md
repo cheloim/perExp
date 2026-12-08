@@ -1,21 +1,18 @@
-# Fase 2 — Mocks de unificación visual
+# Fase 2 — Unificación visual de Oikonomia
 
-Prototipo estático para revisar la fase 2 de Oikonomia. **No es código de producción** y
-todos los datos son ficticios. La base es GNOME HIG/Adwaita, los tokens de
-`docs/Design-System.md` / `src/frontend/src/index.css` y la referencia visual de Créditos
-(issue #706, rama `loans-ui-reference`). Del mockup de Créditos se toma sólo la jerarquía y
-el espaciado: no se copiaron HTML, CSS, datos ni funciones.
+Mock estático y análisis de la fase 2. **No es código de producción**; todos los datos son
+ficticios. La base visual es GNOME HIG/Adwaita, los tokens de
+`docs/Design-System.md` / `src/frontend/src/index.css` y la referencia aprobada de
+Créditos (issue #706, rama `loans-ui-reference`). Del mockup de Créditos se toma sólo la
+jerarquía y el espaciado: no se copiaron HTML, CSS, datos ni funciones.
 
-## Archivos
+## Archivos y visor
 
-- `index.html`: viewer del prototipo y las pantallas.
-- `styles.css`: tokens, componentes y responsive. Los valores salen del design system real.
+- `index.html`: viewer y pantallas del prototipo.
+- `styles.css`: tokens, componentes y responsive.
 - `README.md`: este documento.
+- El patrón cross-site está documentado en `docs/Design-System.md`, sección **ChartCard**.
 - Capturas de verificación: `/tmp/opencode/ui-audit/phase2-mock-*.png` (no versionadas).
-
-## Cómo verlo
-
-El visor no necesita build. Los iframes de la vista mobile sí necesitan HTTP:
 
 ```bash
 cd docs/design/phase2
@@ -23,199 +20,272 @@ python3 -m http.server 8000
 # http://localhost:8000/
 ```
 
-Parámetros útiles:
-
 | URL | Qué muestra |
 | --- | --- |
-| `?screen=dashboard` | Dashboard propuesto |
-| `?screen=categories-a` | Categorías, alternativa A (donut + lista) |
-| `?screen=categories-b` | Categorías, alternativa B (barras + detalle, recomendada) |
+| `?screen=dashboard` | Dashboard aprobado (después de fase 1) |
+| `?screen=categories-b` | Categorías B aprobada (barras + detalle) |
+| `?screen=budget` | Presupuestos propuesto |
+| `?screen=scheduled` | Programados propuesto |
+| `?screen=investments` | Inversiones propuesto |
 | `?screen=chart-card` | Anatomía, estados y paleta del ChartCard |
-| `?screen=mobile` | Showcase mobile con iframes a 390 px |
-| `&capture=1` | Oculta el chrome del documento (para capturas) |
-| `&flatten=1` | En capturas full-page, baja la barra inferior mobile al final |
-| `&rail=1` | Sidebar en rail de 64 px |
+| `?screen=audit` | Auditoría de las cinco pantallas restantes |
+| `?screen=mobile` | Showcase mobile: 5 pantallas a 390 px |
+| `?screen=categories-a` | Alternativa A, referencia histórica |
 
-## Principios de unificación
+Parámetros de captura: `&capture=1` (oculta el chrome del documento), `&flatten=1` (en
+full-page mobile baja la barra fija al final) y `&rail=1` (sidebar en rail de 64 px).
 
-1. **Una pantalla, una historia.** KPIs → tendencia → composición → detalle. El mismo dato
-   no aparece dos veces con formatos distintos.
-2. **Un solo `ChartCard`.** Header con título, contexto y acciones; cuerpo de gráfico;
-   leyenda fuera del plot; footer con nota o estado. Los estados no mueven el header.
-3. **El título se escribe una vez.** El título de la card es el único título del gráfico; el
-   plot no repite textos, sólo ejes y datos.
-4. **La leyenda nunca tapa el dibujo.** Va debajo o al costado, dentro de la card pero fuera
-   del área de dibujo. Si el gráfico tiene labels directos (barras horizontales), no necesita
-   leyenda.
-5. **Color con significado, nunca solo.** La paleta de categorías es estable. Siempre hay
-   nombre, monto, ícono o porcentaje acompañando al color. Los estados usan
-   `--color-*-text` para texto y la variante sin sufijo para rellenos.
-6. **Densidad predecible.** Escala de 4 px, cards de 12 px de radio, gaps de 16 px y un
-   máximo de dos cards principales por fila en desktop. En mobile, una columna.
-7. **Estados explícitos.** Loading con la forma del gráfico, empty con acción y error con
-   retry. El header, el título y la altura del plot quedan estables.
-8. **Mobile no es un desktop angosto.** El sidebar se convierte en header + barra inferior;
-   las listas se apilan; los labels mantienen 12 px y no hay scroll horizontal.
+## Decision log (2026-12-08)
 
-## Decisiones de layout
+| Decisión | Estado |
+| --- | --- |
+| **ChartCard único cross-site** | Aprobado. Aplica a cards con plot/leyenda; no a tablas, listas sin gráfico ni KPIs sueltos. Documentado en `docs/Design-System.md`. |
+| **Categorías B** (barras horizontales + detalle) | Aprobada. A queda como referencia histórica, sin borrar. |
+| **Dashboard** propuesto | Aprobado después de fase 1: sin KPIs de Inversiones/Créditos, título “Dashboard”, cards principales **6/6** y gráficos unificados. El total no se repite dentro de la dona: el KPI ya lo muestra. |
+| **Escala mobile** | Aprobada y aplicada: headers de página, headers de card y leyendas con los mismos tamaños en todas las pantallas. `h1` 24 px, card 15 px, leyenda 12/14 px. |
+| **Paleta y proporciones** | Aprobado el feedback: paleta GNOME 50 atenuada, Dashboard y todas las filas de dos cards en 6/6. En producción, BudgetPage debe migrar su `h1` de `adw-title-2` (20 px) al mismo header de 24 px mobile que el resto; **pendiente de implementación**. |
+| **Sidebar** | Alineado con #711: Reportes vive en **Herramientas**, junto a Aviso/Asistente/Importar/Guía. La primera versión del mock lo tenía en Principal; corregido. |
+| **Gastos y Clasificación** | Cambio menor, sin rediseño estructural. No son ChartCards. |
 
-- **Sidebar**: blanco en tema claro, 248 px fijado y 64 px en rail. Grupos **Principal**,
-  **Avisos** y **Herramientas**; la cuenta queda en el footer. La fase 1 dejó Reportes en
-  Herramientas; este mock propone moverlo a Principal porque es un destino de análisis, no
-  una utilidad. Asistente sigue en Herramientas. En rail, el pin sigue visible para volver a
-  fijar.
-- **Contenido**: padding 32 px desktop / 16 px mobile, ancho máximo 1360 px, grilla de 12
-  columnas con gap de 16 px. Dashboard usa filas 7/5 y Categorías un master-detail 7/5.
-- **Dashboard**: 4 KPIs (total, deuda de tarjetas, cuotas del mes, variación). Se quitan
-  Inversiones y Créditos. Después: evolución del gasto, dona de categorías, medios de pago
-  y top comercios. El después está en el mock; el antes es la UI actual (5–6 KPIs, pie +
-  treemap, títulos adentro de los plots).
-- **Categorías**: una barra de resumen de 4 métricas en lugar de 3 cards grandes, y una
-  lista ordenada como elemento principal. El detalle aparece al costado en desktop y debajo
-  en mobile.
-- **Mobile**: header de 56 px, barra inferior de 56 px + safe area, targets de 44 px,
-  resumen en 2×2 y cards en una columna. El contenido reserva padding inferior para que la
-  barra fija no tape el final.
+## Escala única (desktop / mobile)
 
-## Tipografía, color y espaciado
+Se aplica desde `styles.css` con las variables `--type-*`; ninguna pantalla sobreescribe
+un título o una leyenda por su cuenta.
 
-- **Tipografía**: Inter/Cantarell/system. `h1` 28 px (24 mobile); título de card 15 px;
-  cuerpo 14 px; metadata 12 px; montos KPI 23 px (19 mobile). Números tabulares en montos y
-  porcentajes. **Nada visible por debajo de 12 px**; los montos de lectura (KPI, listas,
-  tooltip) van a **14 px o más**. Los ticks de eje son metadata de 12 px.
-- **Color**: tokens reales. `--primary` (`#1c71d8`, equivalente a
-  `--color-primary-strong`) para botones y texto sobre fondos claros (4,77:1 con blanco);
-  `--primary-text` (`#1a5fb4`) para links y navegación activa (5,51:1 sobre
-  `--primary-soft`). No usar `--color-primary` (#3584e4) para texto: queda en 3,76:1. Estados con `--color-danger-text`, `--color-warning-text` y
-  `--color-success-text`. La paleta de categorías usa tonos GNOME y todos superan 3:1 sobre
-  blanco (objetos gráficos).
-- **Espaciado/forma**: múltiplos de 4 px; cards 12 px de radio y `--shadow-sm`; controles
-  8/6 px; sidebar 248/64. El marco del viewer usa 16 px sólo como presentación, no como
-  componente. Los fondos suaves de chips, tracks y skeletons se derivan de los tokens; si se
-  implementan, conviene formalizarlos como tokens en `index.css`. No se copian los radios
-  14/18 px ni la paleta hardcodeada del mockup de Créditos.
-- **Focus**: outline de 2 px `--color-primary` + halo de 4 px; también en filas
-  seleccionadas (se combina con la barra interior de categoría).
+| Rol | Desktop | Mobile | Variable |
+| --- | --- | --- | --- |
+| Título de página (`h1`) | 28 px | 24 px | `--type-page-title` |
+| Subtítulo de página | 13 px | 12 px | `--type-page-subtitle` |
+| Título de card (`h2`) | 15 px | 15 px | `--type-card-title` |
+| Subtítulo de card | 12 px | 12 px | `--type-card-subtitle` |
+| Leyenda: etiqueta | 12 px | 12 px | `--type-legend` |
+| Leyenda: monto | 14 px | 14 px | `--type-legend-value` |
+| Cuerpo / fila | 14 px | 14 px | `--type-body` |
 
-## Qué se reutiliza del design system actual
+- Los headers de card no cambian entre desktop y mobile: 15 px siempre.
+- Las leyendas usan 12 px para etiquetas y 14 px para montos; los ticks de eje son metadata
+  de 12 px.
+- Targets táctiles mobile: 44 px en botones, icon buttons, chips de filtro, filas
+  seleccionables y navegación.
+- El detalle de una categoría puede usar un título de 18 px; es un drill-down, no un header
+  de card.
+- **Producción**: `BudgetPage` debe abandonar `adw-title-2` (20 px) y usar el mismo page
+  header que Dashboard/Categorías (`text-2xl`, 24 px mobile). No se crea una escala por
+  pantalla.
+- **Layout 6/6**: todas las filas de dos cards del mock (Dashboard, Presupuestos,
+  Programados, Inversiones) usan 6/6. No se justifica 7/5: el contenido entra y la simetría
+  evita la sensación de desbalance.
 
-- Nombres y valores de tokens de `src/frontend/src/index.css` (superficie, texto, borde,
-  acento, estados, charts y paleta GNOME).
-- `.card` (radio 12, borde y sombra), patrón de sidebar 248/64 px y grupos de navegación.
-- Patrones de `EmptyState` / `PageState` para vacío, error y retry; `Skeleton` con la forma
-  del contenido; `FilterChip` para segmentados; `ProgressBar` para las barras; `Money` para
-  el formato `$ 1.234,50`; tabla `sr-only` como alternativa accesible.
-- Reglas de composición: un `h1` por pantalla, ícono + texto + color para estados, foco
-  visible, targets de 44 px en mobile y montos ≥ 14 px.
+## Paleta final (GNOME 50 atenuada)
 
-## Qué NO se copia del mockup de Créditos
+La paleta anterior se sentía saturada. La versión final baja la saturación de categorías y
+series, mantiene el azul AA para botones/texto y deja los estados semánticos separados de
+la paleta de datos.
 
-- No se copiaron HTML, CSS, datos, nombres de entidades, cards de créditos, simulador,
-  proyección ni la lógica de prepago.
-- No se usan sus radios de 14/18 px, sus labels de 10 px, su sidebar de 246 px ni su paleta
-  hardcodeada. La referencia sirvió para leer jerarquía, espaciado y organización del
-  sidebar; el código de este mock es propio y usa los tokens reales.
-
-## ChartCard
-
-Anatomía (visible en `?screen=chart-card`):
-
-1. Título (15 px, una vez).
-2. Contexto: período, moneda o filtro (12 px).
-3. Acciones: segmentado, tabla y menú, alineados a la derecha.
-4. Plot: altura estable; grilla y ejes con `--chart-grid` / `--chart-text`.
-5. Leyenda fuera del plot; en listas con labels directos no hay leyenda.
-6. Footer: nota, actualización o estado.
-
-Estados: **con datos** (tooltip + leyenda), **loading** (skeleton con la forma del gráfico y
-`aria-busy`), **vacío** (título, explicación y acción) y **error** (mensaje y “Reintentar”).
-En la implementación real, el tooltip debe abrirse también por foco de teclado y la tabla
-`sr-only` (o el detalle) debe ser la fuente accesible de los datos.
-
-## Categorías: A, B y recomendación
-
-| | A · Donut + lista | B · Barras horizontales + detalle |
+| Uso | Hex | Contraste sobre blanco |
 | --- | --- | --- |
-| Lectura | Foto rápida de la participación | Comparación directa por longitud |
-| Precisión | Menor en porciones chicas | Alta: la longitud es comparable |
-| Etiquetas | Depende de la leyenda/lista | Nombre, monto y % directos |
-| Escala | Se degrada con 8+ categorías | Ordenada, escala bien |
-| Mobile | Donut + lista ocupan más alto | Filas compactas, detalle debajo |
-| Teclado | Segmentos no focusables | Cada fila es un botón con `aria-pressed` |
+| Acento / botones / links | `#1c71d8` / texto `#1a5fb4` | 4,77:1 / 6,29:1 |
+| Vivienda | `#4f7fb5` | 4,17:1 |
+| Supermercado | `#4f8a6b` | 4,05:1 |
+| Transporte | `#b86b45` | 4,02:1 |
+| Ocio | `#8a6498` | 4,82:1 |
+| Servicios | `#6f757c` | 4,65:1 |
+| Salud | `#a9555a` | 5,08:1 |
+| Educación | `#a17c3f` | 3,84:1 |
+| Otros / neutral de presupuesto | `#8a8883` | 3,54:1 |
+| Serie azul | `#3584e4` / actual `#1c71d8` | 3,77:1 / 4,77:1 |
+| Success / warning / danger (relleno) | `#2f8f5f` / `#b07d00` / `#c01c28` | 4,03:1 / 3,63:1 / 6,11:1 |
 
-**Recomendación: B.** En una pantalla de análisis la comparación importa más que la forma;
-las barras permiten ver quién gasta más sin traducir colores y sobreviven a nombres largos y
-a 390 px. La dona queda en el Dashboard como resumen compacto de participación, donde el
-objetivo es la foto del mes y no el detalle. En A, la lista ya da los números exactos, así
-que la dona termina siendo decorativa.
+- Los textos de estado siguen con `--color-*-text` (≥ 5,49:1). Los objetos gráficos usan la
+  variante sin sufijo y todos superan 3:1.
+- Fondos `#f7f6f4` / `#ffffff`, hover `#f4f2ef`, track `#e4e1dd`; bordes y sombras bajaron
+  de opacidad. No se volvió todo gris: las categorías conservan identidad y los estados
+  siguen visibles.
+- La paleta se aplica en `styles.css` (`--cat-*`, `--chart-*`) y se muestra con hex y
+  contraste en `?screen=chart-card`.
 
-**Drill-down propuesto**: la fila seleccionada se marca con fondo suave, barra interior y
-check (no sólo color). El panel de detalle muestra monto, movimientos, variación vs mes
-anterior, tendencia de 6 meses y top comercios, con CTA “Ver los 28 gastos”. La selección
-debe persistir al cambiar de mes/filtro o limpiarse con un anuncio accesible si la categoría
-desaparece.
+## ChartCard (resumen operativo)
+
+La especificación completa está en `docs/Design-System.md` § ChartCard. En corto:
+
+- **Anatomía**: título único (15 px), contexto (12 px), acciones, plot de altura estable,
+  leyenda fuera del plot, footer con nota/estado.
+- **Estados**: con datos, loading, vacío, error y error con datos previos. El header no se
+  mueve; la tabla `sr-only` conserva los mismos datos.
+- **Accesibilidad**: `aria-labelledby`, tabla `sr-only`, tooltip por hover **y foco**, foco
+  visible, colores con etiqueta/ícono, targets de 44 px en mobile.
+- **Sin total duplicado**: si un KPI, summary o header ya muestra el total, la dona no lo
+  repite en el centro. El centro de una dona sólo se usa para un dato que no esté en otra
+  parte de la pantalla.
+- **No aplica** a tablas/listas sin plot, KPIs sueltos, formularios, modales ni paneles
+  laterales. Una barra de progreso o un sparkline decorativo no convierten una card en
+  ChartCard.
+- **Implementación pendiente**: el mock es la referencia; no se tocó producción.
+
+## Análisis de las cinco pantallas
+
+Resumen (detalle y citas debajo):
+
+| Pantalla | Qué se conserva | Qué duele hoy | Patrón | Cambio |
+| --- | --- | --- | --- | --- |
+| **Presupuestos** | Grupos 50/30/20, categorías, eventos, paneles laterales | h1 de 20 px; 3 KPIs repiten el mismo sparkline; no hay ChartCard comparativo | ChartCard + summary + listas | **Moderado** |
+| **Programados** | Lista unificada, filtros, filas 44 px, modal | KPIs con semántica de color mezclada; barras + línea redundantes sin leyenda | 2 ChartCards + lista | **Moderado** |
+| **Gastos** | Filtros, tabla adaptativa, bulk actions, estados | h1 24 vs escala 28; botón “CSV”; nav de período inline | Tabla, **sin ChartCard** | **Menor** |
+| **Inversiones** | Tabla, filtros, detalle, composición, P&L | Título uppercase de 12 px; `TYPE_COLORS` hardcodeados; tabla con scroll horizontal en 390 | ChartCard + tabla responsive | **Moderado** |
+| **Clasificación** | Secciones, búsqueda, edición inline, `TagChip` | h2 de 16 px en color secundario; 3 botones primary “+ Nueva” | Cards + chips, **sin ChartCard** | **Menor** |
+
+No hay una pantalla “sin cambios”: Gastos y Clasificación sólo alinean escala, jerarquía y
+rótulos; no se rediseñan. Ninguna propuesta inventa datos, acciones ni navegación.
+
+### Presupuestos
+
+- **Se conserva**: grupos Necesidades/Gustos/Ahorro, `CategoryGroupSection`, `EventCard`,
+  paneles laterales de categoría/evento y `budgetStatusForPct()` con ícono + texto + color.
+- **Duele hoy**: el `h1` usa `adw-title-2` (20 px) mientras el resto usa 24 px
+  (`BudgetPage.tsx:2068`). Los tres KPIs repiten el mismo `TrendSpark` decorativo sin ejes
+  ni contexto (`BudgetPage.tsx:31, 2107`). No hay una card que compare presupuesto contra
+  gasto.
+- **Propuesta**: escala 28/24; barra de resumen con presupuestado, gastado, disponible y
+  ritmo; ChartCard “Presupuesto vs gasto” por grupo, con dos series (presupuestado/gastado),
+  estados Alerta/Excedido/Bien y progreso. Las listas y eventos quedan.
+- **Mock**: `?screen=budget`.
+
+### Programados
+
+- **Se conserva**: lista unificada de próximos pagos, filtros, filas de 44 px, `PageState`
+  y modal de gestión.
+- **Duele hoy**: los KPIs mezclan un conteo con color success y montos debajo
+  (`InstallmentsPage.tsx:326`). “Tendencia mensual” combina barras y una línea con los
+  mismos datos y sin leyenda (`InstallmentsPage.tsx:361`). “Por categoría” no tiene
+  contexto ni escala compartida (`InstallmentsPage.tsx:408`). La lista y sus filtros sí
+  funcionan (`InstallmentsPage.tsx:437`).
+- **Propuesta**: barra de resumen con este mes, pendiente, recurrentes y próximo pago;
+  ChartCard de carga mensual con mes actual destacado y leyenda; ChartCard de composición
+  por categoría con labels directos. La lista no cambia.
+- **Mock**: `?screen=scheduled`.
+
+### Gastos
+
+- **Se conserva**: búsqueda, filtros, chips, tabla con columnas prioritarias en mobile,
+  bulk actions, undo y estados vacío/error/loading (`ExpensesPage.tsx:828-1050, 1509`).
+- **Duele hoy**: el `h1` es 24 px y el período va inline; la escala propuesta es 28/24 con
+  subtítulo. El botón de exportación dice “CSV” (`ExpensesPage.tsx:833`) y el título
+  “Resumen” es de 14 px. No hay ningún plot: **no corresponde ChartCard**.
+- **Propuesta (menor)**: alinear header/subtítulo y período, cambiar el rótulo a “Exportar
+  CSV”. No se toca la tabla, los filtros ni las acciones masivas.
+- **Visual**: nota y mini preview en `?screen=audit`; no hay pantalla nueva.
+
+### Inversiones
+
+- **Se conserva**: tabla de posiciones, filtros por broker/tipo/persona, modal de detalle y
+  la composición/P&L actuales (`InvestmentsPage.tsx:998, 1134, 1341, 1430`).
+- **Duele hoy**: la composición usa un título uppercase de 12 px en vez de card header;
+  `TYPE_COLORS` usa hex de Tailwind fuera de los tokens (`InvestmentsPage.tsx:48`); la
+  tabla de 7 columnas scrollea horizontal en 390 px. No existe una serie histórica de
+  cartera en el código actual, así que **no se inventa una evolución**.
+- **Propuesta**: barra de resumen (valor, P&L, USD, brokers); ChartCard de composición con
+  la paleta validada; card de broker con concentración; tabla responsive que oculta
+  tipo/broker/precio/acciones en mobile y muestra un meta debajo del activo. La evolución
+  queda para cuando haya datos.
+- **Mock**: `?screen=investments`.
+
+### Clasificación
+
+- **Se conserva**: tres secciones (Categorías, Cuentas, Etiquetas), búsqueda global, edición
+  inline, `TagChip`, modales y la densidad de chips (`ClasificacionPage.tsx:493-650`).
+- **Duele hoy**: los `h2` de sección usan 16 px y color secundario
+  (`ClasificacionPage.tsx:514, 583, 622`), distinto del resto de las cards; cada sección
+  repite un botón primary “+ Nueva” con el mismo peso.
+- **Propuesta (menor)**: card header de 15 px en color primario, contador como chip de
+  12 px y acciones consistentes. Se mantienen secciones, chips y edición inline. **No se
+  convierte en dashboard.**
+- **Visual**: nota y preview de chips en `?screen=audit`.
+
+## Qué se reutiliza / qué no se copia
+
+Se reutilizan nombres y valores de tokens de `index.css`, `.card` (radio 12, borde y sombra),
+sidebar 248/64, `EmptyState`/`PageState`, `Skeleton`, `FilterChip`, `ProgressBar`, `Money`,
+la tabla `sr-only` y las reglas de foco/contraste. La escala `--type-*` es la única capa
+nueva y está documentada para implementarse como tokens.
+
+Del mockup de Créditos **no** se copiaron HTML, CSS, datos, entidades, cards, simulador,
+proyección ni prepago. No se usan sus radios 14/18, labels de 10 px, sidebar 246 px ni
+paleta hardcodeada. La referencia sirvió sólo para jerarquía, espaciado y organización.
 
 ## Verificación observada
 
-Con Playwright/Chromium, 1440 y 390:
+Playwright/Chromium, desktop 1440 y mobile 390:
 
-- `scrollWidth === viewport` en Dashboard, Categorías A/B, ChartCard y rail: **sin overflow
-  horizontal**.
-- Un solo `h1` visible por pantalla; cada ChartCard tiene exactamente un `h2` de título.
-- **Ningún texto visible < 12 px** en las pantallas capturadas.
-- Leyendas fuera del plot: en Dashboard la lista de la dona arranca a la derecha (desktop) o
-  debajo (mobile) del SVG; la leyenda de la evolución arranca debajo del plot. En Categorías
-  B no hay leyenda porque las barras tienen labels directos.
-- Foco visible verificado con teclado: `outline: 2px solid rgb(28, 113, 216)` + halo de 4 px.
-- Contraste: texto principal 17,13:1; secundario 6,58:1; terciario 5,28:1; primario sobre
-  soft 5,51:1; danger/warning/success ≥ 5,93:1; categorías ≥ 4,50:1 sobre blanco.
-- **axe-core** (WCAG 2.0/2.1 A/AA + best practices): **0 violations** en las 5 pantallas a
-  1440 y 390 y en el viewer con chrome del documento.
-- Estados de ChartCard presentes: con datos, loading, vacío y error.
+- `scrollWidth === viewport` en Dashboard, Categorías A/B, Presupuestos, Programados,
+  Inversiones, ChartCard y Auditoría.
+- Un solo `h1` visible por pantalla; cada card tiene un único `h2` de título.
+- Sin texto visible por debajo de 12 px; montos de lectura a 14 px o más.
+- Escala mobile verificada en todas las pantallas del mock: `h1` 24, card title 15,
+  leyenda 12/14. Gastos y Clasificación comparten la regla y se auditan en la sección
+  “Auditoría mobile · escala única”.
+- Targets de 44 px en botones, icon buttons, chips de filtro y filas.
+- Leyendas fuera del plot; tooltip por hover/foco; estados con datos/loading/vacío/error.
+- **axe-core**: 0 violations en las pantallas de app a 1440/390, en el viewer y en la
+  auditoría.
+- Contraste: principal 17,13:1; secundario 6,58:1; terciario 5,28:1; primario sobre soft
+  5,51:1; textos de estado ≥ 5,49:1; categorías ≥ 3,54:1 y series azules ≥ 3,77:1 sobre
+  blanco (objetos gráficos). La paleta final está en la sección anterior y en
+  `?screen=chart-card`.
 
-Capturas:
+Capturas (se regeneran, no se versionan):
 
 ```text
 /tmp/opencode/ui-audit/phase2-mock-dashboard-1440.png
 /tmp/opencode/ui-audit/phase2-mock-dashboard-390.png
 /tmp/opencode/ui-audit/phase2-mock-dashboard-mobile-viewport-390.png
+/tmp/opencode/ui-audit/phase2-mock-mobile-header-dashboard-390.png
+/tmp/opencode/ui-audit/phase2-mock-mobile-header-categories-390.png
+/tmp/opencode/ui-audit/phase2-mock-mobile-header-budget-390.png
+/tmp/opencode/ui-audit/phase2-mock-mobile-headers-390.png
 /tmp/opencode/ui-audit/phase2-mock-dashboard-rail-1440.png
 /tmp/opencode/ui-audit/phase2-mock-categories-a-1440.png
 /tmp/opencode/ui-audit/phase2-mock-categories-a-390.png
 /tmp/opencode/ui-audit/phase2-mock-categories-b-1440.png
 /tmp/opencode/ui-audit/phase2-mock-categories-b-390.png
 /tmp/opencode/ui-audit/phase2-mock-categories-b-focus-1440.png
+/tmp/opencode/ui-audit/phase2-mock-budget-1440.png
+/tmp/opencode/ui-audit/phase2-mock-budget-390.png
+/tmp/opencode/ui-audit/phase2-mock-scheduled-1440.png
+/tmp/opencode/ui-audit/phase2-mock-scheduled-390.png
+/tmp/opencode/ui-audit/phase2-mock-investments-1440.png
+/tmp/opencode/ui-audit/phase2-mock-investments-390.png
 /tmp/opencode/ui-audit/phase2-mock-chart-card-1440.png
 /tmp/opencode/ui-audit/phase2-mock-chart-card-390.png
+/tmp/opencode/ui-audit/phase2-mock-audit-1440.png
+/tmp/opencode/ui-audit/phase2-mock-audit-390.png
 /tmp/opencode/ui-audit/phase2-mock-mobile-showcase-1440.png
 /tmp/opencode/ui-audit/phase2-mock-viewer-dashboard-1440.png
 ```
 
-La captura full-page mobile usa `flatten=1` sólo para que la barra fija quede al final de la
-imagen; en la app real sigue fija (ver `...-mobile-viewport-390.png`). Los scripts de captura
-y auditoría (`phase2-shots.js`, `phase2-audit.js`, `phase2-axe*.js`) viven en
+La captura full-page mobile usa `flatten=1` sólo para que la barra fija quede al final de
+la imagen; en la app real sigue fija (ver `...-mobile-viewport-390.png`). Los scripts de
+captura y auditoría (`phase2-shots*.js`, `phase2-audit.js`, `phase2-axe*.js`) viven en
 `/tmp/opencode/ui-audit/` y no se versionan.
 
 ## Preguntas / decisiones abiertas
 
-1. **Categorías A vs B**: ¿aprobamos B como pantalla principal? ¿A queda como vista
-   alternativa o se descarta?
-2. **Treemap actual**: ¿se reemplaza por B o se conserva como vista secundaria?
-3. **“Sin categoría”**: el mock lo muestra como chip y nota. ¿Lo convertimos en una fila
-   accionable de la lista, con CTA a Clasificación? ¿Cómo cuadra con el total categorizado?
-4. **KPIs del Dashboard**: confirmar que quedan Deuda tarjetas y Cuotas este mes (no son
-   Inversiones/Créditos) y que no sumamos Presupuesto al KPI row.
-5. **Persistencia de selección** al cambiar mes/filtro/persona. ¿Se mantiene o se limpia?
-6. **Tooltip y touch**: en mobile, ¿tap selecciona/abre detalle en vez de mostrar tooltip?
-   ¿El tooltip se abre con foco de teclado? Necesitamos una sola fuente accesible.
-7. **Rail**: el mock muestra el estado estático. ¿Mantenemos la expansión por hover/focus
-   sobre el contenido del design system actual?
-8. **Herramientas**: orden propuesto Asistente → Importar → Guía junto a Avisos. Confirmar.
-9. **Colores de categoría**: ¿paleta fija del sistema o color editable por el usuario? Si es
-   editable, ¿cómo garantizamos 3:1 y consistencia entre gráficos?
-10. **Tema oscuro**: este mock es sólo claro. Validar la misma jerarquía con los tokens
-    oscuros antes de implementar.
-11. **Formato**: el mock omite centavos por densidad; `Money` real los muestra. Confirmar si
-    el Dashboard y Categorías deben mostrarlos.
-12. **Implementación**: definir si el ChartCard se construye sobre Recharts (hoy) o una capa
-    propia, y si la tabla `sr-only` se genera automáticamente.
+1. **“Sin categoría”**: el mock lo muestra como chip y nota. ¿Se convierte en fila
+   accionable de Categorías, con CTA a Clasificación?
+2. **Presupuestos**: confirmar los 4 bloques del summary y si el ChartCard compara por
+   grupo 50/30/20 o por categoría. El mock usa grupos.
+3. **Programados**: confirmar que la carga mensual es una sola serie y que la línea
+   redundante se elimina.
+4. **Inversiones**: definir si habrá serie histórica de cartera; hasta entonces no hay
+   ChartCard de evolución. Confirmar la tabla responsive propuesta.
+5. **Gastos y Clasificación**: validar que el cambio menor (escala, rótulos, jerarquía de
+   headers) alcanza y que no se toca la estructura.
+6. **Tooltip y touch**: tap para seleccionar/abrir detalle; tooltip accesible por foco.
+7. **Paleta de categorías/tipos**: fija o editable; si es editable, garantizar 3:1 y
+   consistencia entre gráficos.
+8. **Tema oscuro y centavos**: el mock es claro y omite centavos por densidad; validar
+   antes de implementar.
+9. **Implementación del ChartCard**: wrapper propio vs adaptación de Recharts; tests de
+   accesibilidad y tabla `sr-only` automática.
+10. **Orden de migración**: Dashboard/Categorías ya aprobados; luego Presupuestos y
+    Programados, que concentran los gráficos ad-hoc. Inversiones puede ir después de la
+    tabla responsive.
