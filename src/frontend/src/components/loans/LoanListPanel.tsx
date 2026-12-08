@@ -130,7 +130,9 @@ export default function LoanListPanel({
               </p>
               <p className="truncate text-xs text-[var(--text-tertiary)]">
                 {loan.unit === "UVA"
-                  ? `${formatMoneyArs(loan.current_balance_ars ?? 0)} · valor BCRA`
+                  ? loan.current_balance_ars != null
+                    ? `${formatMoneyArs(loan.current_balance_ars)} · valor BCRA`
+                    : "Sin valuación UVA"
                   : "Saldo de capital"}
               </p>
 

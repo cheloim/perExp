@@ -51,6 +51,17 @@ def mark_report_pending(report: MonthlyReport) -> None:
     report.generated_at = None
     report.created_at = datetime.utcnow()
 
+LOAN_TYPE_LABELS = {
+    "hipotecario": "Hipotecario",
+    "prendario": "Prendario",
+    "personal": "Personal",
+}
+
+
+def _format_uva(value: float) -> str:
+    """Format a UVA amount with Argentine separators (no currency symbol)."""
+    return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " UVA"
+
 
 def _generate_report_data(user_id: int, month_str: str, db) -> dict:
     """Generate the monthly report data for a user and month."""
@@ -333,6 +344,93 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
             }
         )
     cards_summary.sort(key=lambda x: x["total"], reverse=True)
+
+    # Loans snapshot + payments made during the report month.
+    from sqlalchemy.orm import selectinload
+
+    from app.models import Loan
+    from app.services import loans as loans_service
+
+    loans = (
+        db.query(Loan)
+        .options(selectinload(Loan.installments))
+        .filter(Loan.user_id.in_(uid_list), Loan.status == "active")
+        .order_by(Loan.created_at.desc(), Loan.id.desc())
+        .all()
+    )
+
+    uva_rate = None
+    if any(loan.unit == "UVA" for loan in loans):
+        try:
+            uva_rate = loans_service.get_cached_uva_rate(db)
+            if uva_rate is None:
+                uva_rate = loans_service.get_uva_rate(db)
+        except Exception:
+            uva_rate = loans_service.get_cached_uva_rate(db)
+
+    loans_summary = []
+    loans_total_debt_ars = 0.0
+    loans_total_uva = 0.0
+    loans_next_payment_ars = 0.0
+    loans_paid_this_month_ars = 0.0
+    for loan in loans:
+        pending = sorted(
+            (item for item in loan.installments if item.status == "pending"),
+            key=lambda item: (item.due_date, item.number),
+        )
+        next_installment = pending[0] if pending else None
+        payment = float(next_installment.amount) if next_installment else 0.0
+
+        if loan.unit == "UVA":
+            balance_ars = float(loan.current_balance) * float(uva_rate.value) if uva_rate else None
+            payment_ars = payment * float(uva_rate.value) if uva_rate else None
+            balance_display = _format_uva(float(loan.current_balance))
+            payment_display = _format_uva(payment) if payment else "—"
+            loans_total_uva += float(loan.current_balance)
+        else:
+            balance_ars = float(loan.current_balance)
+            payment_ars = payment
+            balance_display = format_money(balance_ars, "ARS")
+            payment_display = format_money(payment, "ARS") if payment else "—"
+
+        paid_this_month = 0.0
+        for item in loan.installments:
+            if item.status != "paid" or not item.paid_at:
+                continue
+            if not (target_start <= item.paid_at.date() <= target_end):
+                continue
+            if item.paid_amount_ars is not None:
+                paid_this_month += float(item.paid_amount_ars)
+            elif loan.unit == "UVA" and uva_rate is not None:
+                paid_this_month += float(item.paid_amount or 0) * float(uva_rate.value)
+            else:
+                paid_this_month += float(item.paid_amount or item.amount or 0)
+
+        if balance_ars is not None:
+            loans_total_debt_ars += balance_ars
+        if payment_ars is not None:
+            loans_next_payment_ars += payment_ars
+        loans_paid_this_month_ars += paid_this_month
+
+        loans_summary.append(
+            {
+                "type": LOAN_TYPE_LABELS.get(loan.type, loan.type.title()),
+                "entity": loan.entity,
+                "balance": balance_display,
+                "balance_ars": (
+                    format_money(balance_ars, "ARS") if balance_ars is not None else None
+                ),
+                "payment": payment_display,
+                "payment_ars": (
+                    format_money(payment_ars, "ARS") if payment_ars is not None else None
+                ),
+                "next_due_date": (
+                    next_installment.due_date.strftime("%d/%m/%Y") if next_installment else "—"
+                ),
+                "paid_this_month": format_money(paid_this_month, "ARS"),
+                "paid_this_month_raw": round(paid_this_month, 2),
+            }
+        )
 
     tags = db.query(Tag).filter(Tag.user_id.in_(uid_list)).all()
     tag_totals: dict[int, float] = {}
@@ -639,6 +737,15 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
                     f"  - {fi['date']}: {fi['description']} {format_money(fi['amount'], 'ARS')}"
                 )
 
+            loan_lines = []
+            for loan in loans_summary[:10]:
+                loan_lines.append(
+                    f"  - {loan['type']} {loan['entity']}: saldo={loan['balance']} "
+                    f"({loan['balance_ars'] or 'sin valuación ARS'}), "
+                    f"cuota={loan['payment']} ({loan['payment_ars'] or 'sin valuación ARS'}), "
+                    f"próximo={loan['next_due_date']}, pagado este mes={loan['paid_this_month']}"
+                )
+
             cuenta_summary = [t for t in tags_summary if t.get("group") in ("cuenta", "tarjeta")]
 
             llm_context = f"""RESUMEN MENSUAL - {MONTHS_ES[m]} {y}
@@ -665,6 +772,12 @@ CUENTAS:
 
 TARJETAS:
 {chr(10).join(card_lines) or "  Sin datos"}
+
+CRÉDITOS:
+{chr(10).join(loan_lines) or "  Sin datos"}
+- Deuda total: {format_money(loans_total_debt_ars, "ARS")}
+- Próximas cuotas: {format_money(loans_next_payment_ars, "ARS")}
+- Pagado este mes: {format_money(loans_paid_this_month_ars, "ARS")}
 
 CUENTAS:
 {chr(10).join([f"  {t['name']}: {format_money(t['total'], 'ARS')} ({t['count']} gastos)" for t in cuenta_summary[:10]]) or "  Sin datos"}
@@ -1006,6 +1119,16 @@ Usa flags para tendencias preocupantes a monitorear."""
         "top_expenses": top_expenses_data,
         "accounts_summary": accounts_summary,
         "cards_summary": cards_summary,
+        "loans_summary": loans_summary,
+        "loans_count": len(loans_summary),
+        "loans_total_debt": format_money(loans_total_debt_ars, "ARS"),
+        "loans_total_debt_raw": round(loans_total_debt_ars, 2),
+        "loans_total_uva": _format_uva(loans_total_uva) if loans_total_uva else None,
+        "loans_next_payment": format_money(loans_next_payment_ars, "ARS"),
+        "loans_next_payment_raw": round(loans_next_payment_ars, 2),
+        "loans_paid_this_month": format_money(loans_paid_this_month_ars, "ARS"),
+        "loans_paid_this_month_raw": round(loans_paid_this_month_ars, 2),
+        "loans_has_data": bool(loans_summary),
         "tags_summary": tags_summary,
         "cuenta_summary": [t for t in tags_summary if t.get("group") in ("cuenta", "tarjeta")],
         "future_installments": future_installments,

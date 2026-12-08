@@ -40,6 +40,41 @@ def build_report_html(data: dict, user_name: str) -> str:
             <td style="padding:6px;border-bottom:1px solid #eee;text-align:right;">{format_money(t["income"] - t["expenses"], "ARS")}</td>
         </tr>"""
 
+    loans_html = ""
+    if data.get("loans_summary"):
+        loan_rows = "".join(
+            f"""
+        <tr>
+            <td style="padding:8px;border-bottom:1px solid #eee;">{loan["type"]}</td>
+            <td style="padding:8px;border-bottom:1px solid #eee;">{loan["entity"]}</td>
+            <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">{loan["balance"]}</td>
+            <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">{loan["payment"]}</td>
+            <td style="padding:8px;border-bottom:1px solid #eee;">{loan["next_due_date"]}</td>
+            <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;">{loan["paid_this_month"]}</td>
+        </tr>"""
+            for loan in data["loans_summary"]
+        )
+        loans_html = f"""
+    <h2 style="color: #374151; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px;">Créditos</h2>
+    <p style="color: #6b7280; font-size: 13px;">
+        Deuda total: {data.get("loans_total_debt", "—")} ·
+        Próximas cuotas: {data.get("loans_next_payment", "—")} ·
+        Pagado este mes: {data.get("loans_paid_this_month", "—")}
+    </p>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+        <thead>
+            <tr style="background: #f9fafb;">
+                <th style="padding: 8px; text-align: left; font-size: 12px; color: #6b7280;">Tipo</th>
+                <th style="padding: 8px; text-align: left; font-size: 12px; color: #6b7280;">Entidad</th>
+                <th style="padding: 8px; text-align: right; font-size: 12px; color: #6b7280;">Saldo</th>
+                <th style="padding: 8px; text-align: right; font-size: 12px; color: #6b7280;">Cuota</th>
+                <th style="padding: 8px; text-align: left; font-size: 12px; color: #6b7280;">Próximo vencimiento</th>
+                <th style="padding: 8px; text-align: right; font-size: 12px; color: #6b7280;">Pagado este mes</th>
+            </tr>
+        </thead>
+        <tbody>{loan_rows}</tbody>
+    </table>"""
+
     analysis_html = ""
     if data.get("analysis"):
         a = data["analysis"]
@@ -126,6 +161,8 @@ def build_report_html(data: dict, user_name: str) -> str:
         </thead>
         <tbody>{trend_rows}</tbody>
     </table>
+
+    {loans_html}
 
     {analysis_html}
 
