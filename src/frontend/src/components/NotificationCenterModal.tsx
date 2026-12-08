@@ -37,13 +37,16 @@ export default function NotificationCenterModal({ isOpen, onClose, onOpenDetail 
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/20 md:left-16 md:bg-black/10" onClick={onClose} />
+      <div
+        className="fixed inset-0 z-40 bg-black/20 md:left-[var(--app-sidebar-width)] md:bg-black/10 md:transition-[left] md:duration-300"
+        onClick={onClose}
+      />
       <div
         ref={trapRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="notification-center-title"
-        className="fixed inset-y-0 left-0 z-50 flex w-full flex-col overflow-hidden border-r border-[var(--border-color)] bg-[var(--color-surface)] shadow-xl animate-panel-in-left md:left-16 md:w-[380px]"
+        className="fixed inset-y-0 left-0 z-50 flex w-full flex-col overflow-hidden border-r border-[var(--border-color)] bg-[var(--color-surface)] shadow-xl animate-panel-in-left md:left-[var(--app-sidebar-width)] md:w-[380px] md:transition-[left] md:duration-300"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-3 border-b border-[var(--border-color)] px-5 py-4">

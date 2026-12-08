@@ -47,7 +47,7 @@ function CategoryForm({
   const trapRef = useFocusTrap(true, onClose);
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4 animate-modal-backdrop">
+    <div className="dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4 animate-modal-backdrop">
       <div ref={trapRef} className="card w-full max-w-md animate-modal-content">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border-color">
           <h2 className="text-base font-semibold text-primary">
@@ -168,7 +168,7 @@ function TagForm({
   const trapRef = useFocusTrap(true, onClose);
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4 animate-modal-backdrop">
+    <div className="dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4 animate-modal-backdrop">
       <div ref={trapRef} className="card w-full max-w-md animate-modal-content">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border-color">
           <h2 className="text-base font-semibold text-primary">

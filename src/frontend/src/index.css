@@ -136,6 +136,11 @@
   --shadow-lg: 0 4px 8px rgb(0 0 6 / 10%), 0 2px 12px rgb(0 0 6 / 4%);
   --focus-ring: 0 0 0 3px rgba(53, 132, 228, 0.4);
 
+  /* ── Modal backdrop ──
+     Shared by every modal dialog. Side panels and drawers do not blur. */
+  --dialog-backdrop: rgb(0 0 0 / 42%);
+  --dialog-backdrop-blur: 2px;
+
   /* ── Adwaita CSS variable aliases ──
      These map Adwaita naming to our semantic tokens.
      Components can use either naming convention. */
@@ -371,6 +376,22 @@
 
 .animate-modal-backdrop {
   animation: modal-backdrop-in 0.15s ease-out;
+}
+
+.dialog-backdrop {
+  background: var(--dialog-backdrop);
+}
+
+@supports (backdrop-filter: blur(2px)) {
+  .dialog-backdrop {
+    backdrop-filter: blur(var(--dialog-backdrop-blur));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialog-backdrop {
+    backdrop-filter: none;
+  }
 }
 
 .animate-modal-content {
@@ -667,8 +688,11 @@
     padding: 0.75rem;
   }
 
-  /* Native <progress> styled as the loan card/progress bar. Keeps the value
-     semantics for assistive tech and avoids inline widths in the UI. */
+  /* Native <progress> styled as the shared progress bar. Keeps the value
+     semantics for assistive tech and avoids inline widths in the UI.
+     `.loan-progress` is the legacy alias while its remaining call sites
+     migrate to `ProgressBar`. */
+  .progress-bar,
   .loan-progress {
     display: block;
     height: 6px;
@@ -679,14 +703,17 @@
     appearance: none;
     background: var(--color-base-alt);
   }
+  .progress-bar::-webkit-progress-bar,
   .loan-progress::-webkit-progress-bar {
     border-radius: 9999px;
     background: var(--color-base-alt);
   }
+  .progress-bar::-webkit-progress-value,
   .loan-progress::-webkit-progress-value {
     border-radius: 9999px;
     background: var(--color-primary);
   }
+  .progress-bar::-moz-progress-bar,
   .loan-progress::-moz-progress-bar {
     border-radius: 9999px;
     background: var(--color-primary);

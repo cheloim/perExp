@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, lazy, Suspense, type CSSProperties } from "react";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import useSeoMeta from "./hooks/useSeoMeta";
 import Assistant, { readDrawerOpen, persistDrawerOpen } from "./components/assistant/Assistant";
@@ -90,6 +90,24 @@ const TABS = [
     tour: "sidebar-clasificacion",
   },
 ];
+
+const SIDEBAR_PINNED_KEY = "oikonomia:sidebar-pinned";
+
+function readSidebarPinned(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_PINNED_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function persistSidebarPinned(pinned: boolean) {
+  try {
+    localStorage.setItem(SIDEBAR_PINNED_KEY, pinned ? "1" : "0");
+  } catch {
+    // Private browsing can reject writes; the in-memory state still works.
+  }
+}
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   if (!getStoredToken()) return <Navigate to="/login" replace />;
@@ -227,6 +245,7 @@ function MainLayout() {
   const [aiDrawerWidth, setAiDrawerWidth] = useState<number>(() => readDockedWidth());
   const [userPanelOpen, setUserPanelOpen] = useState(false);
   const [showMoreNav, setShowMoreNav] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(readSidebarPinned);
   const queryClient = useQueryClient();
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [showReAuth, setShowReAuth] = useState(false);
@@ -423,6 +442,12 @@ function MainLayout() {
     persistDockedMode(mode);
   };
 
+  const toggleSidebarPinned = () => {
+    const next = !sidebarPinned;
+    setSidebarPinned(next);
+    persistSidebarPinned(next);
+  };
+
   // Writes are throttled: dragging emits a move per frame and localStorage is
   // synchronous. The trailing edge is what gets stored.
   useEffect(() => {
@@ -450,17 +475,27 @@ function MainLayout() {
 
   return (
     <UploadProgressProvider>
-      <div className="flex h-screen overflow-hidden bg-base">
+      <div
+        className="flex h-screen overflow-hidden bg-base"
+        style={
+          {
+            "--app-sidebar-width": sidebarPinned ? "15.5rem" : "4rem",
+          } as CSSProperties
+        }
+      >
         {/* Sidebar — GNOME Adwaita NavigationSplitView pattern */}
         <Sidebar
           tabs={TABS}
           unreadCount={unreadCount}
+          pinned={sidebarPinned}
+          onTogglePinned={toggleSidebarPinned}
+          userName={currentUser?.full_name}
           onOpenUserPanel={() => setUserPanelOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
         />
 
         {/* Main content */}
-        <div className="md:pl-16 pb-14 flex-1 flex flex-col min-w-0 overflow-hidden relative transition-all duration-300 mr-0">
+        <div className="md:pl-[var(--app-sidebar-width)] pb-14 flex-1 flex flex-col min-w-0 overflow-hidden relative transition-all duration-300 mr-0">
           <MobileHeader
             unreadCount={unreadCount}
             onOpenUserPanel={() => setUserPanelOpen(true)}
