@@ -9,6 +9,8 @@ export interface SidebarTab {
   icon: string;
   exact: boolean;
   tour?: string;
+  /** Destinations in "Herramientas" instead of the primary list. */
+  group?: "main" | "tools";
 }
 
 interface SidebarProps {
@@ -19,6 +21,7 @@ interface SidebarProps {
   userName?: string;
   onOpenUserPanel: () => void;
   onOpenNotifications: () => void;
+  onOpenAssistant: () => void;
 }
 
 function SectionLabel({ pinned, children }: { pinned: boolean; children: React.ReactNode }) {
@@ -53,7 +56,11 @@ export default function Sidebar({
   userName,
   onOpenUserPanel,
   onOpenNotifications,
+  onOpenAssistant,
 }: SidebarProps) {
+  const mainTabs = tabs.filter((tab) => tab.group !== "tools");
+  const toolTabs = tabs.filter((tab) => tab.group === "tools");
+
   const rowClass = (isActive: boolean) => `
     relative flex min-h-10 items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors duration-150
     focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40
@@ -116,7 +123,7 @@ export default function Sidebar({
       <nav className="scrollbar-none flex-1 overflow-y-auto px-2 py-3">
         <SectionLabel pinned={pinned}>Principal</SectionLabel>
         <div className="space-y-0.5">
-          {tabs.map((tab) => (
+          {mainTabs.map((tab) => (
             <NavLink
               key={tab.path}
               to={tab.path}
@@ -179,12 +186,37 @@ export default function Sidebar({
             )}
           </NavLink>
         </div>
-      </nav>
 
-      {/* Footer: tools + account */}
-      <div className="flex flex-shrink-0 flex-col border-t border-[var(--border-color)] px-2 py-3">
         <SectionLabel pinned={pinned}>Herramientas</SectionLabel>
         <div className="space-y-0.5">
+          {toolTabs.map((tab) => (
+            <NavLink
+              key={tab.path}
+              to={tab.path}
+              end={tab.exact}
+              title={tab.label}
+              className={({ isActive }) => rowClass(isActive)}
+            >
+              <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center">
+                {sidebarIcons[tab.icon as keyof typeof sidebarIcons]}
+              </span>
+              <span className={`min-w-0 truncate ${labelVisibility}`}>{tab.label}</span>
+            </NavLink>
+          ))}
+
+          <button
+            type="button"
+            onClick={onOpenAssistant}
+            title="Asistente"
+            aria-label="Abrir asistente"
+            className={`${rowClass(false)} w-full`}
+          >
+            <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center">
+              {sidebarIcons.assistant}
+            </span>
+            <span className={`min-w-0 truncate text-left ${labelVisibility}`}>Asistente</span>
+          </button>
+
           {/* ImportUploadButton owns its hover-only label. Pinned, there is no
               hover to reveal it, so the wrapper promotes the row to the same
               40 px layout as the rest of the navigation. */}
@@ -212,9 +244,10 @@ export default function Sidebar({
             <span className={`min-w-0 truncate ${labelVisibility}`}>Guía</span>
           </NavLink>
         </div>
+      </nav>
 
-        <div className="my-2 border-t border-[var(--border-color)]" />
-
+      {/* Footer: account */}
+      <div className="flex flex-shrink-0 flex-col border-t border-[var(--border-color)] px-2 py-3">
         <button
           onClick={onOpenUserPanel}
           title="Mi cuenta"

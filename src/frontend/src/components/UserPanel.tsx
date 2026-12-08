@@ -18,9 +18,6 @@ import {
   generateInviteCode,
   getSettings,
   putSetting,
-  getMonthlyReports,
-  generateMonthlyReport,
-  downloadReportPdf,
   getMfaStatus,
   setupMfa,
   verifyMfa,
@@ -30,21 +27,6 @@ import { useNavigate } from "react-router-dom";
 import { ConfirmDialog } from "./ConfirmDialog";
 import Field from "./ui/Field";
 import { useTheme } from "../context/ThemeContext";
-
-const MONTHS_ES = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
-];
 
 function SectionHeading({
   children,
@@ -61,201 +43,6 @@ function SectionHeading({
     >
       {children}
     </h3>
-  );
-}
-
-function ReportsTab() {
-  const queryClient = useQueryClient();
-  const [showGenerateModal, setShowGenerateModal] = useState(false);
-
-  const { data: reportsData, isLoading } = useQuery({
-    queryKey: ["monthly-reports"],
-    queryFn: getMonthlyReports,
-    refetchInterval: (query) => {
-      // Refetch every 3s if there are pending reports
-      const reports = query.state.data?.reports ?? [];
-      const hasPending = reports.some((r) => r.status === "pending" || r.status === "PENDING");
-      return hasPending ? 3000 : false;
-    },
-  });
-
-  const generateMut = useMutation({
-    mutationFn: generateMonthlyReport,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["monthly-reports"] });
-      setShowGenerateModal(false);
-    },
-  });
-
-  // Only show reports that are ready or currently generating
-  const allReports = reportsData?.reports ?? [];
-  const displayReports = allReports.filter(
-    (r) =>
-      r.status === "ready" ||
-      r.status === "READY" ||
-      r.status === "pending" ||
-      r.status === "PENDING",
-  );
-
-  // Month options for modal — only months NOT yet generated
-  const generatedMonths = new Set(
-    allReports.filter((r) => r.status === "ready" || r.status === "READY").map((r) => r.month),
-  );
-  const monthOptions = [];
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth(); // 0-indexed
-
-  for (let i = 0; i < 12; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-
-    // Skip current month if before 20:00 UTC-3 on last day
-    if (d.getFullYear() === currentYear && d.getMonth() === currentMonth) {
-      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      const deadlineUTC = new Date(Date.UTC(d.getFullYear(), d.getMonth(), lastDay, 23, 0, 0));
-      if (now < deadlineUTC) continue;
-    }
-
-    if (!generatedMonths.has(monthStr)) {
-      const monthName = MONTHS_ES[d.getMonth()];
-      monthOptions.push({
-        value: monthStr,
-        label: `${monthName} ${d.getFullYear()}`,
-      });
-    }
-  }
-
-  return (
-    <div className="px-4 py-4 space-y-4">
-      {/* Header */}
-      <div className="text-center space-y-2">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">Reportes Mensuales</h3>
-        <p className="text-xs text-[var(--text-tertiary)]">
-          Generá y descargá reportes PDF con el análisis de tus gastos.
-        </p>
-        <button
-          onClick={() => setShowGenerateModal(true)}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--color-primary)] text-white text-sm font-medium hover:opacity-90 transition shadow-sm"
-        >
-          <span className="text-base leading-none">+</span>
-          <span>Generar reporte</span>
-        </button>
-      </div>
-
-      {isLoading ? (
-        <div className="flex justify-center py-8">
-          <div className="animate-spin rounded-full h-6 w-6 border-2 border-[var(--color-primary)] border-t-transparent" />
-        </div>
-      ) : displayReports.length === 0 ? (
-        <p className="text-xs text-[var(--text-tertiary)] text-center py-8">
-          No hay reportes generados. Hacé click en "Generar reporte" para crear uno.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          {displayReports.map((r) => {
-            const [y, m] = r.month.split("-");
-            const monthNum = parseInt(m);
-            const monthName = MONTHS_ES[monthNum - 1] || m;
-            const isReady = r.status === "ready" || r.status === "READY";
-
-            return (
-              <div
-                key={r.month}
-                className={`p-4 rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 ${
-                  isReady
-                    ? "border-[var(--border-color)] bg-[var(--color-base-container)] hover:bg-[var(--color-base-alt)] cursor-pointer"
-                    : "border-[var(--border-color)] bg-[var(--color-base-container)]"
-                }`}
-                onClick={() => isReady && downloadReportPdf(r.month)}
-                onKeyDown={(e) => {
-                  if (isReady && (e.key === "Enter" || e.key === " ")) {
-                    e.preventDefault();
-                    downloadReportPdf(r.month);
-                  }
-                }}
-                role={isReady ? "button" : undefined}
-                tabIndex={isReady ? 0 : undefined}
-              >
-                {isReady ? (
-                  <div className="flex items-center justify-center gap-3">
-                    <span className="text-lg">📥</span>
-                    <div>
-                      <p className="text-sm font-semibold text-[var(--text-primary)] text-center">
-                        {monthName} {y}
-                      </p>
-                      <p className="text-xs text-[var(--color-primary)] text-center">
-                        Tocá para descargar PDF
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center gap-3">
-                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-[var(--text-tertiary)] border-t-transparent" />
-                    <div>
-                      <p className="text-sm font-medium text-[var(--text-primary)] text-center">
-                        {monthName} {y}
-                      </p>
-                      <p className="text-xs text-[var(--text-tertiary)] text-center">
-                        Generando...
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Generate Modal */}
-      {showGenerateModal && (
-        <div
-          className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-          onClick={() => setShowGenerateModal(false)}
-        >
-          <div
-            className="relative bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl shadow-xl w-full max-w-sm p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="text-center">
-              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Generar Reporte</h3>
-              <p className="text-xs text-[var(--text-tertiary)] mt-1">
-                Seleccioná el mes para generar el reporte PDF.
-              </p>
-            </div>
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {monthOptions.length === 0 ? (
-                <p className="text-xs text-[var(--text-tertiary)] text-center py-4">
-                  Ya tenés reportes para todos los meses disponibles.
-                </p>
-              ) : (
-                monthOptions.map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() => {
-                      generateMut.mutate(opt.value);
-                    }}
-                    disabled={generateMut.isPending}
-                    className="w-full text-left px-4 py-3 rounded-lg text-sm border border-[var(--border-color)] hover:bg-[var(--color-base-alt)] text-[var(--text-primary)] transition disabled:opacity-50"
-                  >
-                    {opt.label}
-                  </button>
-                ))
-              )}
-            </div>
-            <div className="pt-1">
-              <button
-                onClick={() => setShowGenerateModal(false)}
-                className="w-full px-4 py-2.5 rounded-lg border border-[var(--border-color)] text-sm text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -279,7 +66,6 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { theme, toggleTheme } = useTheme();
-  const [activeTab, setActiveTab] = useState<"config" | "reports">("config");
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
@@ -600,35 +386,10 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
               ✕
             </button>
           </div>
-          {/* Pill segmented nav */}
-          <div className="flex gap-1 p-1 mx-4 mb-1 bg-[var(--color-base-alt)] rounded-lg">
-            <button
-              type="button"
-              onClick={() => setActiveTab("config")}
-              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 ${
-                activeTab === "config"
-                  ? "bg-[var(--color-surface)] shadow-sm text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              Config
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("reports")}
-              className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 ${
-                activeTab === "reports"
-                  ? "bg-[var(--color-surface)] shadow-sm text-[var(--text-primary)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              Reportes
-            </button>
-          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          {activeTab === "config" && (
+          <>
             <div className="px-4 py-4 space-y-6">
               {/* User info */}
               <div className="flex items-center gap-3">
@@ -1468,9 +1229,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                 )}
               </div>
             </div>
-          )}
-
-          {activeTab === "reports" && <ReportsTab />}
+          </>
         </div>
 
         {/* Account actions */}

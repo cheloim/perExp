@@ -21,20 +21,17 @@ import {
   getTagSummary,
   getExpenses,
   getScheduledSummary,
-  getInvestments,
   getMyGroup,
   createExpense,
   updateExpense,
   getCategories,
   getTags,
-  getUsdRate,
   getCreditCardPasivos,
   getInstallmentsMonthlyLoad,
   getTopMerchants,
   getUncategorizedCount,
   getMe,
 } from "../api/client";
-import { getLoans } from "../api/loans";
 import type { Expense, ExpenseCreate } from "../types";
 import {
   formatMoney,
@@ -304,36 +301,6 @@ export default function Dashboard() {
     enabled: deferred,
   });
 
-  // Investments (Tier 3: deferred)
-  const { data: investments = [] } = useQuery({
-    queryKey: ["investments"],
-    queryFn: () => getInvestments(),
-    staleTime: 60_000,
-    enabled: deferred,
-  });
-
-  // Loans KPI. The endpoint is the single source: never recompute a schedule
-  // here, only add the ARS valuation the list already returns.
-  const { data: loansData = [], isLoading: loansLoading } = useQuery({
-    queryKey: ["loans"],
-    queryFn: () => getLoans(),
-    staleTime: 60_000,
-    enabled: deferred,
-  });
-  const activeLoans = loansData.filter((loan) => loan.status === "active");
-  const loansDebt = activeLoans.reduce((sum, loan) => {
-    if (loan.unit === "ARS") return sum + loan.current_balance;
-    return sum + (loan.current_balance_ars ?? 0);
-  }, 0);
-
-  // USD exchange rate for conversion (Tier 3: deferred)
-  const { data: usdRate } = useQuery({
-    queryKey: ["usd-rate"],
-    queryFn: getUsdRate,
-    staleTime: 30 * 60_000,
-    enabled: deferred,
-  });
-
   // Credit card pasivos (pending debt) (Tier 3: deferred)
   const { data: pasivosData } = useQuery({
     queryKey: ["credit-card-pasivos"],
@@ -372,30 +339,6 @@ export default function Dashboard() {
     queryFn: getMe,
     staleTime: 60_000,
   });
-
-  // Calculate savings by currency
-  const savingsArs = useMemo(
-    () =>
-      investments
-        .filter((i) => i.currency === "ARS")
-        .reduce((sum, i) => sum + i.quantity * (i.current_price ?? i.avg_cost ?? 0), 0),
-    [investments],
-  );
-
-  // USD total: native USD investments + ARS investments converted to USD
-  const totalUsd = useMemo(() => {
-    const nativeUsd = investments
-      .filter((i) => i.currency === "USD")
-      .reduce((sum, i) => sum + i.quantity * (i.current_price ?? i.avg_cost ?? 0), 0);
-
-    if (!usdRate?.rate) return nativeUsd;
-
-    const arsTotal = investments
-      .filter((i) => i.currency === "ARS")
-      .reduce((sum, i) => sum + i.quantity * (i.current_price ?? i.avg_cost ?? 0), 0);
-
-    return nativeUsd + arsTotal / usdRate.rate;
-  }, [investments, usdRate]);
 
   // All categories sorted by spending (top 7 + Otros)
   const categories = useMemo(() => {
@@ -605,12 +548,10 @@ export default function Dashboard() {
         </button>
       )}
 
-      {/* KPI Row */}
-      <div
-        className={`grid grid-cols-2 md:grid-cols-3 ${
-          savingsArs > 0 || totalUsd > 0 ? "xl:grid-cols-6" : "xl:grid-cols-5"
-        } gap-4`}
-      >
+      {/* KPI Row — spending context only. Investments and loans keep their
+          own sections; repeating their balances here made the Dashboard read
+          like a portfolio summary. */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Link
           to={`/expenses?month=${month}`}
           className="card p-5 cursor-pointer hover:bg-[var(--color-base-alt)] transition-colors"
@@ -672,47 +613,15 @@ export default function Dashboard() {
               : ""}
           </p>
         </div>
-        {(savingsArs > 0 || totalUsd > 0) && (
-          <Link
-            to="/investments"
-            className="card p-5 cursor-pointer hover:bg-[var(--color-base-alt)] transition-colors"
-          >
-            <p className="text-xs text-tertiary uppercase mb-1">Inversiones</p>
-            <div className="space-y-0.5">
-              <p className="text-lg font-bold text-primary">
-                {savingsArs > 0 ? formatMoney(savingsArs, "ARS") : totalUsd > 0 ? "—" : "—"}
-              </p>
-              {totalUsd > 0 && (
-                <p className="text-sm text-secondary">≈ {formatMoney(totalUsd, "USD")}</p>
-              )}
-            </div>
-          </Link>
-        )}
-        <Link
-          to="/loans"
-          className="card p-5 cursor-pointer hover:bg-[var(--color-base-alt)] transition-colors"
-        >
-          <p className="text-xs text-tertiary uppercase mb-1">Créditos</p>
-          <p className="text-lg font-bold text-[var(--color-danger-text)]">
-            {loansLoading ? "—" : formatMoney(loansDebt, "ARS")}
-          </p>
-          <p className="text-xs text-tertiary mt-1">
-            {activeLoans.length > 0
-              ? `${activeLoans.length} crédito${activeLoans.length === 1 ? "" : "s"} activo${
-                  activeLoans.length === 1 ? "" : "s"
-                } · ver detalle →`
-              : "Sin créditos activos · cargar →"}
-          </p>
-        </Link>
       </div>
 
       {/* Gastos por Categoría + Transacciones — side by side */}
       <div className="grid grid-cols-1 @[900px]:grid-cols-2 gap-6">
         {/* Left: Gastos por Categoría */}
         <div className="card @container p-4 flex flex-col overflow-hidden">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-primary">Gastos por Categoría</h2>
+          <div className="mb-4 flex flex-shrink-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate text-sm font-semibold text-primary">Gastos por categoría</h2>
               {selectedCategory && (
                 <button
                   onClick={() => {
@@ -738,7 +647,7 @@ export default function Dashboard() {
               description="Los gastos por categoría aparecerán aquí"
             />
           ) : (
-            <div className="flex flex-col @[460px]:flex-row items-center gap-4 flex-1 min-h-0">
+            <div className="flex min-h-0 flex-1 flex-col items-center gap-4 pt-1 @[460px]:flex-row">
               <ResponsiveContainer
                 width="100%"
                 height={240}

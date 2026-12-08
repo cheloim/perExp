@@ -126,7 +126,7 @@ export default function Assistant({
           onClick={onToggle}
           title={triggerLabel}
           aria-label={triggerLabel}
-          className="fixed right-4 bottom-[calc(3.5rem+var(--browser-bottom-inset,0px))] md:bottom-6 z-50 w-10 h-10 bg-[var(--color-primary)] hover:brightness-110 rounded-full shadow-lg flex items-center justify-center text-[var(--color-on-primary)] transition-all duration-200"
+          className="fixed right-4 bottom-[calc(3.5rem+var(--browser-bottom-inset,0px))] z-50 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-lg transition-all duration-200 hover:brightness-110 md:hidden"
         >
           <svg
             width="18"

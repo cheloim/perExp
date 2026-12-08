@@ -55,7 +55,7 @@ test.describe("dashboard layout with the docked assistant", () => {
       });
       await page.goto("/");
 
-      const card = page.locator(".card").filter({ hasText: "Gastos por Categoría" }).first();
+      const card = page.locator(".card").filter({ hasText: "Gastos por categoría" }).first();
       await expect(card).toBeVisible({ timeout: 20_000 });
 
       const chart = card.locator(".recharts-wrapper");

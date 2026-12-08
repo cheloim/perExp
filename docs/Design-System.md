@@ -98,14 +98,21 @@ estados y un comportamiento adaptativo; el móvil no usa drawer, usa la barra in
 - `MainLayout` setea `--app-sidebar-width` (`15.5rem` fijado / `4rem` rail) y lo usa
   para el padding del contenido y para el offset del panel de Notificaciones.
 - El botón de pin tiene `aria-pressed` y label “Fijar menú”/“Desfijar menú”.
-- Los grupos son **Principal**, **Avisos** y **Herramientas**. La label de grupo es
-  `text-xs uppercase`, nunca menor a 12 px.
+- Los grupos son **Principal**, **Avisos** y **Herramientas**, en ese orden. La label de
+  grupo es `text-xs uppercase`, nunca menor a 12 px. Herramientas queda dentro del
+  scroll de navegación, junto a Avisos; no en el footer.
+- **Herramientas** contiene Reportes, Asistente, Importar y Guía. Reportes es una página
+  propia (`/reports`), no una pestaña del panel de cuenta; Asistente abre el drawer desde
+  el sidebar y reemplaza al FAB de IA en escritorio. En móvil el acceso al asistente
+  sigue en el speed dial.
+- El tema claro usa `--color-sidebar: #ffffff`, el mismo blanco del mockup, con el
+  contenido sobre `--color-base`.
 - Cada fila mide 40 px mínimos, usa `text-sm`, ícono de 20 px y gap de 12 px. El estado
   activo combina fondo primary suave + texto primary fuerte + `font-semibold`; no usa
   sólo una barra lateral.
 - Las filas del rail conservan `title`/`aria-label`; la campana mantiene el badge de no
   leídos y abre el panel sin navegar.
-- El footer muestra la cuenta (avatar + nombre + “Mi cuenta”) y abre `UserPanel`.
+- El footer muestra sólo la cuenta (avatar + nombre + “Mi cuenta”) y abre `UserPanel`.
 
 En móvil (`<md`) no hay sidebar: `MobileHeader` + `MobileNav` mantienen la navegación
 compacta. Los ítems de la barra inferior tienen 44 px mínimos, labels de 12 px y el

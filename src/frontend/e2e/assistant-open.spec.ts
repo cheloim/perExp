@@ -2,14 +2,13 @@ import { test, expect } from "@playwright/test";
 import { openApp, openAssistant, reopenTrigger, isMobileViewport } from "./helpers";
 
 /**
- * Issue #416 / #415 — the assistant must open in ONE click from the FAB,
- * rendering the centered card, not an intermediate collapsed bubble.
+ * Issue #416 / #415 — the assistant must open in ONE click from its persistent
+ * trigger, rendering the centered card, not an intermediate collapsed bubble.
  *
- * On mobile the "one click" is the speed-dial tap sequence, since the AI FAB
- * is intentionally hidden below md.
+ * Desktop uses the sidebar entry; mobile uses the speed-dial tap sequence.
  */
 test.describe("AI assistant modal", () => {
-  test("opens in one interaction from the FAB", async ({ page }) => {
+  test("opens in one interaction from the persistent trigger", async ({ page }) => {
     await openApp(page);
 
     await expect(reopenTrigger(page)).toBeVisible();

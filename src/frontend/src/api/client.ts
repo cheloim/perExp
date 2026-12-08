@@ -693,9 +693,10 @@ export const getMonthlyReports = () =>
     .get<{
       reports: {
         month: string;
-        status: "ready" | "pending" | "READY" | "PENDING";
+        status: "ready" | "pending" | "failed" | "READY" | "PENDING" | "FAILED";
         total_expenses: number | null;
         generated_at: string | null;
+        error_message?: string | null;
       }[];
     }>("/dashboard/monthly-reports")
     .then((r) => r.data);

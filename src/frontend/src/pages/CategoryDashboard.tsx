@@ -9,7 +9,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
 } from "recharts";
 import { getDashboard, getCategoryTrend, getTopMerchants, getMyGroup } from "../api/client";
 import { currencyTooltipFormatter, formatMoney, MonthSelector, toUpperCase } from "../utils/format";
@@ -388,7 +387,7 @@ export default function CategoryDashboard() {
         {/* Treemap */}
         <div className="card p-6 flex flex-col lg:col-span-7">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-semibold text-primary">Gastos por categoría</h2>
+            <h2 className="text-base font-semibold text-primary">Distribución del mes</h2>
             {selectedCategoryName && (
               <button
                 type="button"
@@ -619,23 +618,6 @@ export default function CategoryDashboard() {
                       return `${MONTH_NAMES[parseInt(m) - 1]} ${y}`;
                     }}
                   />
-                  <Legend
-                    wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
-                    iconType="circle"
-                    iconSize={8}
-                    onClick={(e) => handleCategorySelect(e.value as string)}
-                    formatter={(value: string) => (
-                      <span
-                        className={`cursor-pointer text-xs ${
-                          selectedCategoryName && selectedCategoryName !== value
-                            ? "opacity-40"
-                            : "text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        {value}
-                      </span>
-                    )}
-                  />
                   {topTrendCategories.map((cat) => {
                     const gradId = `grad-${cat.name.replace(/[^a-zA-Z0-9]/g, "-")}`;
                     return (
@@ -663,6 +645,35 @@ export default function CategoryDashboard() {
                   })}
                 </AreaChart>
               </ResponsiveContainer>
+
+              <div
+                role="group"
+                aria-label="Series de la tendencia"
+                className="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--border-color)] pt-3"
+              >
+                {topTrendCategories.map((cat) => {
+                  const selected = selectedCategoryName === cat.name;
+                  const faded = selectedCategoryName !== null && !selected;
+                  return (
+                    <button
+                      key={cat.name}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => handleCategorySelect(cat.name)}
+                      className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
+                        faded ? "opacity-40" : ""
+                      } ${selected ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-secondary)]"}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: cat.color || "var(--chart-text)" }}
+                      />
+                      {cat.name}
+                    </button>
+                  );
+                })}
+              </div>
             </QueryState>
           </div>
 
