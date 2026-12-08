@@ -377,19 +377,26 @@ def request_monthly_report(month: str, db: Session, current_user: User) -> dict:
         .filter(MonthlyReport.user_id == current_user.id, MonthlyReport.month == month_str)
         .first()
     )
-    if existing and existing.status == "READY":
-        return {"month": month_str, "status": "already_exists"}
-    if existing and existing.status == "PENDING":
-        return {"month": month_str, "status": "already_generating"}
+    if existing is not None:
+        from app.tasks.monthly_report import mark_report_pending, report_needs_generation
 
-    # Create PENDING record
-    report = MonthlyReport(
-        user_id=current_user.id,
-        month=month_str,
-        status="PENDING",
-        report_data="{}",
-    )
-    db.add(report)
+        if not report_needs_generation(existing):
+            if existing.status == "READY":
+                return {"month": month_str, "status": "already_exists"}
+            return {"month": month_str, "status": "already_generating"}
+
+    if existing is None:
+        report = MonthlyReport(
+            user_id=current_user.id,
+            month=month_str,
+            status="PENDING",
+            report_data="{}",
+        )
+        db.add(report)
+    else:
+        # FAILED or stale PENDING: reuse the unique user+month row.
+        report = existing
+        mark_report_pending(report)
 
     # Create queued notification
     y_n, m_n = int(month_str[:4]), int(month_str[5:7])
