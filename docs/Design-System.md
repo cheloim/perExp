@@ -82,6 +82,49 @@ Los cuatro cortes se distinguen **sin color**: cada uno tiene etiqueta, ícono y
 `BudgetStatusBadge` renderiza siempre ícono + texto. La tabla “Todo lo presupuestado”
 usa la misma idea con `budgetStatusFromBackend()` y un texto para lectores de pantalla.
 
+## Layout y navegación
+
+### Sidebar pineable
+
+La navegación principal vive en `Sidebar.tsx`. Es un sidebar de escritorio con dos
+estados y un comportamiento adaptativo; el móvil no usa drawer, usa la barra inferior.
+
+| Estado           | Ancho  | Comportamiento                                                            |
+| ---------------- | ------ | ------------------------------------------------------------------------- |
+| Fijado (default) | 248 px | Las labels y los grupos quedan visibles; el contenido cede el ancho.      |
+| Rail             | 64 px  | Sólo íconos; al hover/focus se expande a 248 px por encima del contenido. |
+
+- El estado se persiste en `localStorage` (`oikonomia:sidebar-pinned`, `"1"`/`"0"`).
+- `MainLayout` setea `--app-sidebar-width` (`15.5rem` fijado / `4rem` rail) y lo usa
+  para el padding del contenido y para el offset del panel de Notificaciones.
+- El botón de pin tiene `aria-pressed` y label “Fijar menú”/“Desfijar menú”.
+- Los grupos son **Principal**, **Avisos** y **Herramientas**. La label de grupo es
+  `text-xs uppercase`, nunca menor a 12 px.
+- Cada fila mide 40 px mínimos, usa `text-sm`, ícono de 20 px y gap de 12 px. El estado
+  activo combina fondo primary suave + texto primary fuerte + `font-semibold`; no usa
+  sólo una barra lateral.
+- Las filas del rail conservan `title`/`aria-label`; la campana mantiene el badge de no
+  leídos y abre el panel sin navegar.
+- El footer muestra la cuenta (avatar + nombre + “Mi cuenta”) y abre `UserPanel`.
+
+En móvil (`<md`) no hay sidebar: `MobileHeader` + `MobileNav` mantienen la navegación
+compacta. Los ítems de la barra inferior tienen 44 px mínimos, labels de 12 px y el
+mismo estado activo suave; el menú “Más” conserva filas de 44 px.
+
+> Referencia visual: issue #706 (`loans-ui-reference`). Se toma el espaciado, tamaño de
+> opciones, distribución y organización del sidebar; no se copian datos, funciones ni
+> el CSS del mockup. La lista de créditos es una feature de #707, no un patrón de
+> navegación.
+
+### Reglas de composición para navegación
+
+1. El sidebar es la única navegación global; una lista de entidades no es un segundo
+   sidebar.
+2. El estado fijado es el default en escritorio; el rail es una preferencia del usuario.
+3. El contenido nunca queda debajo del sidebar fijado: el layout cede el ancho.
+4. El panel de Notificaciones se ancla al borde derecho del sidebar (variable), no a un
+   valor fijo.
+
 ## Primitivas existentes
 
 `src/frontend/src/components/ui/`
