@@ -62,10 +62,11 @@ de **14 px** en un monto. Los ticks de un eje de gráfico son metadata y pueden 
 los montos de filas, leyendas, tablas y KPI van a 14 px o más. `adw-dim-label` aplica
 opacidad parcial: queda prohibido por debajo de 14 px y no se usa en montos ni estados.
 
-La app y el mock cargan **Inter** desde Google Fonts (`--font-family`). GNOME 50 usa
-**Adwaita Sans** como fuente de sistema; no se adopta en el producto en esta fase. Si se
-decide migrar, hacerlo en producción con un fallback explícito y repetir las capturas, no
-dejar que cada máquina elija una fuente distinta.
+La app usa **Inter** desde Google Fonts (`--font-family`). El mock de fase 2 permite
+comparar **Adwaita Sans** (default del mock, fuente de sistema de GNOME 50) e **Inter**
+(switch en el viewer o `?font=inter`), pero producción sigue en Inter. Migrar a Adwaita
+Sans es una decisión aparte: requiere self-host o fallback explícito y repetir las capturas
+en todas las plataformas.
 
 El gate `config/scripts/validate_css_classes.py` cuenta `text-[<12px]` y
 `adw-dim-label` chico por archivo. Las pantallas núcleo (`Dashboard`, `ExpensesPage`,

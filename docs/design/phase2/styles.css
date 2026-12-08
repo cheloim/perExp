@@ -8,7 +8,8 @@
   color-scheme: light;
 
   --font-sans:
-    "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif;
+    "Adwaita Sans", "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system, "Segoe UI",
+    sans-serif;
 
   /* Escala única de pantallas y cards (fase 2). No se sobreescribe por página. */
   --type-page-title: 1.75rem; /* 28 px */
@@ -83,6 +84,11 @@
     0 4px 8px rgb(28 27 31 / 8%),
     0 2px 12px rgb(28 27 31 / 3%);
   --focus-ring: 0 0 0 4px rgba(53, 132, 228, 0.2);
+}
+
+html[data-font="inter"] {
+  --font-sans:
+    "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 *,
@@ -291,6 +297,34 @@ svg {
 
 .doc-tools a:hover {
   color: var(--primary-text);
+}
+
+.font-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.font-switch button {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.font-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.font-switch button:hover {
+  color: var(--text);
 }
 
 .doc-main {

@@ -51,15 +51,19 @@ full-page mobile baja la barra fija al final) y `&rail=1` (sidebar en rail de 64
 
 ## Tipografía
 
-El mock carga **Inter** desde Google Fonts con el mismo stack que producción
-(`Inter, Cantarell, Ubuntu, system-ui, ...`). Antes el mock no cargaba Inter y en Linux caía
-en Cantarell sin avisar; ahora la fuente es determinista y coincide con la app.
+El mock usa **Adwaita Sans** por default, la fuente de sistema de GNOME 50. El header del
+viewer tiene un switch **Adwaita Sans / Inter** para comparar el impacto sin cambiar el
+código; también se puede fijar con `?font=inter`.
 
-GNOME 50 usa **Adwaita Sans** como fuente del sistema. No lo adoptamos en este mock
-porque implicaría una migración tipográfica de todo el producto y no es necesario para
-validar layout/color. Si se decide migrar, hay que hacerlo en producción, self-hostear o
-declarar el fallback, y repetir las capturas; no se debe dejar que el navegador elija una
-fuente distinta por máquina.
+- **Adwaita Sans**: default del mock. Es la fuente que el sistema GNOME reporta como
+  default (`Adwaita Sans 11`).
+- **Inter**: se sigue cargando desde Google Fonts y es el fallback cuando Adwaita Sans no
+  está instalada; además es la fuente actual de producción.
+- **Producción**: sigue en Inter. Migrar a Adwaita Sans es una decisión de producto aparte:
+  requiere self-host o un fallback explícito para navegadores que no la tengan y repetir
+  las capturas en todas las plataformas.
+- Antes el mock declaraba Inter pero no la cargaba; en Linux caía en Cantarell. El switch
+  ahora hace explícito qué fuente se está mirando.
 
 ## Escala única (desktop / mobile)
 

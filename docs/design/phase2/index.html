@@ -374,6 +374,10 @@
           <a href="?screen=categories-a" data-doc-nav="categories-a">Categorías A (ref.)</a>
         </nav>
         <div class="doc-tools">
+          <div class="font-switch" role="group" aria-label="Tipografía del prototipo">
+            <button type="button" data-font-toggle="adwaita" aria-pressed="true">Adwaita Sans</button>
+            <button type="button" data-font-toggle="inter" aria-pressed="false">Inter</button>
+          </div>
           <a href="README.md">README</a>
           <span>Prototipo, no producción</span>
         </div>
@@ -2651,6 +2655,32 @@
         if (params.get("flatten") === "1") {
           document.body.classList.add("flatten");
         }
+
+        // Adwaita Sans es el default del mock (GNOME 50); Inter queda como
+        // comparación explícita y como fallback en máquinas sin Adwaita.
+        const fontButtons = [...document.querySelectorAll("[data-font-toggle]")];
+        const setFont = (font) => {
+          const value = font === "inter" ? "inter" : "adwaita";
+          document.documentElement.dataset.font = value;
+          try {
+            localStorage.setItem("oikonomia-mock-font", value);
+          } catch {
+            /* private mode: the switch still works for this page */
+          }
+          fontButtons.forEach((button) => {
+            button.setAttribute("aria-pressed", String(button.dataset.fontToggle === value));
+          });
+        };
+        let savedFont = "adwaita";
+        try {
+          savedFont = localStorage.getItem("oikonomia-mock-font") || "adwaita";
+        } catch {
+          /* ignore */
+        }
+        setFont(params.get("font") || savedFont);
+        fontButtons.forEach((button) => {
+          button.addEventListener("click", () => setFont(button.dataset.fontToggle));
+        });
 
         // Clonar sidebar, header mobile y nav inferior en cada app shell.
         document.querySelectorAll("[data-sidebar-slot]").forEach((slot) => {
