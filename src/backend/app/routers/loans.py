@@ -1,0 +1,216 @@
+"""HTTP layer for the loans feature.
+
+Reads are scoped to the user's accepted family group; every mutation goes
+through an owner-only query and returns 404 (not 403) for foreign loans.
+"""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import User
+from app.schemas.loans import (
+    LoanCancelRequest,
+    LoanCreate,
+    LoanPayRequest,
+    LoanPrepaymentCreate,
+    LoanPrepaymentResponse,
+    LoanResponse,
+    LoanScheduleResponse,
+    LoanStatus,
+    LoanUpdate,
+    UvaRateResponse,
+)
+from app.services import loans as loans_service
+from app.services.auth import get_current_user
+
+router = APIRouter(prefix="/loans", tags=["loans"])
+uva_router = APIRouter(prefix="/uva", tags=["uva"])
+
+
+@router.get(
+    "",
+    response_model=list[LoanResponse],
+    summary="List loans",
+    description="Loans owned by the user and by accepted members of their family group.",
+)
+def list_loans(
+    status: LoanStatus | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.list_loans(db, current_user, status)
+
+
+@router.post(
+    "",
+    response_model=LoanResponse,
+    status_code=201,
+    summary="Create a loan",
+    description=(
+        "Creates a new loan from its principal or an already-started loan from "
+        "its current balance, and generates the French amortization schedule."
+    ),
+)
+def create_loan(
+    payload: LoanCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan = loans_service.create_loan(db, current_user, payload)
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return loans_service.loan_to_response(
+        db,
+        loan,
+        uva=uva,
+        user_name=current_user.full_name or current_user.email,
+    )
+
+
+@router.get(
+    "/{loan_id}",
+    response_model=LoanResponse,
+    summary="Get a loan",
+    description="Returns a loan visible to the user's family group.",
+)
+def get_loan(
+    loan_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.get_loan(db, current_user, loan_id)
+
+
+@router.put(
+    "/{loan_id}",
+    response_model=LoanResponse,
+    summary="Update a loan",
+    description=(
+        "Updates the loan conditions. Changing the balance, term or rates "
+        "recalculates pending installments without touching paid ones."
+    ),
+)
+def update_loan(
+    loan_id: int,
+    payload: LoanUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan = loans_service.update_loan(db, current_user, loan_id, payload)
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return loans_service.loan_to_response(
+        db,
+        loan,
+        uva=uva,
+        user_name=current_user.full_name or current_user.email,
+    )
+
+
+@router.get(
+    "/{loan_id}/schedule",
+    response_model=LoanScheduleResponse,
+    summary="Get the amortization schedule",
+    description="Full schedule; UVA loans include the ARS estimate for every installment.",
+)
+def get_schedule(
+    loan_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.get_schedule(db, current_user, loan_id)
+
+
+@router.post(
+    "/{loan_id}/installments/{number}/pay",
+    response_model=LoanResponse,
+    summary="Mark an installment as paid",
+    description="Only the owner can pay. Paying twice is rejected.",
+)
+def pay_installment(
+    loan_id: int,
+    number: int,
+    payload: LoanPayRequest | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan = loans_service.pay_installment(db, current_user, loan_id, number, payload)
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return loans_service.loan_to_response(
+        db,
+        loan,
+        uva=uva,
+        user_name=current_user.full_name or current_user.email,
+    )
+
+
+@router.post(
+    "/{loan_id}/prepayments",
+    response_model=LoanPrepaymentResponse,
+    status_code=201,
+    summary="Register a partial prepayment",
+    description=(
+        "Imputes the amount to capital, keeps the term and dates, and recalculates "
+        "future installments. A full prepayment closes the loan."
+    ),
+)
+def create_prepayment(
+    loan_id: int,
+    payload: LoanPrepaymentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan, prepayment, installments = loans_service.create_prepayment(
+        db, current_user, loan_id, payload
+    )
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return {
+        "loan": loans_service.loan_to_response(
+            db,
+            loan,
+            uva=uva,
+            user_name=current_user.full_name or current_user.email,
+        ),
+        "prepayment": loans_service.prepayment_response(prepayment),
+        "installments": installments,
+    }
+
+
+@router.post(
+    "/{loan_id}/cancel",
+    response_model=LoanResponse,
+    summary="Cancel a loan manually",
+    description="Marks pending installments as canceled and leaves paid ones untouched.",
+)
+def cancel_loan(
+    loan_id: int,
+    payload: LoanCancelRequest | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan = loans_service.cancel_loan(db, current_user, loan_id, payload)
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return loans_service.loan_to_response(
+        db,
+        loan,
+        uva=uva,
+        user_name=current_user.full_name or current_user.email,
+    )
+
+
+@uva_router.get(
+    "/rate",
+    response_model=UvaRateResponse,
+    summary="Get the latest UVA value",
+    description="Returns the cached BCRA value; fetches it once when the cache is empty.",
+)
+def get_uva_rate(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    row = loans_service.get_uva_rate(db)
+    return {
+        "date": row.date,
+        "value": float(row.value),
+        "source": row.source,
+        "fetched_at": row.fetched_at,
+    }

@@ -15,4 +15,5 @@ import app.tasks.monthly_report  # noqa: F401
 import app.tasks.recurring_charges  # noqa: F401
 import app.tasks.scheduled_expenses  # noqa: F401
 import app.tasks.suggest_uncategorized  # noqa: F401
+import app.tasks.uva_rates  # noqa: F401
 import app.tasks.weekly_summary  # noqa: F401

@@ -78,7 +78,15 @@ DROP_TABLES = (
 
 # Tablas que pueden no existir según la versión del esquema. Se declaran para
 # que la cobertura no falle cuando aparezcan, sin exigirlas.
-OPTIONAL_TABLES = ("alembic_version", "schema_migrations", "fx_rates")
+OPTIONAL_TABLES = (
+    "alembic_version",
+    "schema_migrations",
+    "fx_rates",
+    "loans",
+    "loan_installments",
+    "loan_prepayments",
+    "uva_rates",
+)
 
 # Columnas que una revisión de Alembic puede agregar a un dump previo. Si no
 # están, no se exigen; si están, tienen regla igual.
@@ -105,6 +113,10 @@ PROCESS_ORDER = (
     "card_closings",
     "expenses",
     "fx_rates",
+    "loans",
+    "loan_installments",
+    "loan_prepayments",
+    "uva_rates",
     "scheduled_expenses",
     "recurring_expenses",
     "merchant_preferences",
@@ -323,6 +335,68 @@ RULES: dict[str, dict[str, Rule]] = {
         "broker": Rule("text", prefix="Broker"),
         "notes": _const(""),
     },
+    "loans": {
+        **_keep(
+            "id",
+            "user_id",
+            "type",
+            "unit",
+            "principal",
+            "current_balance",
+            "tna",
+            "tea",
+            "term_total",
+            "paid_installments",
+            "start_date",
+            "next_due_date",
+            "status",
+            "fee_rate",
+            "created_at",
+            "updated_at",
+        ),
+        "entity": Rule(
+            "encrypted",
+            prefix="Bank",
+            partner="entity_hmac",
+            normalize="lower_strip",
+        ),
+        "entity_hmac": COMPUTED,
+        "notes": _const(""),
+    },
+    "loan_installments": _keep(
+        "id",
+        "loan_id",
+        "number",
+        "due_date",
+        "amount",
+        "capital",
+        "interest",
+        "balance",
+        "status",
+        "paid_at",
+        "paid_amount",
+        "paid_amount_ars",
+    ),
+    "loan_prepayments": {
+        **_keep(
+            "id",
+            "loan_id",
+            "date",
+            "amount",
+            "amount_ars",
+            "fee",
+            "strategy",
+            "created_at",
+        ),
+        "notes": _const(""),
+    },
+    "uva_rates": _keep(
+        "id",
+        "date",
+        "value",
+        "source",
+        "fetched_at",
+    ),
     "merchant_preferences": {
         **_keep(
             "id",

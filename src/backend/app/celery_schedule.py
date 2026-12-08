@@ -72,6 +72,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.tasks.fx_rates.persist_daily_fx_rate",
         "schedule": _cron_from_env("SCHEDULE_FX_RATE", 10, 30),
     },
+    "refresh-uva-rate-monthly": {
+        "task": "app.tasks.uva_rates.refresh_uva_rate",
+        "schedule": _cron_from_env("SCHEDULE_UVA_RATE", 3, 0, day_of_month="1"),
+    },
     "cleanup-audit-logs-daily": {
         "task": "app.tasks.cleanup_audit_logs.cleanup_old_records",
         "schedule": _cron_from_env("SCHEDULE_CLEANUP_AUDIT", 4, 0),
