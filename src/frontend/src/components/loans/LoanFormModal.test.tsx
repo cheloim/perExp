@@ -18,7 +18,7 @@ function fillRunningLoan() {
   fireEvent.change(screen.getByLabelText("Cuotas ya pagas"), { target: { value: "12" } });
   fireEvent.change(screen.getByLabelText(/Cuotas restantes/), { target: { value: "228" } });
   fireEvent.change(screen.getByLabelText(/Próximo vencimiento/), {
-    target: { value: "2026-12-10" },
+    target: { value: "10/12/2026" },
   });
   fireEvent.change(screen.getByLabelText(/TNA \(%\)/), { target: { value: "7.5" } });
   fireEvent.change(screen.getByLabelText(/TEA \(%\)/), { target: { value: "7.76" } });
@@ -130,6 +130,28 @@ describe("LoanFormModal", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
   });
 
+  it("does not submit an impossible date typed as dd/mm/yyyy", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    renderModal(onSubmit);
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Entidad" }), {
+      target: { value: "Banco Galicia" },
+    });
+    fireEvent.change(screen.getByLabelText(/Deuda original \(ARS\)/), {
+      target: { value: "1000000" },
+    });
+    fireEvent.change(screen.getByLabelText(/Plazo \(meses\)/), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText(/Primer vencimiento/), {
+      target: { value: "31/02/2027" },
+    });
+    fireEvent.change(screen.getByLabelText(/TNA \(%\)/), { target: { value: "7.5" } });
+    fireEvent.change(screen.getByLabelText(/TEA \(%\)/), { target: { value: "7.76" } });
+    fireEvent.click(screen.getByRole("button", { name: "Crear crédito" }));
+
+    expect(await screen.findByText("Ingresá el primer vencimiento.")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("selects the loan type and unit from the option cards", () => {
     renderModal();
 
@@ -223,9 +245,14 @@ describe("LoanFormModal", () => {
     });
     expect(screen.getByLabelText(/Saldo actual \(ARS\)/)).toHaveValue("1.000.000,00");
     fireEvent.change(screen.getByLabelText(/Plazo \(meses\)/), { target: { value: "12" } });
+    expect(screen.getByLabelText(/Primer vencimiento/)).toHaveAttribute(
+      "placeholder",
+      "dd/mm/yyyy",
+    );
     fireEvent.change(screen.getByLabelText(/Primer vencimiento/), {
-      target: { value: "2027-01-10" },
+      target: { value: "10/01/2027" },
     });
+    expect(screen.getByLabelText(/Primer vencimiento/)).toHaveValue("10/01/2027");
     fireEvent.change(screen.getByLabelText(/TNA \(%\)/), { target: { value: "7.5" } });
     fireEvent.change(screen.getByLabelText(/TEA \(%\)/), { target: { value: "7.76" } });
     fireEvent.click(screen.getByRole("button", { name: "Crear crédito" }));

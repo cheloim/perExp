@@ -75,14 +75,15 @@ export default function LoanSchedule({
     : installments.filter(
         (installment) => installment.number >= windowStart && installment.number <= windowEnd,
       );
+  const rangeStart = rows[0]?.number ?? nextNumber;
+  const rangeEnd = rows[rows.length - 1]?.number ?? Math.min(windowEnd, loan.term_total);
   const referenceUva = schedule?.uva_value ?? loan.uva_value;
 
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-[var(--text-secondary)]">
-          Cuotas {windowStart} a {Math.min(windowEnd, loan.term_total)} de {loan.term_total} ·{" "}
-          {loan.paid_installments} pagadas
+          Cuotas {rangeStart} a {rangeEnd} de {loan.term_total} · {loan.paid_installments} pagadas
         </p>
         <div className="flex flex-wrap items-center gap-3" aria-label="Referencias">
           <LegendDot className="bg-[var(--text-tertiary)]" label="Pagada" />

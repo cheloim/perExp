@@ -78,6 +78,9 @@ describe("LoansPage query states", () => {
     expect(screen.getAllByText("Banco Galicia").length).toBeGreaterThan(0);
     expect(screen.getByRole("tab", { name: "Cronograma" })).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("$ 500.000,00");
+    expect(screen.getByText("4 / 24")).toBeInTheDocument();
+    expect(screen.getByText("21 cuotas restantes")).toBeInTheDocument();
+    expect(screen.queryByText("Cuotas restantes")).not.toBeInTheDocument();
   });
 
   it("creates a loan, invalidates the list and closes the modal", async () => {
@@ -97,7 +100,7 @@ describe("LoansPage query states", () => {
     });
     fireEvent.change(screen.getByLabelText(/Plazo \(meses\)/), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText(/Primer vencimiento/), {
-      target: { value: "2027-01-10" },
+      target: { value: "10/01/2027" },
     });
     fireEvent.change(screen.getByLabelText(/TNA \(%\)/), { target: { value: "7.5" } });
     fireEvent.change(screen.getByLabelText(/TEA \(%\)/), { target: { value: "7.76" } });

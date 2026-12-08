@@ -128,7 +128,6 @@ export default function LoansPage() {
     let debt = 0;
     let missingValuation = 0;
     let nextPayments = 0;
-    let remaining = 0;
     let uvaBalance = 0;
     let uvaBalanceArs = 0;
 
@@ -140,7 +139,6 @@ export default function LoansPage() {
       const paymentArs = loanPaymentArs(loan);
       if (paymentArs != null) nextPayments += paymentArs;
 
-      remaining += loan.remaining_installments;
       if (loan.unit === "UVA") {
         uvaBalance += loan.current_balance;
         if (loan.current_balance_ars != null) uvaBalanceArs += loan.current_balance_ars;
@@ -155,7 +153,6 @@ export default function LoansPage() {
       debt,
       missingValuation,
       nextPayments,
-      remaining,
       uvaBalance,
       uvaBalanceArs,
       nextDueLoan,
@@ -199,8 +196,8 @@ export default function LoansPage() {
           state="loading"
           skeleton={
             <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {Array.from({ length: 4 }).map((_, index) => (
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, index) => (
                   <SkeletonCard key={index} lines={2} />
                 ))}
               </div>
@@ -235,7 +232,7 @@ export default function LoansPage() {
 
           <section
             aria-label="Resumen de créditos"
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-3 lg:grid-cols-3"
           >
             <KpiCard
               icon="bank"
@@ -258,17 +255,6 @@ export default function LoansPage() {
               }
             />
             <KpiCard
-              icon="chart-bar"
-              iconClass="bg-[var(--gnome-purple-3)]/10 text-[var(--gnome-purple-3)]"
-              label="Cuotas restantes"
-              value={String(kpis.remaining)}
-              detail={
-                activeLoans.length > 0
-                  ? `${activeLoans.map((loan) => loan.remaining_installments).join(" + ")} cuotas`
-                  : "Sin cuotas"
-              }
-            />
-            <KpiCard
               icon="cash"
               iconClass="bg-[var(--color-success)]/10 text-[var(--color-success-text)]"
               label="Saldo en UVA"
@@ -279,6 +265,7 @@ export default function LoansPage() {
                   : "Sin créditos UVA"
               }
               small
+              className="col-span-2 lg:col-span-1"
             />
           </section>
 
@@ -362,6 +349,7 @@ function KpiCard({
   value,
   detail,
   small = false,
+  className = "",
 }: {
   icon: "bank" | "installments" | "chart-bar" | "cash";
   iconClass: string;
@@ -369,9 +357,10 @@ function KpiCard({
   value: string;
   detail: string;
   small?: boolean;
+  className?: string;
 }) {
   return (
-    <article className="card min-w-0 p-4">
+    <article className={`card min-w-0 p-4 ${className}`}>
       <div className="flex items-center gap-2">
         <span
           aria-hidden="true"
