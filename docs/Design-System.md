@@ -165,10 +165,14 @@ mismo estado activo suave; el menú “Más” conserva filas de 44 px.
 
 ## ChartCard (cross-site)
 
-**Patrón aprobado en fase 2. La implementación en producción está pendiente.** El mock
-de referencia vive en `docs/design/phase2/index.html`:
-`?screen=chart-card` (anatomía y estados), `?screen=dashboard`, `?screen=categories-b`,
-`?screen=budget`, `?screen=scheduled` e `?screen=investments`.
+**Patrón aprobado en fase 2. La implementación en producción está pendiente.** Mock de
+referencia: [ChartCard y estados](design/phase2/index.html?screen=chart-card) ·
+[Dashboard](design/phase2/index.html?screen=dashboard) ·
+[Categorías B](design/phase2/index.html?screen=categories-b) ·
+[Presupuestos](design/phase2/index.html?screen=budget) ·
+[Programados](design/phase2/index.html?screen=scheduled) ·
+[Inversiones](design/phase2/index.html?screen=investments) ·
+[Auditoría por sitio](design/phase2/index.html?screen=audit).
 
 ### Alcance
 

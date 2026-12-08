@@ -205,8 +205,9 @@ rótulos; no se rediseñan. Ninguna propuesta inventa datos, acciones ni navegac
 
 Se reutilizan nombres y valores de tokens de `index.css`, `.card` (radio 12, borde y sombra),
 sidebar 248/64, `EmptyState`/`PageState`, `Skeleton`, `FilterChip`, `ProgressBar`, `Money`,
-la tabla `sr-only` y las reglas de foco/contraste. La escala `--type-*` es la única capa
-nueva y está documentada para implementarse como tokens.
+la tabla `sr-only` y las reglas de foco/contraste. La escala `--type-*` y la paleta
+atenuada (`--cat-*`, `--chart-*`) son las capas nuevas; están documentadas para
+implementarse como tokens.
 
 Del mockup de Créditos **no** se copiaron HTML, CSS, datos, entidades, cards, simulador,
 proyección ni prepago. No se usan sus radios 14/18, labels de 10 px, sidebar 246 px ni

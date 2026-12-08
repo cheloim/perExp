@@ -1556,6 +1556,14 @@ body.capture .sidebar {
   background: var(--chart-blue-strong);
 }
 
+.trend-plot.is-neutral .bar {
+  background: var(--chart-neutral);
+}
+
+.trend-plot.is-neutral .bar.is-current {
+  background: var(--chart-blue-strong);
+}
+
 .bar-label {
   position: absolute;
   bottom: 100%;
