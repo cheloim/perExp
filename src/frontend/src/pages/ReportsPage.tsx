@@ -203,7 +203,7 @@ export default function ReportsPage() {
             return (
               <article
                 key={report.month}
-                className="card flex flex-wrap items-center gap-4 p-4 sm:flex-nowrap"
+                className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center"
               >
                 <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)]">
                   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
@@ -257,12 +257,12 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => downloadReportPdf(report.month)}
-                    className="gnome-btn-primary-strong text-sm"
+                    className="gnome-btn-primary-strong w-full text-sm sm:w-auto"
                   >
                     Descargar
                   </button>
                 ) : isPending ? (
-                  <span className="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
+                  <span className="flex items-center gap-2 self-start text-xs text-[var(--text-tertiary)] sm:self-auto">
                     <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent" />
                     Un momento
                   </span>
@@ -274,7 +274,7 @@ export default function ReportsPage() {
                       generateMut.mutate(report.month);
                     }}
                     disabled={generateMut.isPending}
-                    className="gnome-btn-primary-strong text-sm disabled:opacity-60"
+                    className="gnome-btn-primary-strong w-full text-sm disabled:opacity-60 sm:w-auto"
                   >
                     {isRetrying ? "Reintentando..." : "Reintentar"}
                   </button>

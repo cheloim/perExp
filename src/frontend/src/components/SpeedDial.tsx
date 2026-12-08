@@ -87,7 +87,7 @@ function MobileSpeedDial({
               onOpenNewExpense();
             }}
             aria-label="Nuevo gasto"
-            className="fixed bottom-[calc(6.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex items-center gap-2 bg-primary text-white text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
+            className="fixed bottom-[calc(9.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex items-center gap-2 bg-primary text-white text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
           >
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
@@ -105,7 +105,7 @@ function MobileSpeedDial({
               onOpenAI();
             }}
             aria-label="Abrir asistente IA"
-            className="fixed bottom-[calc(4rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex items-center gap-2 bg-primary text-white text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
+            className="fixed bottom-[calc(6.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex items-center gap-2 bg-primary text-white text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
           >
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
