@@ -711,7 +711,7 @@ business_rules:
     rationale: Gives a complete schedule from the first due date without inventing a start date.
 
   - id: BR-8
-    rule: "For a started loan (paid_installments >= 1), current_balance, remaining_installments and next_due_date are required; term_total = paid_installments + remaining_installments; start_date is derived from next_due_date minus paid_installments months; only future installments are generated and past ones are never recalculated."
+    rule: "For a started loan (paid_installments >= 1), current_balance, remaining_installments and next_due_date are required; term_total = paid_installments + remaining_installments; next_due_date is the first unpaid installment, so start_date is derived from next_due_date minus (paid_installments + 1) months; only future installments are generated and past ones are never recalculated."
     enforced_in: service
     rationale: Users adopt loans mid-life; reconstructing past payments would create fictional data that the bank never charged.
 

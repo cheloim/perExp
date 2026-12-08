@@ -313,7 +313,10 @@ def create_loan(db: Session, user: User, data: LoanCreate) -> Loan:
         remaining = int(data.remaining_installments)  # type: ignore[arg-type]
         term_total = paid + remaining
         next_due_date = data.next_due_date  # type: ignore[assignment]
-        start_date = add_months(next_due_date, -paid)
+        # ``next_due_date`` is the first unpaid installment. The first due date
+        # was ``paid`` months earlier, and the loan itself started one month
+        # before that first due date.
+        start_date = add_months(next_due_date, -(paid + 1))
 
     loan = Loan(
         user_id=user.id,

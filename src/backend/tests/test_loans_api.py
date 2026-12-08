@@ -119,7 +119,7 @@ def test_started_loan_maps_paid_and_remaining_installments(db, test_user):
     assert body["term_total"] == 240
     assert body["paid_installments"] == 12
     assert body["remaining_installments"] == 228
-    assert body["start_date"] == "2025-12-10"
+    assert body["start_date"] == "2025-11-10"
 
     schedule = client.get(f"/loans/{body['id']}/schedule").json()
     numbers = [row["number"] for row in schedule["installments"]]

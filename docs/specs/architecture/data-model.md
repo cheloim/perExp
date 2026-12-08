@@ -554,7 +554,7 @@
 | `tea` | Numeric(7,4) | NOT NULL | Annual effective rate as a percentage |
 | `term_total` | Integer | NOT NULL | Paid plus remaining installments |
 | `paid_installments` | Integer | NOT NULL, default `0` | Installments already paid |
-| `start_date` | Date | NOT NULL | Derived from the due dates on creation |
+| `start_date` | Date | NOT NULL | Loan origination date: first due date minus one month |
 | `next_due_date` | Date | NOT NULL, indexed | Next pending due date |
 | `status` | String(12) | NOT NULL, default `active`, indexed | `active` / `paid_off` / `canceled` |
 | `fee_rate` | Numeric(5,4) | NOT NULL, default `0.0363` | Prepayment fee (3% + IVA) |

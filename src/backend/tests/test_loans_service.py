@@ -128,7 +128,7 @@ def test_create_started_loan_generates_only_future_installments(db):
 
     assert loan.term_total == 240
     assert loan.paid_installments == 12
-    assert loan.start_date == add_months(date(2026, 12, 10), -12)
+    assert loan.start_date == add_months(date(2026, 12, 10), -13)
     assert [item.number for item in loan.installments] == list(range(13, 241))
     assert loan.installments[0].due_date == date(2026, 12, 10)
     assert loan.installments[-1].due_date == add_months(date(2026, 12, 10), 227)
