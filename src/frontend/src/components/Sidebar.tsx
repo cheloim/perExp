@@ -101,7 +101,6 @@ export default function Sidebar({
           <p className="truncate text-sm font-semibold tracking-tight text-[var(--color-on-sidebar)]">
             {APP_NAME}
           </p>
-          <p className="truncate text-xs text-[var(--text-tertiary)]">Finanzas personales</p>
         </div>
         <button
           type="button"

@@ -89,7 +89,9 @@
    ───────────────────────────────────────────────────────────── */
 
 :root {
-  --font-family: "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system, sans-serif;
+  --font-family:
+    "Source Sans 3", "Source Sans Pro", "Inter", "Cantarell", "Ubuntu", system-ui, -apple-system,
+    sans-serif;
 
   /* ── Surface colors (Adwaita-aligned) ── */
   --color-base: #f6f5f4 !important;

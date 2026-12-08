@@ -50,6 +50,10 @@ claro y oscuro. Si un token nuevo no pasa 4,5:1, el test falla.
 
 ### Tipografía
 
+La app usa **Source Sans 3** desde Google Fonts, con **Inter** como fallback
+(`--font-family`). Es una humanista compacta, elegida para priorizar claridad y densidad
+en tablas/labels sin volver al look GNOME.
+
 | Rol                        | Tamaño mínimo | Clase                        |
 | -------------------------- | ------------- | ---------------------------- |
 | Monto principal / KPI      | 18 px         | `text-lg` o mayor            |
