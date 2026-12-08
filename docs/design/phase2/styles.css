@@ -102,6 +102,18 @@ html[data-font="source-sans"] {
     -apple-system, "Segoe UI", sans-serif;
 }
 
+html[data-font="public-sans"] {
+  --font-sans:
+    "Public Sans", "Source Sans 3", "Inter", "Cantarell", "Ubuntu", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+}
+
+html[data-font="ibm-plex"] {
+  --font-sans:
+    "IBM Plex Sans", "Source Sans 3", "Inter", "Cantarell", "Ubuntu", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+}
+
 *,
 *::before,
 *::after {
@@ -3804,5 +3816,45 @@ body.capture .sidebar {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/* El chrome del viewer no debe romperse al comparar desde un teléfono. */
+@media (max-width: 767px) {
+  .doc-header-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 14px;
+  }
+
+  .doc-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .doc-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .doc-tools {
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .font-switch {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .font-switch button {
+    flex: 0 0 auto;
   }
 }

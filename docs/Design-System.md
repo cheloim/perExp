@@ -63,10 +63,11 @@ los montos de filas, leyendas, tablas y KPI van a 14 px o más. `adw-dim-label` 
 opacidad parcial: queda prohibido por debajo de 14 px y no se usa en montos ni estados.
 
 La app usa **Inter** desde Google Fonts (`--font-family`). El mock de fase 2 permite
-comparar cuatro familias: **Adwaita Sans** (default del mock, GNOME 50), **Inter**
-(producción), **Cantarell** y **Source Sans 3**. La recomendación es mantener Inter en
-producción por legibilidad, `tnum`, cobertura y peso cero de migración; Source Sans 3 es la
-mejor alternativa si se busca una humanista más compacta. Adwaita Sans requiere
+comparar seis familias: **Adwaita Sans** (GNOME 50), **Inter** (producción),
+**Cantarell**, **Source Sans 3**, **Public Sans** e **IBM Plex Sans**. La recomendación es mantener Inter en
+producción por legibilidad, `tnum`, cobertura y peso cero de migración; Source Sans 3 y Public Sans son las
+mejores alternativas si se busca salir de Inter/GNOME; IBM Plex Sans es la opción más
+técnica. Adwaita Sans requiere
 self-host/fallback y una decisión GNOME-first; Cantarell no es ideal para tablas densas.
 
 El gate `config/scripts/validate_css_classes.py` cuenta `text-[<12px]` y

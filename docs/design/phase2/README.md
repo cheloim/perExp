@@ -67,7 +67,7 @@ código; también se puede fijar con `?font=inter`.
 
 ### Fuentes comparadas en el mock
 
-El switch del viewer permite comparar cuatro familias. La muestra mide el texto
+El switch del viewer permite comparar seis familias. La muestra mide el texto
 “Mensual 2026” a 100 px; el número es sólo una referencia de ancho, no de calidad.
 
 | Fuente | Muestra 100 px | Perfil | A favor | En contra | Veredicto |
@@ -76,16 +76,19 @@ El switch del viewer permite comparar cuatro familias. La muestra mide el texto
 | **Source Sans 3** | 570 | Humanista compacta, profesional | Más contenido por fila, clara, buena para tablas densas, OFL | Más compacta: a 12 px se percibe un poco más chica; hay que cargarla/self-hostear | **Mejor alternativa** si se busca densidad y un tono más humanista |
 | **Adwaita Sans** | 678 | Humanista, GNOME 50 | Cohesión total con GNOME/Adwaita, buena en español | Necesita self-host/fallback; algo más ancha; no es universal | **Recomendada sólo si el producto será GNOME-first** |
 | **Cantarell** | 624 | Humanista, GNOME clásico | Cálida, reconocible, disponible en el sistema | Menos precisa en tablas y números pequeños; menos pesos; no es una mejora para datos densos | **No la elegiría para este sitio** |
+| **Public Sans** | 664 | Humanista/neutra, institucional | Muy clara y sobria, `tnum`, buen x-height, licencia OFL, look profesional fuera de GNOME | Menos compacta que Source Sans 3; requiere cargarla | **Mejor opción adicional fuera de GNOME**; si querés algo más neutro que Source Sans 3 |
+| **IBM Plex Sans** | 643 | Técnica/corporativa | Personalidad propia, buena en datos, `tnum`, OFL | Más “tech/corporativa”; menos neutra para un producto personal | **Alternativa si buscás una identidad más técnica** |
 
 - Las cuatro mantienen **dígitos tabulares**: `1.111` y `8.888` miden lo mismo con
   `font-variant-numeric: tabular-nums`; `1.234,56` y `8.765,43` también.
 - Las cuatro cubren español, acentos y signos de moneda; la diferencia es óptica, no de
   cobertura.
-- **Recomendación**: mantener **Inter** en producción. Es la opción más segura para un
-  dashboard financiero denso, ya está cargada y no introduce una migración. Si se quiere
-  un cambio visible, **Source Sans 3** es la alternativa que mejor combina simple,
-  profesional y compacta. **Adwaita Sans** queda como apuesta GNOME-first; **Cantarell** no
-  la recomiendo para tablas.
+- **Recomendación**: mantener **Inter** en producción si priorizamos cero migración y
+  legibilidad densa. Si querés salir del look GNOME con un cambio visible, **Source Sans 3**
+  y **Public Sans** son las dos finalistas: Source Sans 3 es más compacta/humanista;
+  Public Sans es más neutra y con mayor x-height. **IBM Plex Sans** es la opción con más
+  personalidad técnica. **Adwaita Sans** queda GNOME-first; **Cantarell** no la recomiendo
+  para tablas.
 
 ## Escala única (desktop / mobile)
 

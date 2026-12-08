@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;500;600;700&family=Public+Sans:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -379,6 +379,8 @@
             <button type="button" data-font-toggle="inter" aria-pressed="false" title="Inter">Inter</button>
             <button type="button" data-font-toggle="cantarell" aria-pressed="false" title="Cantarell">Cantarell</button>
             <button type="button" data-font-toggle="source-sans" aria-pressed="false" title="Source Sans 3">Source Sans</button>
+            <button type="button" data-font-toggle="public-sans" aria-pressed="false" title="Public Sans">Public Sans</button>
+            <button type="button" data-font-toggle="ibm-plex" aria-pressed="false" title="IBM Plex Sans">IBM Plex</button>
           </div>
           <a href="README.md">README</a>
           <span>Prototipo, no producción</span>
@@ -2661,7 +2663,14 @@
         // Adwaita Sans es el default del mock (GNOME 50); Inter queda como
         // comparación explícita y como fallback en máquinas sin Adwaita.
         const fontButtons = [...document.querySelectorAll("[data-font-toggle]")];
-        const fontValues = new Set(["adwaita", "inter", "cantarell", "source-sans"]);
+        const fontValues = new Set([
+          "adwaita",
+          "inter",
+          "cantarell",
+          "source-sans",
+          "public-sans",
+          "ibm-plex",
+        ]);
         const setFont = (font) => {
           const value = fontValues.has(font) ? font : "adwaita";
           document.documentElement.dataset.font = value;
