@@ -106,14 +106,14 @@ function PnlChip({
       <span
         className={`inline-flex items-center gap-0.5 font-semibold ${
           compact ? "text-xs" : "text-sm"
-        } ${pos ? "text-success" : "text-danger"}`}
+        } ${pos ? "text-[var(--color-success-text)]" : "text-[var(--color-danger-text)]"}`}
       >
         {pos ? "+" : ""}
         <Money amount={displayPnl} currency={displayCurrency} size={compact ? "sm" : "md"} />
       </span>
       {pnl_pct !== null && (
         <span
-          className={`${pos ? "text-success" : "text-danger"} ${
+          className={`${pos ? "text-[var(--color-success-text)]" : "text-[var(--color-danger-text)]"} ${
             compact ? "text-[11px] font-normal opacity-80" : "text-xs"
           }`}
         >
@@ -447,12 +447,12 @@ function CredentialsModal({
     >
       <div className="space-y-5">
         {saved && (
-          <div className="bg-success/10 border border-success/30 rounded-lg px-3 py-2 text-xs text-success font-medium">
+          <div className="bg-success/10 border border-success/30 rounded-lg px-3 py-2 text-xs text-[var(--color-success-text)] font-medium">
             ✓ Credenciales guardadas correctamente
           </div>
         )}
         {error && (
-          <div className="bg-danger/10 border border-danger/30 rounded-lg px-3 py-2 text-xs text-danger font-medium">
+          <div className="bg-danger/10 border border-danger/30 rounded-lg px-3 py-2 text-xs text-[var(--color-danger-text)] font-medium">
             ✗ {error}
           </div>
         )}
@@ -464,7 +464,9 @@ function CredentialsModal({
               InvertirOnline
             </p>
             <div className="flex items-center gap-2">
-              <span className={`text-xs font-medium ${iolOk ? "text-success" : "text-tertiary"}`}>
+              <span
+                className={`text-xs font-medium ${iolOk ? "text-[var(--color-success-text)]" : "text-tertiary"}`}
+              >
                 {iolOk ? "✓ configurado" : "✗ sin credenciales"}
               </span>
               {iolOk && (
@@ -504,7 +506,9 @@ function CredentialsModal({
               Portfolio Personal
             </p>
             <div className="flex items-center gap-2">
-              <span className={`text-xs font-medium ${ppiOk ? "text-success" : "text-tertiary"}`}>
+              <span
+                className={`text-xs font-medium ${ppiOk ? "text-[var(--color-success-text)]" : "text-tertiary"}`}
+              >
                 {ppiOk ? "✓ configurado" : "✗ sin credenciales"}
               </span>
               {ppiOk && (
@@ -1061,7 +1065,9 @@ export default function InvestmentsPage() {
               <span
                 role="status"
                 className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                  syncMsg.ok ? "bg-success/20 text-success" : "bg-danger/20 text-danger"
+                  syncMsg.ok
+                    ? "bg-success/20 text-[var(--color-success-text)]"
+                    : "bg-danger/20 text-[var(--color-danger-text)]"
                 }`}
               >
                 {syncMsg.text}
@@ -1554,7 +1560,9 @@ export default function InvestmentsPage() {
                             <p className="text-xs uppercase text-[var(--text-tertiary)]">P&L</p>
                             <p
                               className={`text-sm font-semibold ${
-                                b.arsPnl >= 0 ? "text-success" : "text-danger"
+                                b.arsPnl >= 0
+                                  ? "text-[var(--color-success-text)]"
+                                  : "text-[var(--color-danger-text)]"
                               }`}
                             >
                               {b.arsPnl >= 0 ? "+" : ""}
@@ -1797,7 +1805,7 @@ export default function InvestmentsPage() {
                         <td className="hidden px-2 py-3 lg:table-cell">
                           <div className="flex flex-wrap gap-1">
                             {inv.user_name && (
-                              <span className="inline-block rounded bg-[var(--color-primary)]/10 px-1.5 py-0.5 text-xs text-[var(--color-primary-strong)]">
+                              <span className="inline-block rounded bg-[var(--color-primary)]/10 px-1.5 py-0.5 text-xs text-[var(--color-primary-strong)] dark:text-[var(--text-primary)]">
                                 {inv.user_name}
                               </span>
                             )}
