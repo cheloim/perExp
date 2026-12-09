@@ -43,7 +43,7 @@ export default function FilterChip({
       aria-pressed={selected}
       disabled={disabled}
       onClick={disabled ? undefined : onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full border font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASS[size]} ${stateClass} ${className}`.trim()}
+      className={`inline-flex max-md:min-h-11 items-center justify-center gap-1.5 rounded-full border font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASS[size]} ${stateClass} ${className}`.trim()}
     >
       {dotColor && (
         <span

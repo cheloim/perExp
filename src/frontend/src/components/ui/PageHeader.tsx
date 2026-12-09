@@ -40,7 +40,7 @@ export default function PageHeader({
       </div>
       {actions && (
         <div
-          className={`flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end ${actionsClassName}`.trim()}
+          className={`flex w-full flex-wrap items-center gap-2 max-md:[&_a]:min-h-11 max-md:[&_button]:min-h-11 md:w-auto md:justify-end ${actionsClassName}`.trim()}
         >
           {actions}
         </div>

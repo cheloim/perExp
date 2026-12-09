@@ -195,19 +195,22 @@ describe("InvestmentsPage filters", () => {
 });
 
 describe("InvestmentsPage portfolio summary", () => {
-  it("summarizes the portfolio with total value, P&L, dollars and brokers", async () => {
+  it("summarizes both currency buckets without adding ARS and USD nominal amounts", async () => {
     renderPage();
     await waitForTable();
 
     const summary = screen.getByRole("region", { name: "Resumen de la cartera" });
 
-    expect(within(summary).getByText("Valor total")).toBeInTheDocument();
+    expect(within(summary).getByText("Valor ARS")).toBeInTheDocument();
+    expect(within(summary).getByText("Valor USD")).toBeInTheDocument();
+    expect(within(summary).getByText("P&L ARS")).toBeInTheDocument();
+    expect(within(summary).getByText("P&L USD")).toBeInTheDocument();
     expect(within(summary).getByText("$ 300,00")).toBeInTheDocument();
     expect(within(summary).getByText("+$ 100,00")).toBeInTheDocument();
     expect(within(summary).getByText("+50.0%")).toBeInTheDocument();
     expect(within(summary).getByText("U$S 0,00")).toBeInTheDocument();
-    expect(within(summary).getByText("2")).toBeInTheDocument();
-    expect(within(summary).getByText("InvertirOnline · Portfolio Personal")).toBeInTheDocument();
+    expect(within(summary).getByText("+U$S 0,00")).toBeInTheDocument();
+    expect(within(summary).getAllByText("2 posiciones")).toHaveLength(1);
   });
 
   it("renders each chart inside one card with a single title", async () => {

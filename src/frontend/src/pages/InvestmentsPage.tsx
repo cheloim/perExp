@@ -961,12 +961,13 @@ export default function InvestmentsPage() {
   const totalUsdCost = allUsdHoldings.reduce((s, i) => s + i.cost_basis, 0);
   const totalArsPnl = totalArsValue - totalArsCost;
   const totalUsdPnl = totalUsdValue - totalUsdCost;
+  const usdRateValue = usdRate?.rate ?? 0;
 
   // Allocation by type — uses broker-filtered only, ignores typeFilter so the chart stays stable
   const visibleForChart = investments.filter((i) => !brokerFilter || i.broker === brokerFilter);
   const byType: Record<string, number> = {};
   for (const inv of visibleForChart) {
-    const v = inv.current_value ?? inv.cost_basis;
+    const v = (inv.current_value ?? inv.cost_basis) * (inv.currency === "USD" ? usdRateValue : 1);
     byType[inv.type || "Otro"] = (byType[inv.type || "Otro"] ?? 0) + v;
   }
   const totalValue = Object.values(byType).reduce((s, v) => s + v, 0);
@@ -1009,27 +1010,29 @@ export default function InvestmentsPage() {
   const portfolioPositionCount = new Set(
     investments.map((i) => i.ticker || i.name || `__${i.id}__`),
   ).size;
-  const totalPortfolioValue = totalArsValue + totalUsdValue;
-  const totalPortfolioPnl = totalArsPnl + totalUsdPnl;
-  const totalPortfolioCost = totalArsCost + totalUsdCost;
-  const portfolioPnlPct = totalPortfolioCost ? (totalPortfolioPnl / totalPortfolioCost) * 100 : 0;
-  const usdShare = totalPortfolioValue ? (totalUsdValue / totalPortfolioValue) * 100 : 0;
-  const pnlTone =
-    (totalArsPnl >= 0 && totalUsdPnl >= 0) || (totalArsPnl < 0 && totalUsdPnl < 0)
-      ? totalPortfolioPnl >= 0
-        ? "success"
-        : "danger"
-      : "default";
+  const arsPositionCount = allArsHoldings.length;
+  const usdPositionCount = allUsdHoldings.length;
+  const arsPnlPct = totalArsCost ? (totalArsPnl / totalArsCost) * 100 : 0;
+  const usdPnlPct = totalUsdCost ? (totalUsdPnl / totalUsdCost) * 100 : 0;
+  // Shares use a single valuation currency. The summary itself never adds
+  // ARS and USD nominal amounts; it shows both buckets separately.
+  const portfolioValueArs = totalArsValue + totalUsdValue * usdRateValue;
+  const usdShare = portfolioValueArs
+    ? ((totalUsdValue * usdRateValue) / portfolioValueArs) * 100
+    : 0;
   const topBroker = activeBrokerData.reduce<(typeof activeBrokerData)[number] | null>(
     (best, broker) => {
       if (!best) return broker;
-      return broker.arsValue + broker.usdValue > best.arsValue + best.usdValue ? broker : best;
+      return broker.arsValue + broker.usdValue * usdRateValue >
+        best.arsValue + best.usdValue * usdRateValue
+        ? broker
+        : best;
     },
     null,
   );
   const topBrokerShare =
-    topBroker && totalPortfolioValue
-      ? ((topBroker.arsValue + topBroker.usdValue) / totalPortfolioValue) * 100
+    topBroker && portfolioValueArs
+      ? ((topBroker.arsValue + topBroker.usdValue * usdRateValue) / portfolioValueArs) * 100
       : 0;
 
   const SortIcon = ({ field }: { field: SortField }) => {
@@ -1052,7 +1055,7 @@ export default function InvestmentsPage() {
       <div className="px-6 pt-6">
         <PageHeader
           title="Inversiones"
-          subtitle={`Cartera consolidada · ${portfolioPositionCount} posiciones`}
+          subtitle={`Cartera consolidada · ${portfolioPositionCount} posiciones · ${activeBrokerData.length} brokers`}
           badge={
             syncMsg ? (
               <span
@@ -1185,31 +1188,26 @@ export default function InvestmentsPage() {
             ariaLabel="Resumen de la cartera"
             items={[
               {
-                label: "Valor total",
-                value: toDisplay(totalPortfolioValue, showInUsd ? "USD" : "ARS"),
-                meta:
-                  showInUsd && usdRate
-                    ? `1 USD = ${formatMoney(usdRate.rate, "ARS")}`
-                    : "ARS + USD",
+                label: "Valor ARS",
+                value: formatMoney(totalArsValue, "ARS"),
+                meta: `${arsPositionCount} posiciones`,
               },
               {
-                label: "P&L",
-                value: `${totalPortfolioPnl >= 0 ? "+" : ""}${toDisplay(
-                  totalPortfolioPnl,
-                  showInUsd ? "USD" : "ARS",
-                )}`,
-                meta: `${portfolioPnlPct >= 0 ? "+" : ""}${portfolioPnlPct.toFixed(1)}%`,
-                tone: pnlTone,
-              },
-              {
-                label: "En dólares",
+                label: "Valor USD",
                 value: formatMoney(totalUsdValue, "USD"),
-                meta: `${usdShare.toFixed(1)}% del total`,
+                meta: `${usdPositionCount} posiciones`,
               },
               {
-                label: "Brokers",
-                value: `${activeBrokerData.length}`,
-                meta: activeBrokerData.map((b) => b.broker).join(" · "),
+                label: "P&L ARS",
+                value: `${totalArsPnl >= 0 ? "+" : ""}${formatMoney(totalArsPnl, "ARS")}`,
+                meta: `${arsPnlPct >= 0 ? "+" : ""}${arsPnlPct.toFixed(1)}%`,
+                tone: totalArsPnl >= 0 ? "success" : "danger",
+              },
+              {
+                label: "P&L USD",
+                value: `${totalUsdPnl >= 0 ? "+" : ""}${formatMoney(totalUsdPnl, "USD")}`,
+                meta: `${usdPnlPct >= 0 ? "+" : ""}${usdPnlPct.toFixed(1)}%`,
+                tone: totalUsdPnl >= 0 ? "success" : "danger",
               },
             ]}
           />
@@ -1472,8 +1470,8 @@ export default function InvestmentsPage() {
               >
                 <ul className="space-y-1" aria-label="Participación de la cartera por broker">
                   {activeBrokerData.map((b, index) => {
-                    const value = b.arsValue + b.usdValue;
-                    const pctVal = totalPortfolioValue ? (value / totalPortfolioValue) * 100 : 0;
+                    const value = b.arsValue + b.usdValue * usdRateValue;
+                    const pctVal = portfolioValueArs ? (value / portfolioValueArs) * 100 : 0;
                     const color = BROKER_COLORS[index % BROKER_COLORS.length];
                     const active = brokerFilter === b.broker;
                     return (
@@ -1501,7 +1499,7 @@ export default function InvestmentsPage() {
                               {pctVal.toFixed(1)}%
                             </span>
                             <span className="hidden text-sm font-semibold tabular-nums text-[var(--text-primary)] sm:block">
-                              {toDisplay(value, showInUsd ? "USD" : "ARS")}
+                              {toDisplay(value, "ARS")}
                             </span>
                           </span>
                           <span
@@ -1518,7 +1516,7 @@ export default function InvestmentsPage() {
                             />
                           </span>
                           <span className="mt-1 block text-xs tabular-nums text-[var(--text-tertiary)] sm:hidden">
-                            {toDisplay(value, showInUsd ? "USD" : "ARS")}
+                            {toDisplay(value, "ARS")}
                           </span>
                         </button>
                       </li>

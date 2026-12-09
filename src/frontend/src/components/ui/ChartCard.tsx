@@ -43,7 +43,11 @@ export default function ChartCard({
           </h2>
           {subtitle && <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">{subtitle}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2 max-md:[&_a]:min-h-11 max-md:[&_button]:min-h-11">
+            {actions}
+          </div>
+        )}
       </header>
 
       <div className={`min-h-0 flex-1 px-4 pb-4 pt-3 lg:px-5 ${bodyClassName}`.trim()}>

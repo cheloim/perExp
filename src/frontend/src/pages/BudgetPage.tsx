@@ -294,23 +294,25 @@ function CategoryGroupSection({
           type="button"
           onClick={() => setExpanded(!expanded)}
           aria-expanded={expanded}
-          className="w-full flex items-center justify-between px-5 py-4 pr-24 hover:bg-[var(--color-base-alt)] transition-colors"
+          className="flex w-full flex-col gap-2 px-5 py-4 pr-24 text-left transition-colors hover:bg-[var(--color-base-alt)] sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div
-              className="w-3.5 h-3.5 rounded-full flex-shrink-0"
+              className="h-3.5 w-3.5 flex-shrink-0 rounded-full"
               style={{ backgroundColor: color }}
             />
-            <h3 className="text-[15px] font-semibold text-primary">{displayName}</h3>
-            <span className="text-xs text-[var(--text-tertiary)] bg-[var(--color-base-alt)] px-2 py-0.5 rounded-full">
+            <h3 className="min-w-0 truncate text-[15px] font-semibold text-primary">
+              {displayName}
+            </h3>
+            <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 text-xs text-[var(--text-tertiary)]">
               {visibleSubcategories.length}{" "}
               {visibleSubcategories.length === 1 ? "subcategoría" : "subcategorías"}
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-shrink-0 items-center justify-between gap-4 sm:justify-end">
             {totalBudget > 0 && (
               <span
-                className={`text-sm font-semibold ${
+                className={`shrink-0 whitespace-nowrap text-xs font-semibold sm:text-sm ${
                   totalRemaining < 0
                     ? "text-[var(--color-danger-text)]"
                     : "text-[var(--color-success-text)]"
