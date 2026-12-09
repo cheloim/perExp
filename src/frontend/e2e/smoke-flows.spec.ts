@@ -286,7 +286,7 @@ test.describe("critical flows smoke", () => {
       });
     });
 
-    await page.locator('button[aria-label="Mi cuenta"]:visible').first().click();
+    await page.locator('button[data-tour="sidebar-account"]:visible').first().click();
 
     await expect(page.getByRole("heading", { name: "Mi cuenta" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Grupo Familiar" })).toBeVisible();
