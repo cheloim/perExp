@@ -43,13 +43,13 @@ export default function LandingPage() {
                 hero.visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
               }`}
             >
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--gnome-blue-1)]/30 text-[var(--color-primary)] text-xs font-medium mb-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--gnome-blue-1)]/30 text-[var(--color-primary-strong)] text-xs font-medium mb-6">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-primary)] animate-pulse" />
                 Planeamiento financiero con IA
               </div>
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-[var(--text-primary)] tracking-tight mb-6 leading-[1.1]">
                 Organizá tus finanzas
-                <span className="text-[var(--color-primary)]"> sin esfuerzo</span>
+                <span className="text-[var(--color-primary-strong)]"> sin esfuerzo</span>
               </h1>
               <p className="text-lg text-[var(--text-secondary)] mb-8 leading-relaxed max-w-lg">
                 Registra gastos con un mensaje, analizá tus hábitos y tomá mejores decisiones. Todo
@@ -285,7 +285,7 @@ export default function LandingPage() {
                   <SymbolicIcon
                     name="chart-bar"
                     size={18}
-                    className="text-[var(--color-primary)] mt-0.5 flex-shrink-0"
+                    className="text-[var(--color-primary-strong)] mt-0.5 flex-shrink-0"
                   />
                   <span>Gráficos de gastos por categoría y mes</span>
                 </li>
@@ -293,7 +293,7 @@ export default function LandingPage() {
                   <SymbolicIcon
                     name="chart-donut"
                     size={18}
-                    className="text-[var(--color-primary)] mt-0.5 flex-shrink-0"
+                    className="text-[var(--color-primary-strong)] mt-0.5 flex-shrink-0"
                   />
                   <span>Tendencias y proyecciones de gasto</span>
                 </li>
@@ -301,7 +301,7 @@ export default function LandingPage() {
                   <SymbolicIcon
                     name="sparkles"
                     size={18}
-                    className="text-[var(--color-primary)] mt-0.5 flex-shrink-0"
+                    className="text-[var(--color-primary-strong)] mt-0.5 flex-shrink-0"
                   />
                   <span>Reportes mensuales con análisis de IA</span>
                 </li>
@@ -448,7 +448,10 @@ export default function LandingPage() {
           </a>
           <p className="mt-4 text-sm text-[var(--text-secondary)]">
             ¿Tenés dudas?{" "}
-            <a href="/guide" className="text-[var(--color-primary)] hover:underline font-medium">
+            <a
+              href="/guide"
+              className="text-[var(--color-primary-strong)] hover:underline font-medium"
+            >
               Mirá la guía de usuario
             </a>
           </p>
@@ -1249,7 +1252,7 @@ function FeatureCard({
   return (
     <div className="p-5 rounded-2xl border border-[var(--border-color)] bg-[var(--color-surface)] hover:shadow-md hover:border-[var(--color-primary)]/20 transition-all duration-200">
       <div className="w-10 h-10 rounded-xl bg-[var(--color-primary)]/10 flex items-center justify-center mb-3">
-        <SymbolicIcon name={icon} size={20} className="text-[var(--color-primary)]" />
+        <SymbolicIcon name={icon} size={20} className="text-[var(--color-primary-strong)]" />
       </div>
       <h3 className="text-base font-bold mb-1.5" style={{ color: "var(--text-primary)" }}>
         {title}
@@ -1297,7 +1300,9 @@ function MethodCard({
           <SymbolicIcon
             name={icon}
             size={22}
-            className={highlight ? "text-[var(--color-primary)]" : "text-[var(--text-secondary)]"}
+            className={
+              highlight ? "text-[var(--color-primary-strong)]" : "text-[var(--text-secondary)]"
+            }
           />
         </div>
         <div>

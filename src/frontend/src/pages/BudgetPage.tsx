@@ -239,7 +239,7 @@ function CategoryBar({
           onClick={onEdit}
           title="Editar presupuesto"
           aria-label={`Editar presupuesto de ${name}`}
-          className="absolute right-3 top-2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition flex items-center justify-center"
+          className="absolute right-3 top-2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition flex items-center justify-center"
         >
           <SymbolicIcon name="pencil" size={13} />
         </button>
@@ -344,7 +344,7 @@ function CategoryGroupSection({
           title={`Editar grupo ${displayName}`}
           aria-label={`Editar grupo ${displayName}`}
           onClick={onEditGroup}
-          className="absolute right-12 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition flex items-center justify-center"
+          className="absolute right-12 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition flex items-center justify-center"
         >
           <SymbolicIcon name="pencil" size={13} />
         </button>
@@ -370,7 +370,7 @@ function CategoryGroupSection({
           <div className="px-5 py-3 border-t border-[var(--border-color)]">
             <button
               onClick={onAddBudget}
-              className="text-xs text-[var(--color-primary)] hover:underline font-medium"
+              className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium"
             >
               + Agregar presupuesto
             </button>
@@ -475,7 +475,7 @@ function EventCard({
         <button
           type="button"
           onClick={() => onLinkExpenses(event)}
-          className="flex-1 px-3 py-2 text-xs font-medium text-[var(--color-primary)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors"
+          className="flex-1 px-3 py-2 text-xs font-medium text-[var(--color-primary-strong)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors"
         >
           Vincular gastos
         </button>
@@ -569,7 +569,7 @@ function UnbudgetedSection() {
                 <button
                   onClick={() => applyMutation.mutate(s)}
                   disabled={applyMutation.isPending}
-                  className="text-xs text-[var(--color-primary)] hover:underline font-medium disabled:opacity-50"
+                  className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium disabled:opacity-50"
                 >
                   Asignar
                 </button>
@@ -734,7 +734,7 @@ function EditBudgetModal({
           <button
             type="button"
             onClick={() => setAmount(Math.round(category.avg_monthly))}
-            className="text-sm text-[var(--color-primary)] hover:underline font-medium"
+            className="text-sm text-[var(--color-primary-strong)] hover:underline font-medium"
           >
             Usar prom {formatMoney(category.avg_monthly, currency)}
           </button>
@@ -907,7 +907,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
                   createMany.mutate(pending);
                 }}
                 disabled={pending.length === 0 || createMany.isPending}
-                className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
+                className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary-strong)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
               >
                 {createMany.isPending ? "Creando..." : `Crear desde promedios (${pending.length})`}
               </button>
@@ -924,7 +924,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
                       }}
                       disabled={createMany.isPending}
                       title={`Ej: ${first.category_name} ${formatMoney(first.suggested, first.currency ?? "ARS")}`}
-                      className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
+                      className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary-strong)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
                     >
                       Completar {g.display_name} ({items.length})
                     </button>
@@ -1001,7 +1001,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
               onClose();
               navigate("/guide/budgeting");
             }}
-            className="text-xs text-[var(--color-primary)] hover:underline font-medium"
+            className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium"
           >
             Guía completa de presupuestos →
           </button>
@@ -1213,7 +1213,7 @@ function QuickConfigModal({
               onClick={() => onEditCategory(toEditItem(r))}
               title={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
               aria-label={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
-              className="h-7 px-2 rounded-lg text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition-colors"
+              className="h-7 px-2 rounded-lg text-xs font-medium text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition-colors"
             >
               {r.hasBudget ? "Editar" : "Asignar"}
             </button>
@@ -2137,8 +2137,8 @@ export default function BudgetPage() {
               aria-controls="budget-help-panel"
               className={`h-11 w-11 rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-lg font-semibold transition-colors shadow-sm ${
                 showHelp
-                  ? "text-[var(--color-primary)] border-[var(--color-primary)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]"
+                  ? "text-[var(--color-primary-strong)] border-[var(--color-primary)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--color-primary-strong)] hover:border-[var(--color-primary)]"
               }`}
             >
               ?
@@ -2166,7 +2166,7 @@ export default function BudgetPage() {
               actions={
                 <button
                   onClick={() => setShowQuickConfig(true)}
-                  className="text-xs font-medium text-[var(--color-primary)] hover:underline"
+                  className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
                 >
                   <span className="max-md:hidden">Ver todo lo presupuestado</span>
                   <span className="md:hidden">Ver todo</span> →
@@ -2365,7 +2365,7 @@ export default function BudgetPage() {
           >
             <div className="p-4 rounded-xl border border-[var(--border-color)] text-center">
               <div className="w-10 h-10 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center mx-auto mb-2">
-                <span className="text-[var(--color-primary)] font-bold">
+                <span className="text-[var(--color-primary-strong)] font-bold">
                   {budgetConfig?.ahorro_enabled ? "50%" : "60%"}
                 </span>
               </div>

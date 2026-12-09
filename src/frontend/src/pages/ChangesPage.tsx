@@ -74,7 +74,7 @@ export default function ChangesPage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold mb-2">Versión no encontrada</h1>
-          <Link to="/novedades" className="text-[var(--color-primary)]">
+          <Link to="/novedades" className="text-[var(--color-primary-strong)]">
             Ver todas las novedades
           </Link>
         </div>
@@ -142,7 +142,7 @@ export default function ChangesPage() {
                     w-full text-left px-3 py-2.5 rounded-lg transition-colors
                     ${
                       v.version === current.version
-                        ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)] font-medium"
+                        ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] font-medium"
                         : "text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--text-primary)]"
                     }
                   `}
@@ -189,7 +189,7 @@ export default function ChangesPage() {
           {/* Version header */}
           <div className="mb-10">
             <div className="flex items-center gap-3 mb-3">
-              <span className="px-3 py-1 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] text-xs font-semibold">
+              <span className="px-3 py-1 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] text-xs font-semibold">
                 {current.version}
               </span>
               <span className="text-sm text-[var(--text-secondary)]">{current.date}</span>

@@ -162,7 +162,7 @@ export default function QuickEditPopover({
               highlightedIndex === i
                 ? "bg-[var(--color-base-alt)]"
                 : value === opt.value
-                  ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
+                  ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)]"
                   : "text-[var(--text-primary)] hover:bg-[var(--color-base-alt)]"
             }`}
           >

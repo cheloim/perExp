@@ -76,7 +76,7 @@ export default function TagChip({
               type="button"
               aria-label={`Editar ${label}`}
               onClick={onEdit}
-              className={`${actionClass} text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] hover:text-[var(--color-primary)]`}
+              className={`${actionClass} text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] hover:text-[var(--color-primary-strong)]`}
             >
               <SymbolicIcon name="pencil" size={14} />
             </button>

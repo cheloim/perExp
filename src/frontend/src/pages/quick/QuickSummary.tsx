@@ -177,7 +177,7 @@ export default function QuickSummary() {
         /* Category comparison panel */
         catComparison.length > 0 && (
           <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-3">
-            <div className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
+            <div className="text-xs font-semibold text-[var(--color-primary-strong)] uppercase tracking-wider mb-3">
               Comparativa por categoría
             </div>
             <div className="space-y-2.5">
@@ -246,7 +246,7 @@ export default function QuickSummary() {
           {/* Top categories */}
           {topCats.length > 0 && (
             <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-4">
-              <div className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
+              <div className="text-xs font-semibold text-[var(--color-primary-strong)] uppercase tracking-wider mb-3">
                 Top Categorías
               </div>
               <div className="space-y-2.5">
@@ -298,7 +298,7 @@ export default function QuickSummary() {
               .slice(0, 3);
             return topCuentas.length > 0 ? (
               <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-4">
-                <div className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider mb-3">
+                <div className="text-xs font-semibold text-[var(--color-primary-strong)] uppercase tracking-wider mb-3">
                   Top Cuentas
                 </div>
                 <div className="space-y-2.5">
@@ -331,8 +331,12 @@ export default function QuickSummary() {
           {expenses.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 px-1">
-                <SymbolicIcon name="list" size={14} className="text-[var(--color-primary)]" />
-                <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
+                <SymbolicIcon
+                  name="list"
+                  size={14}
+                  className="text-[var(--color-primary-strong)]"
+                />
+                <span className="text-xs font-semibold text-[var(--color-primary-strong)] uppercase tracking-wider">
                   Transacciones de {monthLabel(currentMonth).split(" ")[0]}
                 </span>
               </div>

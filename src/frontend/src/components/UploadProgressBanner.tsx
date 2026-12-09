@@ -48,7 +48,7 @@ export default function UploadProgressBanner() {
                     ? "text-red-500"
                     : upload.status === "queued"
                       ? "text-amber-500"
-                      : "text-[var(--color-primary)]"
+                      : "text-[var(--color-primary-strong)]"
                 }
               />
               <p

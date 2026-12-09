@@ -22,7 +22,7 @@ export function QueryErrorBanner({
         <button
           type="button"
           onClick={onRetry}
-          className="text-xs font-semibold text-[var(--color-primary)] hover:underline"
+          className="text-xs font-semibold text-[var(--color-primary-strong)] hover:underline"
         >
           Reintentar
         </button>

@@ -77,7 +77,7 @@ export default function TermsPage() {
             </p>
             <p className="mt-2">
               El tratamiento de tus datos personales se rige por nuestra{" "}
-              <a href="/privacy" className="text-[var(--color-primary)] hover:underline">
+              <a href="/privacy" className="text-[var(--color-primary-strong)] hover:underline">
                 Política de Privacidad
               </a>
               .
@@ -91,7 +91,7 @@ export default function TermsPage() {
                 href="https://www.gnu.org/licenses/gpl-3.0.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[var(--color-primary)] hover:underline"
+                className="text-[var(--color-primary-strong)] hover:underline"
               >
                 Licencia Pública General de GNU v3 (GPLv3)
               </a>
@@ -183,7 +183,7 @@ export default function TermsPage() {
               Si tenés preguntas sobre estos términos y condiciones, contactanos a{" "}
               <a
                 href="mailto:contacto@oikonomia.ar"
-                className="text-[var(--color-primary)] hover:underline"
+                className="text-[var(--color-primary-strong)] hover:underline"
               >
                 contacto@oikonomia.ar
               </a>

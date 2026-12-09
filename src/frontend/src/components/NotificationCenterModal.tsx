@@ -143,7 +143,7 @@ export default function NotificationCenterModal({ isOpen, onClose, onOpenDetail 
           <Link
             to="/notifications"
             onClick={onClose}
-            className="text-sm font-medium text-[var(--color-primary)] hover:underline"
+            className="text-sm font-medium text-[var(--color-primary-strong)] hover:underline"
           >
             Ver todas las notificaciones →
           </Link>

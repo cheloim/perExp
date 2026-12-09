@@ -250,7 +250,6 @@ export default function Sidebar({
         <button
           onClick={onOpenUserPanel}
           title="Mi cuenta"
-          aria-label={`Mi cuenta, ${accountName}`}
           data-tour="sidebar-account"
           className={`${rowClass(false)} w-full`}
         >

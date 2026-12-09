@@ -238,7 +238,7 @@
   --color-on-surface: #ffffff !important;
   --color-sidebar: #2a2a2a !important;
   --color-on-sidebar: #ffffff !important;
-  --color-primary: #62a0ea !important;
+  --color-primary: #8ab4f8 !important;
   --color-on-primary: #1c1b1f !important;
   /**
    * Accessible primary pair (dark theme).
@@ -862,13 +862,13 @@
     color: var(--text-secondary);
   }
   .text-success {
-    color: var(--gnome-green-4);
+    color: var(--color-success-text);
   }
   .text-danger {
-    color: var(--gnome-red-3);
+    color: var(--color-danger-text);
   }
   .text-warning {
-    color: var(--gnome-yellow-6);
+    color: var(--color-warning-text);
   }
 
   /* ── Background utilities ── */

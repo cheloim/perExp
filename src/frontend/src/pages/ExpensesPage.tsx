@@ -507,7 +507,7 @@ export default function ExpensesPage() {
 
   const thClass = (field: SortField) =>
     `px-4 py-3 text-left cursor-pointer select-none hover:bg-[var(--color-base-alt)] whitespace-nowrap text-xs font-medium text-[var(--text-secondary)] uppercase ${
-      sort.field === field ? "text-[var(--color-primary)]" : ""
+      sort.field === field ? "text-[var(--color-primary-strong)]" : ""
     }`;
 
   const sortedExpenses = useMemo(() => {
@@ -961,7 +961,7 @@ export default function ExpensesPage() {
                 <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Resumen</h2>
                 <Link
                   to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
-                  className="text-xs text-[var(--color-primary)] hover:underline"
+                  className="text-xs text-[var(--color-primary-strong)] hover:underline"
                 >
                   Ver análisis por categoría →
                 </Link>
@@ -1200,7 +1200,7 @@ export default function ExpensesPage() {
                                     {titleCase(exp.description)}
                                   </span>
                                   {exp.installment_number && exp.installment_total && (
-                                    <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border border-[var(--color-primary)] text-[var(--color-primary)] shrink-0 font-medium">
+                                    <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border border-[var(--color-primary)] text-[var(--color-primary-strong)] shrink-0 font-medium">
                                       <SymbolicIcon name="installments" size={10} />
                                       {exp.installment_number}/{exp.installment_total}
                                     </span>
@@ -1502,7 +1502,7 @@ export default function ExpensesPage() {
           {hasMorePages(expenses.length, expenseStats?.count, visibleCount) && (
             <button
               onClick={() => setVisibleCount((prev) => prev + 100)}
-              className="text-xs text-[var(--color-primary)] hover:underline font-medium"
+              className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium"
             >
               Ver más gastos
             </button>

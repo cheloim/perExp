@@ -240,7 +240,7 @@ export default function ImportJobPreview() {
             height="18"
             viewBox="0 0 20 20"
             fill="none"
-            className="text-[var(--color-primary)]"
+            className="text-[var(--color-primary-strong)]"
           >
             <path
               d="M9 16H4a2 2 0 01-2-2V6a2 2 0 012-2h12a2 2 0 012 2v5M15 11l-5 5m0 0l-5-5m5 5V3"

@@ -647,7 +647,7 @@ export function ExpenseModal({
                           disabled={draftStatuses[index] === "saved"}
                           className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
                             index === draftIndex
-                              ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
+                              ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)]"
                               : "border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)]"
                           } disabled:opacity-60`}
                         >
@@ -915,7 +915,7 @@ export function ExpenseModal({
                     <button
                       type="button"
                       onClick={handleCreateInlineTag}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed border-[var(--color-primary)] text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed border-[var(--color-primary)] text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition"
                     >
                       + Crear "{newTagName.trim()}"
                     </button>
@@ -930,7 +930,7 @@ export function ExpenseModal({
         <button
           type="button"
           onClick={() => setShowAdvanced(!showAdvanced)}
-          className="text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--color-primary)] transition flex items-center gap-1"
+          className="text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] transition flex items-center gap-1"
         >
           <span>{showAdvanced ? "▾" : "▸"}</span>
           Más opciones

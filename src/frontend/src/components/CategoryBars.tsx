@@ -75,7 +75,7 @@ export default function CategoryBars({ items, ariaLabel }: CategoryBarsProps) {
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`shrink-0 text-[var(--color-primary)] transition-opacity ${
+                  className={`shrink-0 text-[var(--color-primary-strong)] transition-opacity ${
                     item.selected ? "opacity-100" : "opacity-0"
                   }`}
                 >

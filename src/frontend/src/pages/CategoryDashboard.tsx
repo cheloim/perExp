@@ -676,7 +676,7 @@ export default function CategoryDashboard() {
                       <button
                         type="button"
                         onClick={() => refetchTrend()}
-                        className="mt-2 text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                        className="mt-2 text-xs font-semibold text-[var(--color-primary-strong)] hover:underline"
                       >
                         Reintentar
                       </button>
@@ -840,7 +840,7 @@ export default function CategoryDashboard() {
                       <button
                         type="button"
                         onClick={() => refetchMerchants()}
-                        className="mt-2 text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                        className="mt-2 text-xs font-semibold text-[var(--color-primary-strong)] hover:underline"
                       >
                         Reintentar
                       </button>

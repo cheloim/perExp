@@ -742,7 +742,7 @@ export default function InstallmentsPage() {
                       </span>
                       <button
                         onClick={() => executeMut.mutate(payment.id)}
-                        className="text-xs text-[var(--color-primary)] hover:underline"
+                        className="text-xs text-[var(--color-primary-strong)] hover:underline"
                       >
                         Ejecutar
                       </button>

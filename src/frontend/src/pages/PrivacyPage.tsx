@@ -120,7 +120,7 @@ export default function PrivacyPage() {
               datos, contactanos a{" "}
               <a
                 href="mailto:contacto@oikonomia.ar"
-                className="text-[var(--color-primary)] hover:underline"
+                className="text-[var(--color-primary-strong)] hover:underline"
               >
                 contacto@oikonomia.ar
               </a>

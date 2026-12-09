@@ -21,7 +21,7 @@ export default function NotificationBulkActions({ compact = false }: Props) {
       {unreadCount > 0 && (
         <button
           onClick={() => markAllRead()}
-          className={`text-xs text-[var(--color-primary)] hover:underline transition-colors ${
+          className={`text-xs text-[var(--color-primary-strong)] hover:underline transition-colors ${
             compact ? "" : "px-3 py-1.5 rounded-md border border-[var(--border-color)]"
           }`}
         >

@@ -14,7 +14,7 @@ function KindIcon({ kind }: { kind: ToastRecord["kind"] }) {
       ? "text-green-500"
       : kind === "error"
         ? "text-red-500"
-        : "text-[var(--color-primary)]";
+        : "text-[var(--color-primary-strong)]";
 
   return (
     <svg
@@ -86,7 +86,7 @@ function ToastCard({ toast }: { toast: ToastRecord }) {
               dismissToast(toast.id);
               toast.action?.onClick();
             }}
-            className="mt-1.5 text-xs font-semibold text-[var(--color-primary)] hover:underline"
+            className="mt-1.5 text-xs font-semibold text-[var(--color-primary-strong)] hover:underline"
           >
             {toast.action.label}
           </button>
@@ -100,7 +100,7 @@ function ToastCard({ toast }: { toast: ToastRecord }) {
               dismissToast(toast.id);
               toast.onUndo?.();
             }}
-            className="font-semibold text-[var(--color-primary)] hover:underline whitespace-nowrap"
+            className="font-semibold text-[var(--color-primary-strong)] hover:underline whitespace-nowrap"
           >
             Deshacer
           </button>

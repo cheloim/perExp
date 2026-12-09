@@ -1386,8 +1386,9 @@ export function AssistantRevampMockup() {
         </div>
         <div className="max-w-[90%] rounded-2xl rounded-bl-sm bg-[var(--bg-secondary)] px-3 py-2 space-y-1.5">
           <p className="text-[10px] text-[var(--text-primary)]">
-            Tu mayor gasto fue <strong className="text-[var(--color-primary)]">Supermercado</strong>{" "}
-            con <strong className="text-green-500">$480.000</strong> en 12 meses.
+            Tu mayor gasto fue{" "}
+            <strong className="text-[var(--color-primary-strong)]">Supermercado</strong> con{" "}
+            <strong className="text-green-500">$480.000</strong> en 12 meses.
           </p>
           <div className="h-1.5 rounded-full bg-[var(--border-color)] overflow-hidden">
             <div className="h-full w-[68%] rounded-full bg-[var(--color-primary)]" />
@@ -1397,7 +1398,7 @@ export function AssistantRevampMockup() {
           {["Comparar con el año pasado", "Ver por mes"].map((suggestion) => (
             <span
               key={suggestion}
-              className="px-2 py-1 rounded-full border border-[var(--color-primary)]/30 text-[9px] text-[var(--color-primary)]"
+              className="px-2 py-1 rounded-full border border-[var(--color-primary)]/30 text-[9px] text-[var(--color-primary-strong)]"
             >
               {suggestion} →
             </span>
@@ -1438,7 +1439,7 @@ export function NotificationsSidebarMockup() {
             key={item.label}
             className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[9px] ${
               item.label === "Notificaciones"
-                ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)] font-medium"
+                ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] font-medium"
                 : "text-[var(--text-secondary)]"
             }`}
           >
@@ -1622,7 +1623,7 @@ export function MiniAppA11yMockup() {
               </div>
             ))}
           </div>
-          <div className="mt-2 rounded-md border-2 border-[var(--color-primary)] px-1.5 py-1 text-[6px] text-[var(--color-primary)]">
+          <div className="mt-2 rounded-md border-2 border-[var(--color-primary)] px-1.5 py-1 text-[6px] text-[var(--color-primary-strong)]">
             Foco visible al navegar con teclado
           </div>
         </div>
@@ -1633,7 +1634,7 @@ export function MiniAppA11yMockup() {
             key={check.label}
             className="flex items-center gap-2 text-[9px] text-[var(--text-secondary)]"
           >
-            <span className="w-6 h-6 rounded-lg bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center">
+            <span className="w-6 h-6 rounded-lg bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] flex items-center justify-center">
               <SymbolicIcon name={check.icon} size={12} />
             </span>
             {check.label}

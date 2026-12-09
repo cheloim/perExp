@@ -1797,7 +1797,7 @@ export default function InvestmentsPage() {
                         <td className="hidden px-2 py-3 lg:table-cell">
                           <div className="flex flex-wrap gap-1">
                             {inv.user_name && (
-                              <span className="inline-block rounded bg-[var(--color-primary)]/10 px-1.5 py-0.5 text-xs text-[var(--color-primary)]">
+                              <span className="inline-block rounded bg-[var(--color-primary)]/10 px-1.5 py-0.5 text-xs text-[var(--color-primary-strong)]">
                                 {inv.user_name}
                               </span>
                             )}

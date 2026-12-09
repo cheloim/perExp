@@ -603,7 +603,7 @@ export default function Dashboard() {
           (myGroup && myGroup.members.length > 1) || uncategorizedCount > 0 ? (
             <span className="flex flex-wrap items-center gap-1.5">
               {myGroup && myGroup.members.length > 1 && (
-                <span className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-medium text-[var(--color-primary)]">
+                <span className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-medium text-[var(--color-primary-strong)]">
                   Grupo familiar
                 </span>
               )}
@@ -624,7 +624,7 @@ export default function Dashboard() {
             <PeriodNavigator
               month={month}
               onChange={setMonth}
-              className="min-h-11 w-full justify-between [&>button]:h-9 [&>button]:w-9 md:min-h-0 md:w-auto md:justify-center md:[&>button]:h-7 md:[&>button]:w-7"
+              className="min-h-11 w-full justify-between [&>button]:h-11 [&>button]:w-11 md:min-h-0 md:w-auto md:justify-center md:[&>button]:h-7 md:[&>button]:w-7"
             />
             <button
               onClick={() => setEditing(null)}
@@ -796,14 +796,14 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setSelectedCategory(null)}
-                  className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary)]/20"
+                  className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs text-[var(--color-primary-strong)] transition-colors hover:bg-[var(--color-primary)]/20"
                 >
                   {selectedCategory} ✕
                 </button>
               )}
               <Link
                 to={`/cat-dashboard?month=${month}`}
-                className="text-xs font-medium text-[var(--color-primary)] hover:underline"
+                className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
               >
                 Ver detalle →
               </Link>
@@ -945,7 +945,7 @@ export default function Dashboard() {
           actions={
             <div className="flex flex-wrap items-center justify-end gap-3">
               <label
-                className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                className="flex max-md:min-h-11 cursor-pointer select-none items-center gap-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                 title="Mostrar cuentas sin gastos este mes"
               >
                 <input
@@ -958,7 +958,7 @@ export default function Dashboard() {
               </label>
               <Link
                 to={`/expenses?month=${month}`}
-                className="text-xs font-medium text-[var(--color-primary)] hover:underline"
+                className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
               >
                 Ver detalle →
               </Link>
@@ -1199,7 +1199,7 @@ export default function Dashboard() {
                   aria-pressed={daysFilter === days}
                   className={`rounded px-1.5 py-0.5 text-xs transition-colors ${
                     daysFilter === days
-                      ? "bg-[var(--color-primary)]/15 font-medium text-[var(--color-primary)]"
+                      ? "bg-[var(--color-primary)]/15 font-medium text-[var(--color-primary-strong)]"
                       : "text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
                   }`}
                 >
@@ -1210,7 +1210,7 @@ export default function Dashboard() {
           </div>
           <Link
             to={`/expenses?month=${month}`}
-            className="text-xs font-medium text-[var(--color-primary)] hover:underline"
+            className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
           >
             Ver todos →
           </Link>
