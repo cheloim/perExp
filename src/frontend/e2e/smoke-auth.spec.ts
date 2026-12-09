@@ -12,7 +12,7 @@ const ACCESS_TOKEN = { access_token: "e2e-session-token", token_type: "bearer" }
 /** Prove the session was persisted, not just that the URL changed. */
 async function expectSession(page: Page, token: string) {
   await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: /oikonomia/i })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible({
     timeout: 20_000,
   });
   expect(await page.evaluate(() => localStorage.getItem("auth_token"))).toBe(token);
