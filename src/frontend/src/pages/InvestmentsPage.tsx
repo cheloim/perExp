@@ -1196,12 +1196,12 @@ export default function InvestmentsPage() {
               {
                 label: "Valor ARS",
                 value: formatMoney(totalArsValue, "ARS"),
-                meta: `${arsPositionCount} posiciones`,
+                meta: `${arsPositionCount} ${arsPositionCount === 1 ? "posición" : "posiciones"}`,
               },
               {
                 label: "Valor USD",
                 value: formatMoney(totalUsdValue, "USD"),
-                meta: `${usdPositionCount} posiciones`,
+                meta: `${usdPositionCount} ${usdPositionCount === 1 ? "posición" : "posiciones"}`,
               },
               {
                 label: "P&L ARS",
