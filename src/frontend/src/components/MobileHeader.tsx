@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { APP_NAME } from "../config";
 import { sidebarIcons } from "./SidebarIcons";
+import SymbolicIcon from "./SymbolicIcon";
+import { useTheme } from "../context/ThemeContext";
 
 interface MobileHeaderProps {
   unreadCount: number;
@@ -21,6 +23,7 @@ export default function MobileHeader({
   onOpenNotifications,
 }: MobileHeaderProps) {
   const appInitial = APP_NAME.trim().charAt(0).toUpperCase();
+  const { theme, toggleTheme } = useTheme();
 
   return (
     <header className="md:hidden h-14 border-b border-[var(--border-color)] bg-sidebar flex items-center justify-between px-4 sticky top-0 z-20">
@@ -39,6 +42,16 @@ export default function MobileHeader({
 
       {/* Right: notifications + account */}
       <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-pressed={theme === "dark"}
+          aria-label="Cambiar tema"
+          title={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+          className="p-3 rounded-md text-[var(--color-sidebar-icon)] hover:bg-[var(--color-base-alt)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        >
+          <SymbolicIcon name={theme === "dark" ? "sun" : "moon"} size={20} />
+        </button>
         <Link
           to="/notifications"
           title="Notificaciones"
