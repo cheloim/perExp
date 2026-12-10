@@ -16,10 +16,9 @@ from sqlalchemy.orm import Session
 
 from app.models import Loan, User
 from app.services import loan_schedules
+from app.services.loan_math import _dec, _money
 from app.services.loans import (
     _clone_installments,
-    _dec,
-    _money,
     _pending,
     _reduce_term_rows,
     _visible_loan,

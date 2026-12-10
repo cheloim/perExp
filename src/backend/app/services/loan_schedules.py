@@ -10,14 +10,14 @@ migration date with ``confidence = fallback`` instead of inventing history.
 from __future__ import annotations
 
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
 from app.models import Loan, LoanInstallment, LoanScheduleSnapshot
 from app.services.date_utils import add_months
+from app.services.loan_math import _dec, _money, amortization_rows
 
-TWO_PLACES = Decimal("0.01")
 KIND_CONTRACTUAL = "contractual"
 SOURCE_CREATION = "creation"
 SOURCE_RECONSTRUCTION = "reconstruction"
@@ -29,71 +29,6 @@ FALLBACK_WARNING = (
     "No pudimos reconstruir el cronograma desde la fecha de carga; la línea "
     "contractual arranca en la fecha de migración."
 )
-
-
-def _dec(value: Decimal | int | float | str) -> Decimal:
-    if isinstance(value, Decimal):
-        return value
-    return Decimal(str(value))
-
-
-def _money(value: Decimal | int | float | str) -> Decimal:
-    return _dec(value).quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
-
-
-def _monthly_rate(tna: Decimal | int | float | str) -> Decimal:
-    return _dec(tna) / Decimal(100) / Decimal(12)
-
-
-def _french_payment(principal: Decimal, tna: Decimal, installments: int) -> Decimal:
-    balance = _dec(principal)
-    if installments <= 0 or balance <= 0:
-        return _money(0)
-    rate = _monthly_rate(tna)
-    if rate == 0:
-        return _money(balance / Decimal(installments))
-    with localcontext() as ctx:
-        ctx.prec = 28
-        factor = Decimal(1) - (Decimal(1) + rate) ** (-installments)
-        return _money(balance * rate / factor)
-
-
-def _amortization_rows(
-    principal: Decimal, tna: Decimal, installments: int
-) -> list[dict[str, Decimal]]:
-    """Self-contained copy of the French schedule used by the migration.
-
-    Snapshot reconstruction must not depend on mutable service code, so this
-    module keeps the same algorithm the main loans service uses.
-    """
-    balance = _money(principal)
-    if installments <= 0:
-        return []
-    rate = _monthly_rate(tna)
-    payment = _french_payment(balance, tna, installments)
-    rows: list[dict[str, Decimal]] = []
-    for number in range(1, installments + 1):
-        interest = _money(balance * rate)
-        if number == installments:
-            capital = balance
-        else:
-            capital = _money(payment - interest)
-            if capital <= 0:
-                capital = _money(balance / Decimal(installments - number + 1))
-        capital = min(capital, balance)
-        amount = _money(capital + interest)
-        balance = _money(balance - capital)
-        if balance < 0:
-            balance = _money(0)
-        rows.append(
-            {
-                "amount": amount,
-                "capital": capital,
-                "interest": interest,
-                "balance": balance,
-            }
-        )
-    return rows
 
 
 def _row_payload(item: LoanInstallment) -> dict:
@@ -257,7 +192,7 @@ def _reconstruct_payload(db: Session, loan: Loan) -> tuple[dict | None, str | No
         return None, "el saldo reconstruido no coincide con el monto original"
 
     load_next_due = add_months(loan.start_date, load_paid + 1)
-    rows = _amortization_rows(load_balance, _dec(loan.tna), load_remaining)
+    rows = amortization_rows(load_balance, _dec(loan.tna), load_remaining)
     reconstructed: list[dict] = []
     for offset, row in enumerate(rows):
         number = load_paid + 1 + offset
