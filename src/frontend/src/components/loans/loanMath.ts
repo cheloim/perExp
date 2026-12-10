@@ -100,6 +100,137 @@ export function remainingInterest(balance: number, annualRatePct: number, period
   return total;
 }
 
+export interface PrepaymentSimulation {
+  currentBalance: number;
+  newBalance: number;
+  canceled: boolean;
+  onOrAfterDueDate: boolean;
+  currentAmount: number;
+  currentInterest: number;
+  currentCapital: number;
+  newAmount: number;
+  newInterest: number;
+  newCapital: number;
+  newBalanceAfterNext: number;
+  currentTotalInterest: number;
+  newTotalInterest: number;
+  savings: number;
+}
+
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function isoDayNumber(iso: string): number {
+  const [year, month, day] = iso.split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.max(0, isoDayNumber(to) - isoDayNumber(from));
+}
+
+/**
+ * Rule B simulation with a date-aware next coupon.
+ *
+ * The next coupon accrues interest on the old balance until the advance date
+ * and on the reduced balance after it. If the advance is due on or after the
+ * coupon date, that coupon is left untouched and the reduction applies to the
+ * following installments. The frontend mirrors the backend formula so the
+ * simulator and the stored schedule tell the same story.
+ */
+export function simulatePrepayment(
+  loan: Pick<
+    Loan,
+    "current_balance" | "tna" | "remaining_installments" | "next_due_date" | "payment"
+  >,
+  amountInLoanUnit: number,
+  prepaymentDate: string,
+  nextInstallment?: Pick<LoanInstallment, "amount" | "interest" | "capital" | "due_date">,
+  futureInterest?: number,
+): PrepaymentSimulation {
+  const currentBalance = loan.current_balance;
+  const newBalance = roundMoney(Math.max(0, currentBalance - amountInLoanUnit));
+  const remaining = Math.max(0, loan.remaining_installments);
+  const nextDueDate = nextInstallment?.due_date ?? loan.next_due_date;
+  const effectiveDate = prepaymentDate || nextDueDate;
+  const monthlyRate = loan.tna / 100 / 12;
+  const currentAmount = nextInstallment?.amount ?? loan.payment;
+  const currentInterest = nextInstallment?.interest ?? roundMoney(currentBalance * monthlyRate);
+  const currentCapital = nextInstallment?.capital ?? roundMoney(currentAmount - currentInterest);
+  const currentTotalInterest = roundMoney(
+    futureInterest ?? remainingInterest(currentBalance, loan.tna, remaining),
+  );
+  const canceled = newBalance <= 0.01;
+  const onOrAfterDueDate = effectiveDate >= nextDueDate;
+  const periodStart = addMonths(nextDueDate, -1);
+  const periodDays = daysBetween(periodStart, nextDueDate);
+
+  if (canceled) {
+    return {
+      currentBalance,
+      newBalance: 0,
+      canceled: true,
+      onOrAfterDueDate,
+      currentAmount,
+      currentInterest,
+      currentCapital,
+      newAmount: 0,
+      newInterest: 0,
+      newCapital: 0,
+      newBalanceAfterNext: 0,
+      currentTotalInterest,
+      newTotalInterest: 0,
+      savings: currentTotalInterest,
+    };
+  }
+
+  const newPayment = frenchPayment(newBalance, loan.tna, remaining);
+  let newInterest = currentInterest;
+  if (!onOrAfterDueDate && periodDays > 0) {
+    if (effectiveDate <= periodStart) {
+      newInterest = roundMoney(newBalance * monthlyRate);
+    } else {
+      const daysAfter = daysBetween(effectiveDate, nextDueDate);
+      const daysBefore = Math.max(0, periodDays - daysAfter);
+      newInterest = roundMoney(
+        (monthlyRate * (currentBalance * daysBefore + newBalance * daysAfter)) / periodDays,
+      );
+    }
+  }
+
+  let newAmount = onOrAfterDueDate ? currentAmount : Math.max(newPayment, newInterest);
+  let newCapital = roundMoney(Math.max(0, newAmount - newInterest));
+  if (newCapital > newBalance) {
+    newCapital = newBalance;
+    newAmount = roundMoney(newCapital + newInterest);
+  }
+  newAmount = roundMoney(newAmount);
+  const newBalanceAfterNext = roundMoney(Math.max(0, newBalance - newCapital));
+  const newFutureInterest =
+    remaining > 1 ? remainingInterest(newBalanceAfterNext, loan.tna, remaining - 1) : 0;
+  const newTotalInterest = roundMoney(
+    (onOrAfterDueDate ? currentInterest : newInterest) + newFutureInterest,
+  );
+
+  return {
+    currentBalance,
+    newBalance,
+    canceled: false,
+    onOrAfterDueDate,
+    currentAmount,
+    currentInterest,
+    currentCapital,
+    newAmount,
+    newInterest,
+    newCapital,
+    newBalanceAfterNext,
+    currentTotalInterest,
+    newTotalInterest,
+    savings: roundMoney(Math.max(0, currentTotalInterest - newTotalInterest)),
+  };
+}
+
 /** TNA expressed as an effective annual rate, as a percentage. */
 export function expectedTea(tna: number): number {
   return (Math.pow(1 + tna / 100 / 12, 12) - 1) * 100;

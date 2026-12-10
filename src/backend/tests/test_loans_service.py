@@ -165,6 +165,65 @@ def test_prepayment_keeps_dates_and_recalculates_future_amounts(db):
     assert installments[-1]["balance"] == 0
 
 
+def test_prepayment_prorates_the_next_installment_interest(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="60", term=12)
+    original_first = loan.installments[0]
+    original_amount = float(original_first.amount)
+    original_interest = float(original_first.interest)
+
+    _, _, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2025, 12, 31)),
+    )
+
+    first = installments[0]
+    assert first["interest"] == pytest.approx(48387.10)
+    assert first["interest"] < original_interest
+    assert first["amount"] < original_amount
+    assert first["due_date"] == original_first.due_date
+
+
+def test_prepayment_on_the_next_due_date_keeps_that_installment(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="60", term=12)
+    original_first = loan.installments[0]
+    original_second = loan.installments[1]
+    original_balance = float(original_first.balance)
+    original_second_interest = float(original_second.interest)
+
+    _, _, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2026, 1, 10)),
+    )
+
+    first = installments[0]
+    assert first["interest"] == pytest.approx(50000.00)
+    assert first["amount"] == pytest.approx(float(original_first.amount))
+    assert first["capital"] == pytest.approx(float(original_first.capital))
+    assert first["balance"] == pytest.approx(original_balance - 100000)
+    assert installments[1]["interest"] < original_second_interest
+
+
+def test_prepayment_before_the_period_uses_the_new_balance_for_the_whole_coupon(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="60", term=12)
+
+    _, _, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2025, 12, 1)),
+    )
+
+    assert installments[0]["interest"] == pytest.approx(45000.00)
+    assert installments[0]["amount"] < 112825.41
+
+
 def test_prepayment_after_exemption_has_no_fee(db):
     user = _user(db)
     loan = _create_loan(db, user, term=12)

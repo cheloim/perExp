@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { Loan, LoanInstallment, LoanSchedule as LoanScheduleData } from "../../types/loans";
+import Dialog from "../ui/Dialog";
 import EmptyState from "../ui/EmptyState";
 import QueryState from "../ui/QueryState";
 import { SkeletonCard } from "../ui/Skeleton";
-import { formatDateNumeric, formatMoneyArs, formatUvaNumber } from "./loanMath";
+import { formatDateNumeric, formatLoanAmount, formatMoneyArs, formatUvaNumber } from "./loanMath";
 
 interface LoanScheduleProps {
   loan: Loan;
@@ -28,9 +29,11 @@ export default function LoanSchedule({
   onRetry,
 }: LoanScheduleProps) {
   const [showAll, setShowAll] = useState(false);
+  const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
 
   useEffect(() => {
     setShowAll(false);
+    setSelectedNumber(null);
   }, [loan.id]);
 
   if (isLoading && !schedule) {
@@ -78,6 +81,12 @@ export default function LoanSchedule({
   const rangeStart = rows[0]?.number ?? nextNumber;
   const rangeEnd = rows[rows.length - 1]?.number ?? Math.min(windowEnd, loan.term_total);
   const referenceUva = schedule?.uva_value ?? loan.uva_value;
+  const selectedInstallment =
+    selectedNumber == null
+      ? null
+      : (installments.find((installment) => installment.number === selectedNumber) ?? null);
+  const paidRows = installments.filter((installment) => installment.status === "paid").length;
+  const hasHistoricalPaid = loan.paid_installments > paidRows;
 
   return (
     <div>
@@ -93,7 +102,7 @@ export default function LoanSchedule({
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-[var(--border-color)]">
-        <table className="w-full min-w-[680px] border-collapse text-sm">
+        <table className="w-full min-w-[760px] border-collapse text-sm">
           <caption className="sr-only">
             Cronograma de cuotas de {loan.entity} ({loan.unit})
           </caption>
@@ -130,6 +139,9 @@ export default function LoanSchedule({
               <th scope="col" className="px-3 py-2 text-left font-medium">
                 Estado
               </th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">
+                Detalle
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-color)]">
@@ -141,13 +153,21 @@ export default function LoanSchedule({
                 isNext={installment.number === firstPending}
                 referenceUva={referenceUva}
                 nextNumber={nextNumber}
+                onOpenDetail={() => setSelectedNumber(installment.number)}
               />
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="mt-2 flex justify-end">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        {hasHistoricalPaid ? (
+          <p className="text-xs text-[var(--text-tertiary)]">
+            Las cuotas pagadas antes de cargar el crédito no tienen detalle individual.
+          </p>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={() => setShowAll((current) => !current)}
@@ -187,6 +207,79 @@ export default function LoanSchedule({
           </p>
         </div>
       )}
+
+      <Dialog
+        isOpen={selectedInstallment != null}
+        onClose={() => setSelectedNumber(null)}
+        title={`Cuota ${selectedInstallment?.number ?? ""}`}
+        description="Detalle del cronograma"
+        size="md"
+      >
+        {selectedInstallment && <InstallmentDetail loan={loan} installment={selectedInstallment} />}
+      </Dialog>
+    </div>
+  );
+}
+
+const INSTALLMENT_STATUS_LABEL: Record<LoanInstallment["status"], string> = {
+  paid: "Pagada",
+  pending: "Pendiente",
+  canceled: "Cancelada",
+};
+
+function InstallmentDetail({ loan, installment }: { loan: Loan; installment: LoanInstallment }) {
+  const isUva = loan.unit === "UVA";
+  const paid = installment.status === "paid";
+  const paidAt = installment.paid_at ? formatDateNumeric(installment.paid_at.slice(0, 10)) : "—";
+
+  return (
+    <div className="space-y-5">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        <DetailItem label="Vencimiento" value={formatDateNumeric(installment.due_date)} />
+        <DetailItem label="Estado" value={INSTALLMENT_STATUS_LABEL[installment.status]} />
+        <DetailItem label="Cuota" value={formatLoanAmount(loan, installment.amount)} />
+        <DetailItem label="Capital" value={formatLoanAmount(loan, installment.capital)} />
+        <DetailItem label="Interés" value={formatLoanAmount(loan, installment.interest)} />
+        <DetailItem label="Saldo" value={formatLoanAmount(loan, installment.balance)} />
+      </dl>
+
+      {paid && (
+        <section className="rounded-lg bg-[var(--color-base-alt)] px-3 py-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+            Pago registrado
+          </h3>
+          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <DetailItem label="Fecha de pago" value={paidAt} />
+            <DetailItem
+              label="Monto pagado"
+              value={
+                installment.paid_amount != null
+                  ? formatLoanAmount(loan, installment.paid_amount)
+                  : "—"
+              }
+            />
+            {isUva && (
+              <DetailItem
+                label="Monto pagado en ARS"
+                value={
+                  installment.paid_amount_ars != null
+                    ? formatMoneyArs(installment.paid_amount_ars)
+                    : "—"
+                }
+              />
+            )}
+          </dl>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function DetailItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-[var(--text-tertiary)]">{label}</dt>
+      <dd className="mt-0.5 font-semibold text-[var(--text-primary)] tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -197,12 +290,14 @@ function ScheduleRow({
   isNext,
   referenceUva,
   nextNumber,
+  onOpenDetail,
 }: {
   installment: LoanInstallment;
   isUva: boolean;
   isNext: boolean;
   referenceUva: number | null;
   nextNumber: number;
+  onOpenDetail: () => void;
 }) {
   const paid = installment.status === "paid";
   const estimated =
@@ -251,6 +346,16 @@ function ScheduleRow({
       </td>
       <td className="whitespace-nowrap px-3 py-2">
         <StatusBadge paid={paid} next={isNext && !paid} />
+      </td>
+      <td className="whitespace-nowrap px-3 py-2 text-right">
+        <button
+          type="button"
+          onClick={onOpenDetail}
+          aria-label={`Ver detalle de la cuota ${installment.number}`}
+          className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
+        >
+          Ver detalle
+        </button>
       </td>
     </tr>
   );

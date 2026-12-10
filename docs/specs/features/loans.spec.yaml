@@ -1,11 +1,11 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.1.4"
+version: "1.1.5"
 status: implemented
 owner: full-stack
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-10
 github_issue: 700
 
 # === WHAT ===
@@ -637,7 +637,7 @@ endpoints:
       - "Only the owner can prepay."
       - "amount must be greater than zero and at most the remaining balance."
       - "For ARS loans unit must be ARS; for UVA loans ARS is converted using the current UVA value."
-      - "The amount is imputed 100% to capital; dates and installment count are preserved and each future amount is recalculated."
+      - "The amount is imputed 100% to capital; dates and installment count are preserved. The next coupon interest is prorated by the advance date, and the following amounts are recalculated."
       - "If the remaining balance reaches zero, pending installments are canceled and the loan becomes paid_off."
       - "The fee uses fee_rate unless the prepayment date reaches the exemption threshold."
     errors:
@@ -744,9 +744,9 @@ business_rules:
     rationale: Keeps the paid history immutable and prevents double-counting a payment.
 
   - id: BR-10
-    rule: "Prepayment strategy B imputes 100% of the amount to capital, keeps the original due dates and installment count, and recalculates the amount of each pending installment over the remaining balance and remaining term. If the balance reaches zero, pending installments are canceled and the loan becomes paid_off."
+    rule: "Prepayment strategy B imputes 100% of the amount to capital, keeps the original due dates and installment count, and recalculates the pending installments. The next coupon's interest is prorated between the old balance before the advance date and the reduced balance after it, using the days in that coupon period. A coupon already due is left untouched and the reduction applies to the following coupons. If the balance reaches zero, pending installments are canceled and the loan becomes paid_off."
     enforced_in: service
-    rationale: "It matches the chosen bank behavior: the user pays the same number of installments but a lower amount, with no schedule rewrite."
+    rationale: "It matches the chosen bank behavior: the user pays the same number of installments but a lower amount, and the next coupon only loses the interest corresponding to the days after the capital advance."
 
   - id: BR-11
     rule: "The prepayment fee is amount_ars * fee_rate, with fee_rate configurable per loan and default 0.0363 (3% + IVA). It is exempt when the prepayment date is on or after max(start_date + ceil(term_total * 0.25) months, start_date + 180 days). V1 applies the same rule to partial and total prepayments."
@@ -804,11 +804,11 @@ frontend:
     - name: LoansSidebar
       description: "List of loans with type, entity, unit, progress bar (paid/term) and status badge; selecting one updates the detail."
     - name: LoanScheduleTab
-      description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states. The range label uses the actual first and last visible installment numbers."
+      description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states. The range label uses the actual first and last visible installment numbers. Each existing row has a detail dialog with the coupon breakdown and, for paid rows, the payment date, paid amount and ARS equivalent."
     - name: LoanProjectionTab
       description: "SVG chart comparing the balance without prepayments against a recurring extra payment, with a slider, cancellation point and summary of installments, savings and cumulative advance."
     - name: LoanPrepaymentTab
-      description: "Simulator in ARS or UVA, strategy B, fee or exemption, resulting installment and total to disburse, plus recording a real prepayment."
+      description: "Adelanto de capital simulator in ARS or UVA, with an explicit advance date, strategy B, fee or exemption, current/new next-coupon total, interest and capital, resulting installment, total to disburse and confirmation."
     - name: LoanDataTab
       description: "Read-only loan data plus owner edit and cancel actions."
     - name: LoansKpiCard
@@ -830,8 +830,10 @@ frontend:
       result: "Amounts are shown in UVAs; the UVA reference is visible; ARS estimates appear only for the next 5 pending installments and a missing UVA shows an explicit empty state."
     - action: "User moves the projection slider."
       result: "The SVG and the summary recalculate locally without a network request."
-    - action: "User simulates a prepayment."
-      result: "The simulator shows the fee or its exemption, the new installment under rule B and the total to disburse before confirmation."
+    - action: "User simulates an adelanto de capital."
+      result: "The simulator accepts a dd/mm/yyyy advance date, shows the fee or its exemption, the current and new next-coupon total/interest/capital with the prorated interest, and the total to disburse before confirmation."
+    - action: "User opens the detail of an existing paid coupon."
+      result: "A dialog shows the coupon breakdown and the payment date, paid amount and ARS equivalent for UVA. Coupons paid before loading the loan are represented only by the paid count."
     - action: "User confirms a payment, prepayment or cancellation."
       result: "The mutation invalidates the loan list and detail queries and refreshes the schedule."
     - action: "User cancels the loan."
@@ -985,11 +987,11 @@ tests:
     then: "The first 5 pending rows show an ARS estimate; later rows show UVAs only, and paid rows keep their paid state."
     priority: high
   - id: T-17
-    scenario: Frontend prepayment simulator explains exemption and rule B.
+    scenario: Frontend Adelanto de capital explains exemption and rule B.
     type: unit
     given: A loan at or after the exemption threshold.
-    when: "The user enters a prepayment amount."
-    then: "The simulator shows fee=0 as exempt, the recalculated installment and the total to disburse, and requires confirmation before mutating."
+    when: "The user enters an advance amount and date."
+    then: "The simulator shows fee=0 as exempt, the prorated next-coupon interest, the recalculated installment and the total to disburse, and requires confirmation before mutating."
     priority: medium
   - id: T-18
     scenario: Frontend projection reacts to the slider.
@@ -1040,6 +1042,27 @@ tests:
     when: "The detail header renders."
     then: "The Plazo card shows 102 / 360 and 259 cuotas restantes; the page does not show a duplicate Cuotas restantes KPI."
     priority: high
+  - id: T-25
+    scenario: Backend prorates the next coupon interest by the advance date.
+    type: integration
+    given: An ARS loan with TNA > 0, a first coupon due on 2026-01-10 and a 100000 advance on 2025-12-31.
+    when: "The prepayment is created."
+    then: "The first coupon interest uses the old balance for 21 days and the reduced balance for 10 days; the coupon date and count are unchanged."
+    priority: high
+  - id: T-26
+    scenario: Frontend adelanto de capital accepts a date and shows the new next-coupon interest.
+    type: unit
+    given: The Adelanto de capital tab is open with the amount loaded.
+    when: "The user changes the advance date from 07/12/2026 to 30/11/2026."
+    then: "The simulator updates the prorated new interest and sends the selected ISO date on confirmation."
+    priority: high
+  - id: T-27
+    scenario: Frontend shows the detail of an existing paid coupon.
+    type: unit
+    given: A schedule row with status paid, paid_at and paid_amount.
+    when: "The user opens Ver detalle."
+    then: "The dialog shows the coupon breakdown, payment date and paid amount. Historical coupons that are not schedule rows are not offered."
+    priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
 documentation:
@@ -1073,3 +1096,6 @@ changelog:
   - date: 2026-12-08
     version: "1.1.4"
     change: "Align the schedule range label with the visible rows, format loan dates as dd/mm/yyyy, show current/total installments plus the remaining count in the detail, and remove the duplicate remaining-installments KPI."
+  - date: 2026-12-10
+    version: "1.1.5"
+    change: "Rename the UI action to Adelanto de capital, add an explicit advance date, prorate the next coupon interest on the backend and simulator, show the next-coupon interest/capital breakdown, and add a detail dialog for existing paid coupons."
