@@ -26,7 +26,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import { ConfirmDialog } from "./ConfirmDialog";
 import Field from "./ui/Field";
-import { useTheme } from "../context/ThemeContext";
 
 function SectionHeading({
   children,
@@ -65,7 +64,6 @@ function formatFullName(full_name: string) {
 export default function UserPanel({ open, onClose, adminSlug }: Props) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { theme, toggleTheme } = useTheme();
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
@@ -402,45 +400,6 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                   </p>
                   <p className="text-xs text-[var(--text-tertiary)]">{user?.email ?? "—"}</p>
                 </div>
-              </div>
-
-              {/* Theme toggle */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[var(--text-secondary)]">Tema</span>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  aria-pressed={theme === "dark"}
-                  aria-label={`Cambiar tema (actual: ${theme === "dark" ? "oscuro" : "claro"})`}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--color-base-alt)] text-[var(--text-primary)] hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition-all"
-                >
-                  {theme === "dark" ? (
-                    <>
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                        <circle cx="8" cy="8" r="5" stroke="currentColor" strokeWidth="1.5" />
-                        <path
-                          d="M8 3v1m0 8v1M3 8h1m8 0h1M4.22 4.22l.7.7m5.08 5.08l.7.7M4.22 11.78l.7-.7m5.08-5.08l.7-.7"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                      Oscuro
-                    </>
-                  ) : (
-                    <>
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                        <path
-                          d="M14 10.5a6 6 0 01-10.3-6A6 6 0 0114 10.5z"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      Claro
-                    </>
-                  )}
-                </button>
               </div>
 
               {/* Family Group */}

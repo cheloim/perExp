@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import UserPanel from "./UserPanel";
-import { ThemeProvider } from "../context/ThemeContext";
 import {
   deleteMyAccount,
   getMe,
@@ -63,11 +62,9 @@ function renderPanel() {
   });
   return render(
     <MemoryRouter>
-      <ThemeProvider>
-        <QueryClientProvider client={client}>
-          <UserPanel open onClose={() => {}} />
-        </QueryClientProvider>
-      </ThemeProvider>
+      <QueryClientProvider client={client}>
+        <UserPanel open onClose={() => {}} />
+      </QueryClientProvider>
     </MemoryRouter>,
   );
 }
@@ -117,18 +114,6 @@ describe("UserPanel", () => {
     expect(input).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("el toggle de tema expone su estado y cambia el tema", () => {
-    renderPanel();
-
-    const toggle = screen.getByRole("button", { name: /Cambiar tema/ });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-
-    fireEvent.click(toggle);
-
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
-    expect(toggle).toHaveTextContent("Oscuro");
-  });
-
   it("guarda el resumen semanal desde el switch", async () => {
     vi.mocked(getTelegramStatus).mockResolvedValue({ connected: true });
     renderPanel();
@@ -160,5 +145,11 @@ describe("UserPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Eliminar cuenta" }));
 
     await waitFor(() => expect(deleteMyAccount).toHaveBeenCalledWith("secret"));
+  });
+
+  it("no duplica el control de tema dentro del panel", () => {
+    renderPanel();
+
+    expect(screen.queryByRole("button", { name: /Cambiar tema/ })).not.toBeInTheDocument();
   });
 });

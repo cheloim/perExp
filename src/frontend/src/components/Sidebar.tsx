@@ -2,6 +2,8 @@ import { NavLink } from "react-router-dom";
 import { APP_NAME } from "../config";
 import { sidebarIcons } from "./SidebarIcons";
 import ImportUploadButton from "./ImportUploadButton";
+import SymbolicIcon from "./SymbolicIcon";
+import { useTheme } from "../context/ThemeContext";
 
 export interface SidebarTab {
   path: string;
@@ -60,6 +62,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const mainTabs = tabs.filter((tab) => tab.group !== "tools");
   const toolTabs = tabs.filter((tab) => tab.group === "tools");
+  const { theme, toggleTheme } = useTheme();
 
   const rowClass = (isActive: boolean) => `
     relative flex min-h-10 items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors duration-150
@@ -89,19 +92,31 @@ export default function Sidebar({
       role="navigation"
       aria-label="Navegación principal"
     >
-      {/* Header: identity + pin */}
-      <div className="relative flex h-16 flex-shrink-0 items-center gap-3 border-b border-[var(--border-color)] px-3.5">
+      {/* Header: identity + theme + pin */}
+      <div className="relative flex h-16 flex-shrink-0 items-center gap-2 border-b border-[var(--border-color)] px-3">
         <div
           className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-primary-strong)] text-sm font-bold text-[var(--color-on-primary-strong)] shadow-sm"
           aria-hidden="true"
         >
           {appInitial}
         </div>
-        <div className={`min-w-0 flex-1 ${pinned ? "" : "pr-8"} ${labelVisibility}`}>
+        <div className={`min-w-0 flex-1 ${labelVisibility}`}>
           <p className="truncate text-sm font-semibold tracking-tight text-[var(--color-on-sidebar)]">
             {APP_NAME}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-pressed={theme === "dark"}
+          aria-label="Cambiar tema"
+          title={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+          className={`h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-[var(--color-sidebar-icon)] transition-all duration-200 hover:bg-[var(--color-base-alt)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
+            pinned ? "flex" : "hidden group-hover:flex group-focus-within:flex"
+          }`}
+        >
+          <SymbolicIcon name={theme === "dark" ? "sun" : "moon"} size={18} />
+        </button>
         <button
           type="button"
           onClick={onTogglePinned}
@@ -111,7 +126,7 @@ export default function Sidebar({
           className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
             pinned
               ? "text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10"
-              : "absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-sidebar-icon)] opacity-0 pointer-events-none hover:bg-[var(--color-base-alt)] hover:text-[var(--text-primary)] group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+              : "absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-sidebar-icon)] opacity-0 pointer-events-none hover:bg-[var(--color-base-alt)] hover:text-[var(--text-primary)] group-hover:pointer-events-auto group-hover:opacity-100 group-hover:static group-hover:translate-y-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-focus-within:static group-focus-within:translate-y-0"
           }`}
         >
           {pinned ? sidebarIcons.pin : sidebarIcons.pinOff}
