@@ -123,7 +123,7 @@ async def handle_expense_image(update: Update, context: ContextTypes.DEFAULT_TYP
         await msg.reply_text(result.message)
         return ConversationHandler.END
 
-    def _parsed_from_draft(draft) -> dict:
+    def _parsed_from_draft(draft) -> tuple[dict, str | None]:
         if hasattr(draft, "model_dump"):
             draft_data = draft.model_dump(mode="json")
         else:
@@ -132,16 +132,20 @@ async def handle_expense_image(update: Update, context: ContextTypes.DEFAULT_TYP
             draft_data = asdict(draft) if is_dataclass(draft) else dict(draft)
         # Defense in depth: never persist or show a card number, even if a provider
         # (or an older extractor) echoes one in card_hint.
-        draft_data["card_hint"] = sanitize_card_hint(draft_data.get("card_hint"))
+        card_hint = sanitize_card_hint(draft_data.get("card_hint"))
+        draft_data["card_hint"] = card_hint
         date_value = draft_data.get("date")
         if hasattr(date_value, "isoformat"):
             date_value = date_value.isoformat()
-        return {
-            "amount": draft_data["amount"],
-            "description": draft_data["description"],
-            "date": date_value or datetime.now(BUE).date().isoformat(),
-            "currency": draft_data.get("currency", "ARS"),
-        }
+        return (
+            {
+                "amount": draft_data["amount"],
+                "description": draft_data["description"],
+                "date": date_value or datetime.now(BUE).date().isoformat(),
+                "currency": draft_data.get("currency", "ARS"),
+            },
+            card_hint,
+        )
 
     db = bot_module().SessionLocal()
     saved = []
@@ -149,8 +153,27 @@ async def handle_expense_image(update: Update, context: ContextTypes.DEFAULT_TYP
     failed = 0
     try:
         for draft in drafts:
-            parsed = _parsed_from_draft(draft)
+            parsed, card_hint = _parsed_from_draft(draft)
             try:
+                card_id = None
+                account_id = None
+                tag_ids = None
+                payment_tag_name = None
+                if card_hint:
+                    card_name, bank, card_type = bot_module()._extract_card_from_text(card_hint)
+                    resolution = bot_module()._resolve_payment_method(
+                        db,
+                        user_id,
+                        text=card_hint,
+                        card_name=card_name,
+                        bank=bank,
+                        card_type=card_type,
+                    )
+                    card_id = resolution.card_id
+                    account_id = resolution.account_id
+                    tag_ids = list(resolution.tag_ids) or None
+                    payment_tag_name = resolution.payment_tag_name
+
                 predicted_category_id, cats = bot_module()._instant_categorize(parsed, user_id, db)
                 cat_levels = _cat_levels_from_categories(predicted_category_id, cats)
                 expense = bot_module()._save_expense(
@@ -159,8 +182,10 @@ async def handle_expense_image(update: Update, context: ContextTypes.DEFAULT_TYP
                     person=update.effective_user.full_name if update.effective_user else "",
                     user_id=user_id,
                     predicted_category_id=predicted_category_id,
-                    card_id=None,
-                    account_id=None,
+                    card_id=card_id,
+                    account_id=account_id,
+                    tag_ids=tag_ids,
+                    payment_tag_name=payment_tag_name,
                     installment_total=draft.installment_total,
                     installment_number=draft.installment_number,
                     amount_is_total=draft.amount_kind != "installment",

@@ -56,7 +56,7 @@ Reglas:
   - "Compra 6 cuotas $24.000" → amount=24000, amount_kind="total", installment_number=1, installment_total=6.
   - "6 cuotas de $4.000" → amount=4000, amount_kind="installment", installment_number=1, installment_total=6.
   - La descripción va limpia, sin la parte de cuotas.
-- Nunca devuelvas números de tarjeta, PAN ni los últimos 4 dígitos, ni siquiera en card_hint. Si el comprobante los muestra, omitilos.
+- card_hint es una etiqueta corta para elegir el medio de pago: banco, franquicia y tipo si se ven (ej: "Visa Galicia", "Mastercard Santander"). Nunca devuelvas números de tarjeta, PAN ni los últimos 4 dígitos, ni siquiera en card_hint. Si el comprobante los muestra, omitilos.
 - merchant es el comercio o contraparte, limpio y corto; no devuelvas listas de ítems ni descripciones largas.
 - Si no hay ningún gasto, expenses=[] y un reason explicativo."""
 
