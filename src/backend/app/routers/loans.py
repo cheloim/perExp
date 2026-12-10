@@ -4,7 +4,9 @@ Reads are scoped to the user's accepted family group; every mutation goes
 through an owner-only query and returns 404 (not 403) for foreign loans.
 """
 
-from fastapi import APIRouter, Depends
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -17,12 +19,14 @@ from app.schemas.loans import (
     LoanPrepaymentItem,
     LoanPrepaymentPreviewResponse,
     LoanPrepaymentResponse,
+    LoanProjectionResponse,
     LoanResponse,
     LoanScheduleResponse,
     LoanStatus,
     LoanUpdate,
     UvaRateResponse,
 )
+from app.services import loan_projection
 from app.services import loans as loans_service
 from app.services.auth import get_current_user
 
@@ -120,6 +124,25 @@ def get_schedule(
     current_user: User = Depends(get_current_user),
 ):
     return loans_service.get_schedule(db, current_user, loan_id)
+
+
+@router.get(
+    "/{loan_id}/projection",
+    response_model=LoanProjectionResponse,
+    summary="Project the contractual and actual loan schedule",
+    description=(
+        "Compares the contractual snapshot from the loan load date with the real "
+        "history plus an optional monthly extra capital advance. The plan is a "
+        "simulation and never mutates the loan."
+    ),
+)
+def get_projection(
+    loan_id: int,
+    monthly_extra: Decimal = Query(default=Decimal("0"), ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loan_projection.get_projection(db, current_user, loan_id, monthly_extra)
 
 
 @router.post(

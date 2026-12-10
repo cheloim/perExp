@@ -73,6 +73,7 @@ export default function LoansPage() {
   const invalidateLoans = () => {
     queryClient.invalidateQueries({ queryKey: ["loans"] });
     queryClient.invalidateQueries({ queryKey: ["loan-schedule"] });
+    queryClient.invalidateQueries({ queryKey: ["loan-projection"] });
     queryClient.invalidateQueries({ queryKey: ["loan-prepayments"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
@@ -105,10 +106,12 @@ export default function LoansPage() {
     mutationFn: ({ id, data }: { id: number; data: LoanPrepaymentCreate }) =>
       createPrepayment(id, data),
     onMutate: () => setPrepayError(null),
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       invalidateLoans();
       setSuccessMessage(
-        "Adelanto registrado. Se recalcularon las cuotas futuras y se mantiene el plazo.",
+        variables.data.strategy === "reduce_installment"
+          ? "Adelanto registrado. Se recalcularon las cuotas futuras y se mantiene el plazo."
+          : "Adelanto registrado. Se recalcularon las cuotas futuras con la regla de reducir plazo.",
       );
     },
     onError: (error) =>

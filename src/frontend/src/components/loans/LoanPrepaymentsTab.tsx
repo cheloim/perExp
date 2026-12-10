@@ -16,6 +16,7 @@ interface LoanPrepaymentsTabProps {
 
 const STRATEGY_LABEL: Record<string, string> = {
   reduce_installment: "Reducir cuota",
+  reduce_term: "Reducir plazo",
 };
 
 export default function LoanPrepaymentsTab({

@@ -9,6 +9,7 @@ import type {
   LoanPrepaymentCreate,
   LoanPrepaymentPreview,
   LoanPrepaymentResult,
+  LoanProjection,
   LoanSchedule,
   LoanUpdate,
   UvaRate,
@@ -34,6 +35,13 @@ export const updateLoan = (id: number, data: LoanUpdate) =>
 
 export const getLoanSchedule = (id: number) =>
   api.get<LoanSchedule>(`/loans/${id}/schedule`).then((r) => r.data);
+
+export const getLoanProjection = (id: number, monthlyExtra = 0) =>
+  api
+    .get<LoanProjection>(`/loans/${id}/projection`, {
+      params: monthlyExtra > 0 ? { monthly_extra: monthlyExtra } : undefined,
+    })
+    .then((r) => r.data);
 
 export const payInstallment = (id: number, number: number, data: LoanPayment = {}) =>
   api.post<Loan>(`/loans/${id}/installments/${number}/pay`, data).then((r) => r.data);

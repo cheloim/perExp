@@ -1,7 +1,7 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.1.6"
+version: "1.2.0"
 status: implemented
 owner: full-stack
 created: 2026-12-07
@@ -15,6 +15,11 @@ description: |
   installments, simulate and record partial prepayments, and follow the balance
   in ARS or UVAs. Family members can read the loans of the group; only the owner
   can mutate them. A dashboard KPI surfaces total debt.
+
+  The projection compares the contractual schedule captured at the loan load
+  date with the real history plus an optional monthly capital plan. The default
+  new advance rule reduces the term (``reduce_term``); advances registered with
+  the old ``reduce_installment`` rule remain historical and keep their term.
 
   The first version assumes a loan that already exists, either brand new or
   already started: for started loans the user enters the current balance, the
@@ -55,7 +60,7 @@ requirements:
       requirement: Mark an installment as paid without allowing a double payment.
       priority: must
     - id: FR-7
-      requirement: Record a partial prepayment with strategy B (keep term, reduce installment amount).
+      requirement: Record a partial prepayment with reduce_term (default, shorten the term) or reduce_installment (historical, keep the term and lower the installment).
       priority: must
     - id: FR-8
       requirement: Calculate the prepayment fee with the per-loan fee_rate and exempt it after the greater of 25% of the term and 180 days.
@@ -70,8 +75,8 @@ requirements:
       requirement: Expose a dashboard KPI with total loan debt and a link to the loans page.
       priority: should
     - id: FR-12
-      requirement: Provide a projection view comparing the real schedule from the loan load date with a one-time capital-advance scenario calculated by the backend.
-      priority: should
+      requirement: Provide a projection view comparing the contractual schedule from the loan load date with the real history plus an optional monthly capital plan, without inventing cancellations.
+      priority: must
     - id: FR-13
       requirement: Admins can force a manual BCRA UVA refresh from the Admin Panel; regular users cannot.
       priority: should
@@ -166,26 +171,27 @@ pre_evaluation:
     - "Frontend design system and TanStack Query patterns."
     - "Dashboard page and its KPI grid."
   data_requirements:
-    - "New tables: loans, loan_installments, loan_prepayments, uva_rates."
+    - "New tables: loans, loan_installments, loan_prepayments, loan_schedule_snapshots, uva_rates."
     - "No changes to expenses, income, budgets, cards, accounts or users tables."
-    - "Indexes: loans(user_id), loans(status), loans(next_due_date), loans(entity_hmac); loan_installments(loan_id), loan_installments(status), loan_installments(due_date); loan_prepayments(loan_id); uva_rates(date) unique."
-    - "Unique constraint (loan_id, number) on loan_installments."
+    - "Indexes: loans(user_id), loans(status), loans(next_due_date), loans(entity_hmac); loan_installments(loan_id), loan_installments(status), loan_installments(due_date); loan_prepayments(loan_id); loan_schedule_snapshots(loan_id); uva_rates(date) unique."
+    - "Unique constraint (loan_id, number) on loan_installments and (loan_id, kind) on loan_schedule_snapshots."
   api_changes:
     - "GET /loans - list visible loans, optional status filter."
     - "POST /loans - create a new or already-started loan and generate future installments."
     - "GET /loans/{loan_id} - loan detail."
     - "PUT /loans/{loan_id} - owner update, recalculating only future installments when needed."
     - "GET /loans/{loan_id}/schedule - full installment schedule with UVA/ARS estimates."
+    - "GET /loans/{loan_id}/projection - contractual vs real/planned curves and metrics."
     - "POST /loans/{loan_id}/installments/{number}/pay - mark one installment paid."
     - "GET /loans/{loan_id}/prepayments - list capital advances visible to the family group."
-    - "POST /loans/{loan_id}/prepayments - partial prepayment with strategy B."
+    - "POST /loans/{loan_id}/prepayments - partial prepayment with reduce_term or reduce_installment."
     - "POST /loans/{loan_id}/prepayments/preview - calculate a capital-advance scenario without persisting it."
     - "POST /loans/{loan_id}/cancel - cancel loan and pending installments."
     - "GET /uva/rate - latest cached BCRA UVA value."
   ui_changes:
     - "New LoansPage at /loans with KPI strip, loan sidebar and master-detail."
     - "LoanFormModal with type/unit cards, searchable entity combobox and started-loan mode."
-    - "LoanScheduleTab, LoanProjectionTab, LoanPrepaymentTab, LoanPrepaymentsTab and LoanDataTab."
+    - "LoanScheduleTab, LoanProjectionTab (contractual vs real/plan), LoanPrepaymentTab (reduce_term default), LoanPrepaymentsTab and LoanDataTab."
     - "Dashboard loans KPI card."
   migration_needed: true
   rebuild_required:
@@ -198,6 +204,7 @@ pre_evaluation:
     - "Month-end date arithmetic for due dates and the 25% term threshold."
     - "BCRA API changes or outages: cached fallback and monthly idempotent refresh mitigate it."
     - "Very long terms (up to 360 installments) must not produce an unresponsive schedule query."
+    - "A pre-existing loan whose rows, paid count and balance do not reconcile falls back to a snapshot at the migration date with an explicit warning instead of an approximate reconstruction."
   open_questions:
     - question: "Are prepayment fees calculated the same for partial and total prepayments?"
       resolution: resolved
@@ -460,9 +467,9 @@ entities:
       - name: strategy
         type: string
         required: true
-        default: reduce_installment
-        description: Prepayment strategy; v1 supports only B.
-        constraints: [enum: reduce_installment]
+        default: reduce_term
+        description: Prepayment strategy; reduce_term shortens the term and reduce_installment keeps it.
+        constraints: [enum: reduce_installment, reduce_term]
       - name: notes
         type: string
         required: false
@@ -473,6 +480,62 @@ entities:
         type: datetime
         required: true
         description: Creation timestamp.
+    relationships:
+      - type: many-to-one
+        target: Loan
+        via: loan_id
+        ondelete: CASCADE
+
+  - name: LoanScheduleSnapshot
+    table: loan_schedule_snapshots
+    description: Immutable contractual schedule captured at the loan load date or at migration fallback.
+    fields:
+      - name: id
+        type: integer
+        required: true
+        description: Auto-increment primary key.
+        constraints: [primary_key]
+      - name: loan_id
+        type: integer
+        required: true
+        description: Parent loan.
+        constraints: [foreign_key: loans.id, indexed, ondelete: CASCADE]
+      - name: kind
+        type: string
+        required: true
+        default: contractual
+        description: Snapshot kind; v1 stores contractual.
+        constraints: [enum: contractual]
+      - name: source
+        type: string
+        required: true
+        description: Where the snapshot came from.
+        constraints: [enum: creation, reconstruction, migration]
+      - name: confidence
+        type: string
+        required: true
+        description: exact for new loans, reconstructed from load-date data, fallback when the data is inconsistent.
+        constraints: [enum: exact, reconstructed, fallback]
+      - name: as_of
+        type: date
+        required: true
+        description: Date the snapshot starts; the loan load date or the migration date for fallbacks.
+      - name: payload
+        type: json
+        required: true
+        description: Balance, TNA, term, dates and contractual installment rows, with decimals serialized as strings.
+      - name: warning
+        type: string
+        required: false
+        description: User-facing warning for a fallback snapshot.
+      - name: created_at
+        type: datetime
+        required: true
+        description: Creation timestamp.
+    constraints:
+      - "UNIQUE(loan_id, kind)"
+    indexes:
+      - columns: [loan_id]
     relationships:
       - type: many-to-one
         target: Loan
@@ -598,6 +661,32 @@ endpoints:
       - status: 404
         condition: Loan does not exist or is not visible to the user.
 
+  - method: GET
+    path: /loans/{loan_id}/projection
+    summary: Compare the contractual schedule with the real history and an optional monthly plan.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    query_params:
+      - name: monthly_extra
+        type: number
+        required: false
+        description: Extra capital advance applied at every future due date, in the loan unit. Defaults to 0.
+    response: LoanProjectionResponse
+    validation:
+      - "Visible to the owner and accepted family-group readers."
+      - "Contractual points come from the immutable snapshot; actual history replays paid capital and registered advances."
+      - "The plan starts at the next pending installment, applies the coupon and the extra advance as separate operations, and uses reduce_term."
+      - "The query never creates or modifies a prepayment, installment or loan balance."
+      - "UVA loans keep every balance and amount in UVAs."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan not found or not visible to the user.
+
   - method: POST
     path: /loans/{loan_id}/installments/{number}/pay
     summary: Mark one pending installment as paid.
@@ -653,7 +742,8 @@ endpoints:
     response: LoanPrepaymentPreview
     status: 200
     validation:
-      - "Uses the same amount, unit, date, fee and rule-B recalculation as the real creation."
+      - "Uses the same amount, unit, date, fee and strategy recalculation as the real creation."
+      - "reduce_term reports the new term, remaining installments, end date and term reduction; reduce_installment keeps the term."
       - "Visible to the loan owner and accepted family-group readers."
       - "Does not create a LoanPrepayment and does not modify the loan or its installments."
       - "Only an active loan can be previewed."
@@ -669,7 +759,7 @@ endpoints:
 
   - method: POST
     path: /loans/{loan_id}/prepayments
-    summary: Apply a partial or total prepayment with strategy B.
+    summary: Apply a partial or total prepayment with reduce_term or reduce_installment.
     auth: required
     path_params:
       - name: loan_id
@@ -682,9 +772,10 @@ endpoints:
       - "Only the owner can prepay."
       - "amount must be greater than zero and at most the remaining balance."
       - "For ARS loans unit must be ARS; for UVA loans ARS is converted using the current UVA value."
-      - "The amount is imputed 100% to capital; dates and installment count are preserved. The next coupon interest is prorated by the advance date, and the following amounts are recalculated."
+      - "The amount is imputed 100% to capital. The next coupon interest is prorated by the advance date."
+      - "reduce_term keeps the installment, removes full trailing installments and adjusts the final one; reduce_installment keeps the term and lowers future installments."
       - "If the remaining balance reaches zero, pending installments are canceled and the loan becomes paid_off."
-      - "The fee uses fee_rate unless the prepayment date reaches the exemption threshold."
+      - "The fee uses fee_rate and the original contractual term unless the prepayment date reaches the exemption threshold."
     errors:
       - status: 400
         condition: Invalid amount, wrong unit or loan not active.
@@ -789,12 +880,12 @@ business_rules:
     rationale: Keeps the paid history immutable and prevents double-counting a payment.
 
   - id: BR-10
-    rule: "Prepayment strategy B imputes 100% of the amount to capital, keeps the original due dates and installment count, and recalculates the pending installments. The next coupon's interest is prorated between the old balance before the advance date and the reduced balance after it, using the days in that coupon period. A coupon already due is left untouched and the reduction applies to the following coupons. If the balance reaches zero, pending installments are canceled and the loan becomes paid_off."
+    rule: "Historical reduce_installment advances impute 100% of the amount to capital, keep the original due dates and installment count, and recalculate the pending installments. The next coupon's interest is prorated between the old balance before the advance date and the reduced balance after it, using the days in that coupon period. A coupon already due is left untouched and the reduction applies to the following coupons."
     enforced_in: service
-    rationale: "It matches the chosen bank behavior: the user pays the same number of installments but a lower amount, and the next coupon only loses the interest corresponding to the days after the capital advance."
+    rationale: "Advances registered before reduce_term existed must keep telling the same story; the projection must not invent a shorter term for them."
 
   - id: BR-11
-    rule: "The prepayment fee is amount_ars * fee_rate, with fee_rate configurable per loan and default 0.0363 (3% + IVA). It is exempt when the prepayment date is on or after max(start_date + ceil(term_total * 0.25) months, start_date + 180 days). V1 applies the same rule to partial and total prepayments."
+    rule: "The prepayment fee is amount_ars * fee_rate, with fee_rate configurable per loan and default 0.0363 (3% + IVA). It is exempt when the prepayment date is on or after max(start_date + ceil(contract_term_total * 0.25) months, start_date + 180 days), where contract_term_total is the original term stored in the snapshot and does not shrink after reduce_term advances. The same rule applies to partial and total prepayments."
     enforced_in: service
     rationale: Reproduces the common Argentine mortgage rule; the 25%/180-day simplification covers the banks in scope and can be refined per entity later.
 
@@ -822,6 +913,21 @@ business_rules:
     rule: "Loans never create Expense, Income or budget records, never import statements, never model variable rates or refinancing, and never send due-date notifications."
     enforced_in: service + frontend
     rationale: Keeps v1 bounded and avoids coupling to features whose lifecycle is independent.
+
+  - id: BR-17
+    rule: "reduce_term imputes 100% of the advance to capital, keeps the current installment amount as the anchor, prorates the next coupon interest by the advance date, and rebuilds the remaining coupons. When the reduced balance no longer needs a coupon, trailing installments are removed; otherwise the final coupon is adjusted downward. A coupon already due is left untouched and the reduction applies from the following month. The loan's term_total becomes the last active installment number."
+    enforced_in: service
+    rationale: "The user keeps paying the same coupon and the debt ends earlier, which is the behavior the projection must show for a monthly double payment."
+
+  - id: BR-18
+    rule: "The contractual line comes from the immutable snapshot taken at the loan load date. The actual line starts at the same load balance, replays registered paid capital and advances, and then follows the current schedule. The optional monthly plan adds a separate capital advance at every future due date, starting at the next pending installment; it never merges the coupon and the advance and never persists a prepayment. UVA loans keep the whole chart in UVAs."
+    enforced_in: service + frontend
+    rationale: "Shows a real contract-to-actual comparison without fabricated cancellations; term reductions appear only when reduce_term actually removes installments."
+
+  - id: BR-19
+    rule: "New loans store an exact contractual snapshot at creation. Existing loans are reconstructed from the load date using current_balance + paid capital after load + registered advances, and are validated against principal (when load-paid = 0) and the row count. An inconsistent loan gets a fallback snapshot at the migration date with confidence=fallback and a warning."
+    enforced_in: service + migration
+    rationale: "The app may not have enough history for every old loan; fallback is explicit instead of an approximation presented as fact."
 
 # === UI ===
 frontend:
@@ -852,9 +958,9 @@ frontend:
     - name: LoanScheduleTab
       description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states. The range label uses the actual first and last visible installment numbers. Each existing row has a detail dialog with the coupon breakdown and, for paid rows, the payment date, paid amount and ARS equivalent."
     - name: LoanProjectionTab
-      description: "Date-based SVG chart of the real schedule from the loan load date versus a one-time capital-advance scenario calculated by the backend preview. Removes the recurring monthly-extra slider and shows next-coupon, interest, balance and end-date metrics."
+      description: "Date-based SVG chart with the contractual schedule from the loan load date, the real history, and a dashed future plan. A separate monthly extra capital input starts at the next pending installment and uses reduce_term; cards show the contractual/real end dates, installments saved, remaining interest and any fallback warning."
     - name: LoanPrepaymentTab
-      description: "Adelanto de capital simulator in ARS or UVA, with an explicit advance date, strategy B, fee or exemption, current/new next-coupon total, interest and capital, resulting installment, total to disburse and confirmation."
+      description: "Adelanto de capital simulator in ARS or UVA, with an explicit advance date, reduce_term (default) or reduce_installment strategy, fee or exemption, current/new next-coupon total, interest and capital, resulting term or installment, total to disburse and confirmation."
     - name: LoanPrepaymentsTab
       description: "History of capital advances for the selected loan, with effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy and a detail dialog."
     - name: LoanDataTab
@@ -878,10 +984,14 @@ frontend:
       result: "Amounts are shown in UVAs; the UVA reference is visible; ARS estimates appear only for the next 5 pending installments and a missing UVA shows an explicit empty state."
     - action: "User opens the Adelantos tab."
       result: "The tab lists the registered capital advances or shows an empty state with a register action; selecting one opens its date, amount, ARS equivalent, fee, total and notes."
-    - action: "User calculates a projection scenario."
-      result: "The baseline is the real schedule from the loan load date; the scenario uses the backend preview for a one-time advance with amount and date. No monthly-extra slider is shown."
+    - action: "User opens the Proyección tab."
+      result: "The chart shows the contractual line and the real line from the loan load date. With no advances and no plan, both lines overlap. The plan control is separate from the coupon and starts at the next pending installment."
+    - action: "User sets the monthly extra equal to the coupon."
+      result: "The chart adds a separate monthly capital advance, shortens the dashed plan line, and shows the earlier end date and installments saved. The plan is not persisted."
+    - action: "User opens a loan with a fallback snapshot."
+      result: "A warning explains that the contractual line starts at the migration date because the previous history could not be reconstructed."
     - action: "User simulates an adelanto de capital."
-      result: "The simulator accepts a dd/mm/yyyy advance date, shows the fee or its exemption, the current and new next-coupon total/interest/capital with the prorated interest, and the total to disburse before confirmation."
+      result: "The simulator accepts a dd/mm/yyyy advance date, defaults to reduce_term, shows the resulting term or lower installment, the fee or its exemption, the current and new next-coupon total/interest/capital with the prorated interest, and the total to disburse before confirmation."
     - action: "User opens the detail of an existing paid coupon."
       result: "A dialog shows the coupon breakdown and the payment date, paid amount and ARS equivalent for UVA. Coupons paid before loading the loan are represented only by the paid count."
     - action: "User confirms a payment, prepayment or cancellation."
@@ -921,6 +1031,15 @@ migrations:
     idempotent: false
     run_before: []
     tables_affected: [loans, loan_installments, loan_prepayments, uva_rates]
+  - script: 000000000009_loan_schedule_snapshots.py
+    description: >
+      Alembic migration creating loan_schedule_snapshots and backfilling every
+      existing loan. Consistent loans are reconstructed from the load date;
+      inconsistent ones get a fallback snapshot at the migration date with a
+      warning. Downgrade drops the table.
+    idempotent: false
+    run_before: []
+    tables_affected: [loan_schedule_snapshots]
 
 # === TESTS ===
 tests:
@@ -1134,6 +1253,69 @@ tests:
     when: "The user opens the Adelantos tab and then Ver detalle."
     then: "The list shows date, amount, ARS equivalent for UVA, fee and strategy; the dialog shows the total disbursed and notes. With no advances, an empty state offers registration."
     priority: high
+  - id: T-31
+    scenario: New loans store an exact contractual snapshot.
+    type: integration
+    given: An authenticated user creating a 36-installment loan.
+    when: "POST /loans succeeds."
+    then: "A contractual snapshot with source=creation, confidence=exact and 36 rows is stored and contract_term_total equals 36."
+    priority: high
+  - id: T-32
+    scenario: reduce_term keeps the coupon and removes full installments.
+    type: integration
+    given: A 1000000 ARS loan in 36 installments with a known TNA.
+    when: "A 300000 reduce_term advance is registered."
+    then: "current_balance drops to 700000, term_total decreases, the active coupons still amortize the new balance, the first coupon keeps its amount and the last one is adjusted downward."
+    priority: high
+  - id: T-33
+    scenario: reduce_term prorates the next coupon and keeps a due coupon untouched.
+    type: integration
+    given: A loan with the next coupon due on 2026-01-10.
+    when: "The advance is registered on 2025-12-31 and another on the due date."
+    then: "The first case prorates interest by days; the second keeps the due coupon amount, capital and interest and reduces the following coupons."
+    priority: high
+  - id: T-34
+    scenario: Historical reduce_installment advances keep the term.
+    type: integration
+    given: A loan with a registered reduce_installment advance.
+    when: "The projection is requested."
+    then: "The actual line ends on the contractual date and the remaining count matches; only the remaining interest is lower."
+    priority: high
+  - id: T-35
+    scenario: Projection with no advances shows two identical lines.
+    type: integration
+    given: A loan with no advances and no monthly plan.
+    when: "GET /loans/{loan_id}/projection."
+    then: "Contractual and actual points, end date, remaining count and remaining interest match, so the lines overlap."
+    priority: high
+  - id: T-36
+    scenario: Monthly double payment shortens the loan.
+    type: integration
+    given: A 1000000 loan in 36 installments.
+    when: "The projection is requested with monthly_extra equal to the current coupon."
+    then: "The plan ends earlier, pays fewer installments, costs less remaining interest and reaches balance zero without persisting any advance."
+    priority: high
+  - id: T-37
+    scenario: Existing loans reconstruct from load-date data or fall back with a warning.
+    type: integration
+    given: One consistent pre-migration loan and one with a balance that does not reconcile.
+    when: "The migration backfill runs."
+    then: "The consistent loan gets source=reconstruction with its load balance and paid count; the inconsistent one gets source=migration, confidence=fallback and a warning."
+    priority: high
+  - id: T-38
+    scenario: Projection endpoint keeps group visibility and UVA units.
+    type: integration
+    given: A group member reading a UVA loan and an unrelated user.
+    when: "GET /loans/{loan_id}/projection."
+    then: "The group member gets 200 with balances in UVAs; the unrelated user gets 404."
+    priority: high
+  - id: T-39
+    scenario: Frontend projection draws contractual, real and plan segments.
+    type: unit
+    given: A projection response with no advances and another with a monthly extra.
+    when: "The Proyección tab renders."
+    then: "The no-advance case shows overlapping contractual and real lines; applying a monthly extra calls the endpoint with monthly_extra, renders a dashed plan and shows an earlier end date and installments saved. A fallback snapshot shows its warning."
+    priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
 documentation:
@@ -1173,3 +1355,6 @@ changelog:
   - date: 2026-12-10
     version: "1.1.6"
     change: "Add the capital-advance history tab and list endpoint, add a non-persisting backend preview endpoint, and replace the synthetic monthly-extra projection with the real schedule from the loan load date versus a one-time advance scenario."
+  - date: 2026-12-10
+    version: "1.2.0"
+    change: "Add contractual snapshot storage and migration backfill, reduce_term as the default advance strategy, and a two-line projection comparing the contract with real history plus a separate monthly capital plan. Historical reduce_installment advances keep their behavior; inconsistent old loans fall back to the migration date with a warning."

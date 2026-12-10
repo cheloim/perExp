@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 LoanType = Literal["hipotecario", "prendario", "personal"]
 LoanUnit = Literal["ARS", "UVA"]
 LoanStatus = Literal["active", "paid_off", "canceled"]
-PrepaymentStrategy = Literal["reduce_installment"]
+PrepaymentStrategy = Literal["reduce_installment", "reduce_term"]
 
 TNA_TEA_TOLERANCE = Decimal("0.05")
 
@@ -138,7 +138,7 @@ class LoanPrepaymentCreate(BaseModel):
     amount: Decimal = Field(gt=0)
     unit: LoanUnit = "ARS"
     date: dt.date = Field(default_factory=dt.date.today)
-    strategy: PrepaymentStrategy = "reduce_installment"
+    strategy: PrepaymentStrategy = "reduce_term"
     notes: str = ""
 
 
@@ -177,6 +177,7 @@ class LoanResponse(BaseModel):
     tna: float
     tea: float
     term_total: int
+    contract_term_total: int
     paid_installments: int
     remaining_installments: int
     start_date: dt.date
@@ -222,8 +223,60 @@ class LoanPrepaymentPreviewResponse(BaseModel):
     amount_ars: float | None
     fee: float
     unit: str
+    strategy: str
     new_balance: float
+    new_term_total: int
+    remaining_installments: int
+    end_date: dt.date | None
+    term_reduction: int
     installments: list[LoanInstallmentResponse]
+
+
+class LoanProjectionPoint(BaseModel):
+    date: dt.date
+    balance: float
+    installment: int | None = None
+
+
+class LoanProjectionSeries(BaseModel):
+    points: list[LoanProjectionPoint]
+    end_date: dt.date | None
+    payment: float
+    total_interest: float
+    remaining_interest: float
+    remaining_installments: int
+    final_installment_amount: float | None
+
+
+class LoanProjectionActual(BaseModel):
+    history: list[LoanProjectionPoint]
+    plan: list[LoanProjectionPoint]
+    end_date: dt.date | None
+    payment: float
+    total_interest: float
+    remaining_interest: float
+    remaining_installments: int
+    final_installment_amount: float | None
+    warning: str | None = None
+
+
+class LoanProjectionSnapshotInfo(BaseModel):
+    kind: str
+    source: str
+    confidence: str
+    as_of: dt.date
+    warning: str | None = None
+
+
+class LoanProjectionResponse(BaseModel):
+    loan_id: int
+    unit: str
+    uva_value: float | None
+    uva_date: dt.date | None
+    monthly_extra: float
+    snapshot: LoanProjectionSnapshotInfo
+    contractual: LoanProjectionSeries
+    actual: LoanProjectionActual
 
 
 class UvaRateResponse(BaseModel):

@@ -85,6 +85,7 @@ OPTIONAL_TABLES = (
     "loans",
     "loan_installments",
     "loan_prepayments",
+    "loan_schedule_snapshots",
     "uva_rates",
 )
 
@@ -116,6 +117,7 @@ PROCESS_ORDER = (
     "loans",
     "loan_installments",
     "loan_prepayments",
+    "loan_schedule_snapshots",
     "uva_rates",
     "scheduled_expenses",
     "recurring_expenses",
@@ -390,6 +392,17 @@ RULES: dict[str, dict[str, Rule]] = {
         ),
         "notes": _const(""),
     },
+    "loan_schedule_snapshots": _keep(
+        "id",
+        "loan_id",
+        "kind",
+        "source",
+        "confidence",
+        "as_of",
+        "payload",
+        "warning",
+        "created_at",
+    ),
     "uva_rates": _keep(
         "id",
         "date",

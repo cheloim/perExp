@@ -38,4 +38,5 @@ export type LoanPrepaymentStrategy =
 
 export const LoanPrepaymentStrategy = {
   reduce_installment: "reduce_installment",
+  reduce_term: "reduce_term",
 } as const;

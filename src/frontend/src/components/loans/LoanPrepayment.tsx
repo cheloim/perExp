@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Loan, LoanInstallment, LoanPrepaymentCreate } from "../../types/loans";
+import type {
+  Loan,
+  LoanInstallment,
+  LoanPrepaymentCreate,
+  LoanPrepaymentStrategy,
+} from "../../types/loans";
 import DateInput from "../ui/DateInput";
 import Field from "../ui/Field";
 import {
@@ -50,11 +55,13 @@ export default function LoanPrepayment({
   const [simUnit, setSimUnit] = useState<"ARS" | "UVA">("ARS");
   const [amount, setAmount] = useState(Math.max(1, Math.round(defaultArs)));
   const [prepaymentDate, setPrepaymentDate] = useState(todayISO);
+  const [strategy, setStrategy] = useState<LoanPrepaymentStrategy>("reduce_term");
 
   useEffect(() => {
     setSimUnit("ARS");
     setAmount(Math.max(1, Math.round(defaultArs)));
     setPrepaymentDate(todayISO);
+    setStrategy("reduce_term");
   }, [loan.id, todayISO]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const maxAmount = useMemo(() => {
@@ -76,6 +83,7 @@ export default function LoanPrepayment({
     prepaymentDate,
     nextInstallment,
     futureInterest,
+    strategy,
   );
   const newBalance = projection.newBalance;
   const canceled = projection.canceled;
@@ -167,6 +175,41 @@ export default function LoanPrepayment({
               : `Equivale a ${formatMoneyArs(amountInLoanUnit)}`}
           </p>
 
+          <div className="mt-4">
+            <p className="mb-1 text-sm font-medium text-[var(--text-primary)]">Estrategia</p>
+            <div
+              role="group"
+              aria-label="Estrategia del adelanto"
+              className="inline-flex rounded-lg border border-[var(--border-color)] bg-[var(--color-base-alt)] p-0.5"
+            >
+              {(
+                [
+                  ["reduce_term", "Reducir plazo"],
+                  ["reduce_installment", "Reducir cuota"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={strategy === value}
+                  onClick={() => setStrategy(value)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${FOCUS_RING} ${
+                    strategy === value
+                      ? "bg-[var(--color-surface)] text-[var(--text-primary)] shadow-sm"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              {strategy === "reduce_term"
+                ? "Mantenés la cuota y el crédito termina antes. Si el adelanto elimina cuotas enteras, se quitan del cronograma."
+                : "Mantenés el plazo y baja el valor de las cuotas futuras."}
+            </p>
+          </div>
+
           <div className="mt-4 max-w-xs">
             <Field
               label="Fecha del adelanto"
@@ -209,8 +252,11 @@ export default function LoanPrepayment({
           </div>
 
           <p className="mt-3 text-xs text-[var(--text-tertiary)]">
-            Se imputa 100% a capital. La comisión se estima según contrato. El plazo no cambia: baja
-            la cuota. Si la cuota calculada llega a 0, se eliminan las cuotas restantes.
+            Se imputa 100% a capital. La comisión se estima según contrato.{" "}
+            {strategy === "reduce_term"
+              ? "Se mantiene la cuota y se acorta el plazo; la última cuota se ajusta si hace falta."
+              : "Se mantiene el plazo y baja la cuota."}{" "}
+            Si el saldo llega a 0, se cancelan las cuotas restantes.
           </p>
           <p className="mt-2 text-xs text-[var(--text-secondary)]">
             {feeInfo.exempt
@@ -226,17 +272,25 @@ export default function LoanPrepayment({
         <div aria-live="polite" className="rounded-xl border border-[var(--border-color)] p-4">
           <div className="flex flex-wrap gap-1.5">
             <span className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-primary-strong)]">
-              {canceled ? "Cancelación total" : "Mantenés el plazo"}
+              {canceled
+                ? "Cancelación total"
+                : strategy === "reduce_term"
+                  ? "Reducir plazo"
+                  : "Mantenés el plazo"}
             </span>
             <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
               {canceled
                 ? "Crédito cancelado"
-                : lowersNextCoupon
-                  ? "Cuota más baja"
-                  : "Siguientes más bajas"}
+                : strategy === "reduce_term"
+                  ? projection.termReduction > 0
+                    ? `${projection.termReduction} cuotas menos`
+                    : "Última cuota ajustada"
+                  : lowersNextCoupon
+                    ? "Cuota más baja"
+                    : "Siguientes más bajas"}
             </span>
             <span className="rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
-              {canceled ? "0 cuotas" : `${loan.remaining_installments} cuotas`}
+              {canceled ? "0 cuotas" : `${projection.newRemainingInstallments} cuotas`}
             </span>
           </div>
 
@@ -267,7 +321,11 @@ export default function LoanPrepayment({
               <p className="text-xs text-[var(--text-secondary)]">
                 {isUvaLoan && uvaValue
                   ? `${formatMoneyArs(newPayment * uvaValue)} estimado`
-                  : "Misma fecha de fin"}
+                  : strategy === "reduce_term"
+                    ? projection.termReduction > 0
+                      ? `Fin ${formatDateShort(projection.newEndDate)}`
+                      : "Cuota mantenida"
+                    : "Misma fecha de fin"}
               </p>
             </div>
           </div>
@@ -334,8 +392,18 @@ export default function LoanPrepayment({
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             <MiniStat
               label="Plazo"
-              value={canceled ? "0 cuotas" : `${loan.remaining_installments} cuotas`}
-              detail={canceled ? "crédito cancelado" : "sin cambios"}
+              value={canceled ? "0 cuotas" : `${projection.newRemainingInstallments} cuotas`}
+              detail={
+                canceled
+                  ? "crédito cancelado"
+                  : strategy === "reduce_term"
+                    ? projection.termReduction > 0
+                      ? `-${projection.termReduction} cuotas · ${formatDateShort(
+                          projection.newEndDate,
+                        )}`
+                      : `fin ${formatDateShort(projection.newEndDate)}`
+                    : "sin cambios"
+              }
             />
             <MiniStat
               label="Saldo después"
@@ -423,7 +491,7 @@ export default function LoanPrepayment({
               amount: clampedAmount,
               unit: simUnit,
               date: prepaymentDate,
-              strategy: "reduce_installment",
+              strategy,
             }).catch(() => {
               /* The page renders the request error below. */
             });
@@ -441,10 +509,14 @@ export default function LoanPrepayment({
           ⓘ
         </span>
         <p>
-          <strong className="text-[var(--text-primary)]">Regla B:</strong> mantenés el plazo y baja
-          la cuota. {isUvaLoan ? "En UVA, baja la cantidad de UVAs por cuota. " : ""}
-          Cuando la cuota calculada llega a 0, se eliminan las cuotas restantes y el crédito queda
-          cancelado.
+          <strong className="text-[var(--text-primary)]">
+            {strategy === "reduce_term" ? "Reducir plazo:" : "Reducir cuota:"}
+          </strong>{" "}
+          {strategy === "reduce_term"
+            ? "mantenés la cuota y el crédito termina antes. Si el adelanto elimina cuotas enteras, se quitan del cronograma y la última se ajusta."
+            : "mantenés el plazo y baja la cuota."}{" "}
+          {isUvaLoan ? "En UVA, el cálculo se hace en UVAs. " : ""}
+          Cuando el saldo llega a 0, se cancelan las cuotas restantes.
         </p>
       </div>
     </div>

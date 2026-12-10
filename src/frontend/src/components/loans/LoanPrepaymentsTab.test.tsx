@@ -46,6 +46,25 @@ describe("LoanPrepaymentsTab", () => {
     expect(within(dialog).getByText("Reducir cuota")).toBeInTheDocument();
   });
 
+  it("labels a reduce-term advance", () => {
+    render(
+      <LoanPrepaymentsTab
+        loan={makeLoan()}
+        prepayments={[makePrepayment({ strategy: "reduce_term" })]}
+        isLoading={false}
+        isError={false}
+        onRetry={vi.fn()}
+        onRegister={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver detalle del adelanto del 05/01/2026" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Adelanto del 05/01/2026" });
+    expect(within(dialog).getByText("Reducir plazo")).toBeInTheDocument();
+  });
+
   it("shows the empty state and opens the register action", () => {
     const onRegister = vi.fn();
     render(

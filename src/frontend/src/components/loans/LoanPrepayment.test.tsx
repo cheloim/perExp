@@ -39,6 +39,7 @@ describe("LoanPrepayment", () => {
     expect(screen.getByText(/Comisión 3% \+ IVA/)).toBeInTheDocument();
     expect(screen.queryByText("Exenta")).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Reducir cuota" }));
     const amount = screen.getByLabelText("Monto a adelantar");
     fireEvent.change(amount, { target: { value: "1000000" } });
 
@@ -99,7 +100,53 @@ describe("LoanPrepayment", () => {
         amount: 1_000_000,
         unit: "ARS",
         date: "2026-11-30",
-        strategy: "reduce_installment",
+        strategy: "reduce_term",
+      }),
+    );
+  });
+
+  it("defaults to reduce_term and sends the shorter-term strategy", async () => {
+    const payment = frenchPayment(1_000_000, 50, 36);
+    const loan = makeLoan({
+      principal: 1_000_000,
+      current_balance: 1_000_000,
+      payment,
+      term_total: 36,
+      contract_term_total: 36,
+      paid_installments: 0,
+      remaining_installments: 36,
+      next_due_date: "2027-01-10",
+    });
+    const nextInstallment = { ...makeInstallments(loan, 1)[0], due_date: loan.next_due_date };
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <LoanPrepayment
+        loan={loan}
+        futureInterest={3_000_000}
+        nextInstallment={nextInstallment}
+        onConfirm={onConfirm}
+        isPending={false}
+        todayISO="2026-12-10"
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Reducir plazo" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.change(screen.getByLabelText("Monto a adelantar"), {
+      target: { value: "300000" },
+    });
+
+    expect(screen.getAllByText(/\d+ cuotas menos/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar adelanto" }));
+
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenCalledWith({
+        amount: 300_000,
+        unit: "ARS",
+        date: "2026-12-10",
+        strategy: "reduce_term",
       }),
     );
   });
