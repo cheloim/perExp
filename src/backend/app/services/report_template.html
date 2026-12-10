@@ -770,13 +770,13 @@
           <tbody>
             {% for b in budgets %}
             <tr
-              class="{% if b.percentage_raw is defined %}{% if b.percentage_raw >= 100 %}row-exceeded{% elif b.percentage_raw >= 80 %}row-warning{% endif %}{% endif %}"
+              class="{% if b.percentage >= 100 %}row-exceeded{% elif b.percentage >= 80 %}row-warning{% endif %}"
             >
               <td>{{ b.category_name }}</td>
               <td>{{ b.budget_amount }}</td>
               <td>{{ b.spent }}</td>
               <td
-                style="font-weight: 700; color: {% if b.percentage_raw >= 100 %}#ed333b{% elif b.percentage_raw >= 80 %}#ff7800{% else %}#33d17a{% endif %};"
+                style="font-weight: 700; color: {% if b.percentage >= 100 %}#ed333b{% elif b.percentage >= 80 %}#ff7800{% else %}#33d17a{% endif %};"
               >
                 {{ b.percentage }}%
               </td>
@@ -824,7 +824,7 @@
           <div>
             <span>{{ ev.spent }} / {{ ev.total_amount }}</span>
             <span
-              style="margin-left: 12px; font-weight: 700; color: {% if ev.remaining_raw <= 0 %}#ed333b{% elif ev.remaining_raw < ev.total_amount_raw * 0.2 %}#ff7800{% else %}#33d17a{% endif %};"
+              style="margin-left: 12px; font-weight: 700; color: {% if ev.remaining <= 0 %}#ed333b{% elif ev.remaining < ev.total_amount_raw * 0.2 %}#ff7800{% else %}#33d17a{% endif %};"
             >
               {{ ev.remaining }} restante
             </span>
