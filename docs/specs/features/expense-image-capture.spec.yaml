@@ -5,7 +5,7 @@ version: "1.0"
 status: implemented
 owner: full-stack
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-09
 github_issue: 499
 
 description: >
@@ -26,6 +26,9 @@ requirements:
     - id: FR-4
       requirement: Return a draft only; saving requires an explicit user action
       priority: must
+    - id: FR-5
+      requirement: Preselect an existing payment method when the draft card hint matches exactly one; leave it unselected when the hint is ambiguous or unmatched
+      priority: must
   non_functional:
     - id: NFR-1
       requirement: Accept JPEG, PNG, and WebP up to 8 MB, 20 megapixels, and 1600 pixels per side; reject HEIC in v1
@@ -41,7 +44,7 @@ pre_evaluation:
   api_changes:
     - POST /capture/expense-image (authenticated multipart upload)
   ui_changes:
-    - Receipt scan action, rejection banner, and expense form prefill
+    - Receipt scan action, rejection banner, expense form prefill, and payment-method preselection from the card hint
   migration_needed: false
   risks:
     - A visible account balance could be mistaken for a transaction amount
@@ -96,6 +99,9 @@ tests:
   - name: Balance-only content is rejected
     type: unit
     expected: An account balance or limit is never returned as an expense amount.
+  - name: Card hint preselects one payment method
+    type: unit
+    expected: The draft card hint selects the matching payment tag when exactly one exists and leaves the selection empty when the hint is ambiguous or unmatched.
 
 documentation:
   - type: api

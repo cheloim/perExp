@@ -115,6 +115,7 @@ from app.telegram.parsing import (
     _match_cuenta_tag_from_text,
     _parse_bank_notification,
     _parse_expense,
+    _resolve_payment_method,
     _strip_accents,
     _strip_payment_prefix,
 )
@@ -252,6 +253,7 @@ __all__ = [
     "_process_text_expense",
     "_quick_saved_text",
     "_reply_html",
+    "_resolve_payment_method",
     "_run_bot",
     "_save_expense",
     "_save_expense_from_context",

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCategories,
@@ -14,6 +14,7 @@ import Dialog from "./ui/Dialog";
 import Field from "./ui/Field";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { formatMoney } from "../utils/format";
+import { matchPaymentTag } from "../utils/paymentMethod";
 
 // Helper function to get today's date in DD-MM-YYYY format
 export function todayDDMMYYYY() {
@@ -67,7 +68,7 @@ export function ExpenseModal({
     queryKey: ["categories"],
     queryFn: getCategories,
   });
-  const { data: tags = [] } = useQuery({
+  const { data: tags = [], isSuccess: tagsLoaded } = useQuery({
     queryKey: ["tags"],
     queryFn: getTags,
   });
@@ -107,11 +108,14 @@ export function ExpenseModal({
   });
   const formRef = useRef(form);
   const closeGuardRef = useRef<() => void>(onClose);
-  const updateForm = (updater: ExpenseCreate | ((current: ExpenseCreate) => ExpenseCreate)) => {
-    const nextForm = typeof updater === "function" ? updater(formRef.current) : updater;
-    formRef.current = nextForm;
-    setForm(nextForm);
-  };
+  const updateForm = useCallback(
+    (updater: ExpenseCreate | ((current: ExpenseCreate) => ExpenseCreate)) => {
+      const nextForm = typeof updater === "function" ? updater(formRef.current) : updater;
+      formRef.current = nextForm;
+      setForm(nextForm);
+    },
+    [],
+  );
 
   const [cuotasEnabled, setCuotasEnabled] = useState(
     isInstallmentsOnly || !!(initial?.installment_total && initial.installment_total > 1),
@@ -144,6 +148,7 @@ export function ExpenseModal({
   const previewUrlRef = useRef<string | null>(null);
   const scanIdRef = useRef(0);
   const imageAbortControllerRef = useRef<AbortController | null>(null);
+  const paymentPreselectRef = useRef<ExpenseImageDraft | null>(null);
 
   const isEditing = !!initial;
   const isQueueActive = drafts.length > 1;
@@ -176,6 +181,8 @@ export function ExpenseModal({
       date,
       currency: draft.currency,
       category_id: null,
+      card_id: null,
+      account_id: null,
     }));
     setAiSuggested(false);
     const inferredKind =
@@ -209,6 +216,26 @@ export function ExpenseModal({
     setConfirmReplace(false);
     setSubmitError("");
   };
+
+  useEffect(() => {
+    if (!imageDraft || !tagsLoaded || confirmReplace) return;
+    if (paymentPreselectRef.current === imageDraft) return;
+    paymentPreselectRef.current = imageDraft;
+
+    const cuentaIds = new Set(
+      tags.filter((tag) => tag.group_name === "cuenta").map((tag) => tag.id),
+    );
+    const matched = matchPaymentTag(imageDraft.card_hint, tags);
+    updateForm((current) => ({
+      ...current,
+      card_id: null,
+      account_id: null,
+      tag_ids: [
+        ...(current.tag_ids ?? []).filter((id) => !cuentaIds.has(id)),
+        ...(matched ? [matched.id] : []),
+      ],
+    }));
+  }, [imageDraft, tags, tagsLoaded, confirmReplace, updateForm]);
 
   const applyQueueDraft = (index: number) => {
     const draft = drafts[index];
@@ -349,7 +376,7 @@ export function ExpenseModal({
         installment_total: prev.installment_total ?? 12,
       }));
     }
-  }, [isInstallmentsOnly, form.installment_group_id]);
+  }, [isInstallmentsOnly, form.installment_group_id, updateForm]);
 
   const installmentTotal = form.installment_total ?? 0;
   const installmentNumber = form.installment_number ?? 1;
@@ -822,6 +849,7 @@ export function ExpenseModal({
                   <button
                     key={tag.id}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleTag(tag.id)}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium transition ${
                       selected

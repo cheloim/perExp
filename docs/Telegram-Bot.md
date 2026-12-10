@@ -85,6 +85,11 @@ WAITING_CONFIRM → handle_confirm:
   extrae todos los consumos completados que encuentre: un ticket con varios ítems sigue
   siendo un gasto, pero una pantalla o resumen con varios movimientos genera varios
   gastos. Si hay más de uno, muestra un resumen con **Deshacer todo**.
+- **Medio de pago en la imagen:** si el comprobante muestra la tarjeta o cuenta
+  (“Visa Galicia”, “Mastercard Santander”), el bot la busca entre tus tarjetas y
+  etiquetas de cuenta. Si hay una sola coincidencia, el gasto queda asociado; si hay
+  varias o ninguna, no adivina y podés elegirla después. El número de tarjeta y los
+  últimos 4 dígitos nunca se guardan ni se muestran.
 - **Cuotas:** si el mensaje, la notificación o la imagen dicen “cuota 3 de 12” o
   “12 cuotas de $100.000”, el bot registra la cuota actual y programa las futuras. Si la
   compra dice “$1.200.000 en 12 cuotas”, divide el total.
