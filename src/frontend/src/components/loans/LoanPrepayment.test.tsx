@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import LoanPrepayment from "./LoanPrepayment";
-import { makeLoan, makeUvaLoan } from "./loanFixtures";
-import { formatLoanAmount, frenchPayment } from "./loanMath";
+import { makeInstallments, makeLoan, makeUvaLoan } from "./loanFixtures";
+import { formatLoanAmount, frenchPayment, simulatePrepayment } from "./loanMath";
 
 describe("LoanPrepayment", () => {
   it("shows the fee as exempt after the larger of 25% of the term and 180 days", () => {
@@ -53,6 +53,52 @@ describe("LoanPrepayment", () => {
         amount: 1_000_000,
         unit: "ARS",
         date: "2026-12-07",
+        strategy: "reduce_installment",
+      }),
+    );
+  });
+
+  it("sends the selected date and shows the prorated next coupon", async () => {
+    const loan = makeLoan({ start_date: "2026-11-01" });
+    const nextInstallment = { ...makeInstallments(loan, 1)[0], due_date: loan.next_due_date };
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <LoanPrepayment
+        loan={loan}
+        futureInterest={3_000_000}
+        nextInstallment={nextInstallment}
+        onConfirm={onConfirm}
+        isPending={false}
+        todayISO="2026-12-07"
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Monto a adelantar"), {
+      target: { value: "1000000" },
+    });
+
+    const initial = simulatePrepayment(loan, 1_000_000, "2026-12-07", nextInstallment, 3_000_000);
+    const breakdown = screen.getByLabelText("Detalle de la próxima cuota");
+    expect(
+      within(breakdown).getByText(formatLoanAmount(loan, initial.newInterest)),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Fecha del adelanto/), {
+      target: { value: "30/11/2026" },
+    });
+    const moved = simulatePrepayment(loan, 1_000_000, "2026-11-30", nextInstallment, 3_000_000);
+    expect(
+      within(breakdown).getByText(formatLoanAmount(loan, moved.newInterest)),
+    ).toBeInTheDocument();
+    expect(moved.newInterest).not.toBe(initial.newInterest);
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar adelanto" }));
+
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenCalledWith({
+        amount: 1_000_000,
+        unit: "ARS",
+        date: "2026-11-30",
         strategy: "reduce_installment",
       }),
     );

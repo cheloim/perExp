@@ -21,7 +21,7 @@ type TabKey = "schedule" | "projection" | "prepay" | "data";
 const TABS: { key: TabKey; label: string }[] = [
   { key: "schedule", label: "Cronograma" },
   { key: "projection", label: "Proyección" },
-  { key: "prepay", label: "Simular prepago" },
+  { key: "prepay", label: "Adelanto de capital" },
   { key: "data", label: "Datos del crédito" },
 ];
 
@@ -169,7 +169,7 @@ export default function LoanDetail({
               className={`gnome-btn-primary-strong text-sm disabled:opacity-50 ${FOCUS_RING}`}
             >
               <SymbolicIcon name="arrow-up-right" size={14} />
-              Simular prepago
+              Adelanto de capital
             </button>
           </div>
         </div>
@@ -317,6 +317,7 @@ export default function LoanDetail({
             <LoanPrepayment
               loan={loan}
               futureInterest={futureInterest}
+              nextInstallment={nextInstallment}
               onConfirm={onConfirmPrepayment}
               isPending={isPrepayPending}
               onBack={() => selectTab("schedule")}
@@ -425,7 +426,7 @@ function LoanData({
     ["Cuotas pagadas", String(loan.paid_installments)],
     ["Cuotas restantes", String(loan.remaining_installments)],
     ["Próximo vencimiento", formatDateNumeric(loan.next_due_date)],
-    ["Comisión de precancelación", formatPercent(loan.fee_rate * 100)],
+    ["Comisión por adelanto de capital", formatPercent(loan.fee_rate * 100)],
     ["Fuente UVA", isUva ? "BCRA · serie 7913" : "No aplica"],
     ["Estado", STATUS_LABEL[loan.status]],
   ];

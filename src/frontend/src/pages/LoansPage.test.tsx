@@ -77,6 +77,8 @@ describe("LoansPage query states", () => {
     expect(await screen.findByText("Deuda total")).toBeInTheDocument();
     expect(screen.getAllByText("Banco Galicia").length).toBeGreaterThan(0);
     expect(screen.getByRole("tab", { name: "Cronograma" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Adelanto de capital" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adelanto de capital" })).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("$ 500.000,00");
     expect(screen.getByText("4 / 24")).toBeInTheDocument();
     expect(screen.getByText("21 cuotas restantes")).toBeInTheDocument();

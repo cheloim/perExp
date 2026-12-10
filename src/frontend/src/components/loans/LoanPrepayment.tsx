@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Loan, LoanPrepaymentCreate } from "../../types/loans";
+import type { Loan, LoanInstallment, LoanPrepaymentCreate } from "../../types/loans";
+import DateInput from "../ui/DateInput";
+import Field from "../ui/Field";
 import {
   formatDateShort,
   formatLoanAmount,
   formatMoneyArs,
   formatPercent,
-  frenchPayment,
   localTodayISO,
   prepaymentFeeInfo,
-  remainingInterest,
+  simulatePrepayment,
 } from "./loanMath";
 
 interface LoanPrepaymentProps {
   loan: Loan;
   futureInterest: number;
+  nextInstallment?: LoanInstallment;
   onConfirm: (data: LoanPrepaymentCreate) => Promise<unknown>;
   isPending: boolean;
   error?: string | null;
@@ -25,14 +27,14 @@ const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary-strong)]";
 
 /**
- * Prepayment simulator for rule B: the term stays, the installment goes down.
- *
- * The fee estimate uses the same threshold as the backend (the later of 25% of
- * the term and 180 days). A UVA loan can be simulated in UVAs or in ARS.
+ * Adelanto de capital simulator for rule B: the term stays, the installment
+ * goes down. The next coupon is prorated between the old and new balance from
+ * the selected advance date. A UVA loan can be simulated in UVAs or in ARS.
  */
 export default function LoanPrepayment({
   loan,
   futureInterest,
+  nextInstallment,
   onConfirm,
   isPending,
   error = null,
@@ -47,11 +49,13 @@ export default function LoanPrepayment({
     : Math.min(500_000, loan.current_balance * 0.2);
   const [simUnit, setSimUnit] = useState<"ARS" | "UVA">("ARS");
   const [amount, setAmount] = useState(Math.max(1, Math.round(defaultArs)));
+  const [prepaymentDate, setPrepaymentDate] = useState(todayISO);
 
   useEffect(() => {
     setSimUnit("ARS");
     setAmount(Math.max(1, Math.round(defaultArs)));
-  }, [loan.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    setPrepaymentDate(todayISO);
+  }, [loan.id, todayISO]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const maxAmount = useMemo(() => {
     if (simUnit === "UVA") return Math.max(1, Math.round(loan.current_balance));
@@ -66,21 +70,26 @@ export default function LoanPrepayment({
       ? clampedAmount
       : clampedAmount / (uvaValue ?? 1)
     : clampedAmount;
-  const newBalance = Math.max(0, loan.current_balance - amountInLoanUnit);
-  const canceled = newBalance <= 0.01;
-  const newPayment = canceled
-    ? 0
-    : frenchPayment(newBalance, loan.tna, loan.remaining_installments);
-  const newInterest = canceled
-    ? 0
-    : remainingInterest(newBalance, loan.tna, loan.remaining_installments);
-  const savings = Math.max(0, futureInterest - newInterest);
-  const feeInfo = prepaymentFeeInfo(loan, amountInLoanUnit, uvaValue, todayISO);
+  const projection = simulatePrepayment(
+    loan,
+    amountInLoanUnit,
+    prepaymentDate,
+    nextInstallment,
+    futureInterest,
+  );
+  const newBalance = projection.newBalance;
+  const canceled = projection.canceled;
+  const newPayment = projection.newAmount;
+  const savings = projection.savings;
+  const lowersNextCoupon = projection.newAmount < projection.currentAmount - 0.01;
+  const invalidDate = !prepaymentDate;
+  const feeInfo = prepaymentFeeInfo(loan, amountInLoanUnit, uvaValue, prepaymentDate);
   const canSimulateUva = isUvaLoan && Boolean(uvaValue);
   const totalArs =
     feeInfo.amountArs != null && feeInfo.fee != null ? feeInfo.amountArs + feeInfo.fee : null;
   const invalid = !canceled && amountInLoanUnit > loan.current_balance + 0.01;
-  const canConfirm = clampedAmount > 0 && !invalid && feeInfo.fee != null && !isPending;
+  const canConfirm =
+    clampedAmount > 0 && !invalid && !invalidDate && feeInfo.fee != null && !isPending;
   const feeRateLabel =
     Math.abs(loan.fee_rate - 0.0363) < 0.00005 ? "3% + IVA" : formatPercent(loan.fee_rate * 100);
 
@@ -158,6 +167,23 @@ export default function LoanPrepayment({
               : `Equivale a ${formatMoneyArs(amountInLoanUnit)}`}
           </p>
 
+          <div className="mt-4 max-w-xs">
+            <Field
+              label="Fecha del adelanto"
+              help="Formato dd/mm/yyyy."
+              error={invalidDate ? "Ingresá la fecha del adelanto." : undefined}
+              required
+            >
+              <DateInput value={prepaymentDate} onChange={setPrepaymentDate} />
+            </Field>
+          </div>
+          {!invalidDate && projection.onOrAfterDueDate && (
+            <p className="mt-2 text-xs text-[var(--text-secondary)]">
+              El adelanto cae en o después del próximo vencimiento: esa cuota no se modifica y el
+              saldo reducido impacta las cuotas siguientes.
+            </p>
+          )}
+
           <input
             type="range"
             min={0}
@@ -203,7 +229,11 @@ export default function LoanPrepayment({
               {canceled ? "Cancelación total" : "Mantenés el plazo"}
             </span>
             <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
-              {canceled ? "Crédito cancelado" : "Cuota más baja"}
+              {canceled
+                ? "Crédito cancelado"
+                : lowersNextCoupon
+                  ? "Cuota más baja"
+                  : "Siguientes más bajas"}
             </span>
             <span className="rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
               {canceled ? "0 cuotas" : `${loan.remaining_installments} cuotas`}
@@ -213,14 +243,14 @@ export default function LoanPrepayment({
           <div className="mt-4 flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                Cuota actual
+                Próxima cuota
               </p>
               <p className="mt-1 text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                {formatLoanAmount(loan, loan.payment)}
+                {formatLoanAmount(loan, projection.currentAmount)}
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
                 {isUvaLoan && uvaValue
-                  ? `${formatMoneyArs(loan.payment * uvaValue)} estimado`
+                  ? `${formatMoneyArs(projection.currentAmount * uvaValue)} estimado`
                   : "Cuota fija"}
               </p>
             </div>
@@ -229,7 +259,7 @@ export default function LoanPrepayment({
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                Cuota nueva
+                Próxima cuota nueva
               </p>
               <p className="mt-1 text-sm font-bold text-[var(--color-success-text)] tabular-nums">
                 {formatLoanAmount(loan, newPayment)}
@@ -247,12 +277,12 @@ export default function LoanPrepayment({
               <span className="w-12 text-xs text-[var(--text-tertiary)]">Actual</span>
               <progress
                 className="loan-progress flex-1"
-                value={Math.max(loan.payment, 0.01)}
-                max={Math.max(loan.payment, 0.01)}
-                aria-label="Cuota actual"
+                value={Math.max(projection.currentAmount, 0.01)}
+                max={Math.max(projection.currentAmount, 0.01)}
+                aria-label="Próxima cuota"
               />
               <span className="w-24 text-right text-xs text-[var(--text-secondary)] tabular-nums">
-                {formatLoanAmount(loan, loan.payment)}
+                {formatLoanAmount(loan, projection.currentAmount)}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -260,14 +290,46 @@ export default function LoanPrepayment({
               <progress
                 className="loan-progress flex-1"
                 value={Math.max(newPayment, 0.01)}
-                max={Math.max(loan.payment, 0.01)}
-                aria-label="Cuota nueva"
+                max={Math.max(projection.currentAmount, 0.01)}
+                aria-label="Próxima cuota nueva"
               />
               <span className="w-24 text-right text-xs text-[var(--text-secondary)] tabular-nums">
                 {formatLoanAmount(loan, newPayment)}
               </span>
             </div>
           </div>
+
+          <dl
+            aria-label="Detalle de la próxima cuota"
+            className="mt-4 grid grid-cols-2 gap-2 text-xs"
+          >
+            <CouponMetric
+              label="Interés actual"
+              value={formatLoanAmount(loan, projection.currentInterest)}
+              detail={
+                isUvaLoan && uvaValue
+                  ? formatMoneyArs(projection.currentInterest * uvaValue)
+                  : undefined
+              }
+            />
+            <CouponMetric
+              label="Interés nuevo"
+              value={formatLoanAmount(loan, projection.newInterest)}
+              detail={
+                isUvaLoan && uvaValue
+                  ? formatMoneyArs(projection.newInterest * uvaValue)
+                  : undefined
+              }
+            />
+            <CouponMetric
+              label="Capital actual"
+              value={formatLoanAmount(loan, projection.currentCapital)}
+            />
+            <CouponMetric
+              label="Capital nuevo"
+              value={formatLoanAmount(loan, projection.newCapital)}
+            />
+          </dl>
 
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             <MiniStat
@@ -294,7 +356,7 @@ export default function LoanPrepayment({
           <div className="mt-4 space-y-2 border-t border-[var(--border-color)] pt-3 text-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[var(--text-primary)]">Comisión de precancelación</p>
+                <p className="text-[var(--text-primary)]">Comisión por adelanto de capital</p>
                 <p className="text-xs text-[var(--text-tertiary)]">
                   {feeInfo.exempt
                     ? `Exenta desde ${formatDateShort(feeInfo.exemptDate)}`
@@ -360,7 +422,7 @@ export default function LoanPrepayment({
             void onConfirm({
               amount: clampedAmount,
               unit: simUnit,
-              date: todayISO,
+              date: prepaymentDate,
               strategy: "reduce_installment",
             }).catch(() => {
               /* The page renders the request error below. */
@@ -395,6 +457,16 @@ function MiniStat({ label, value, detail }: { label: string; value: string; deta
       <p className="text-xs text-[var(--text-tertiary)]">{label}</p>
       <p className="mt-0.5 text-xs font-bold text-[var(--text-primary)] tabular-nums">{value}</p>
       <p className="text-xs text-[var(--text-secondary)]">{detail}</p>
+    </div>
+  );
+}
+
+function CouponMetric({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <div className="rounded-lg bg-[var(--color-base-alt)] px-2.5 py-2">
+      <dt className="text-xs text-[var(--text-tertiary)]">{label}</dt>
+      <dd className="mt-0.5 text-xs font-bold text-[var(--text-primary)] tabular-nums">{value}</dd>
+      {detail && <dd className="text-xs text-[var(--text-secondary)]">{detail}</dd>}
     </div>
   );
 }

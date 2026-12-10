@@ -45,6 +45,7 @@ export interface LoanInstallment {
   status: LoanInstallmentStatus;
   paid_at: string | null;
   paid_amount: number | null;
+  paid_amount_ars: number | null;
 }
 
 export interface LoanSchedule {

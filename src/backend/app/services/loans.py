@@ -296,6 +296,81 @@ def _recalculate_pending(loan: Loan, new_balance: Decimal) -> None:
     _apply_rows(pending, amortization_rows(new_balance, loan.tna, len(pending)))
 
 
+def _recalculate_after_prepayment(
+    loan: Loan,
+    old_balance: Decimal,
+    new_balance: Decimal,
+    prepayment_date: date,
+) -> None:
+    """Recalculate rule B, prorating the first coupon by the advance date.
+
+    The next coupon accrues interest on the old balance until the advance and
+    on the reduced balance after it. A coupon that is already due is left
+    untouched; the reduced balance then impacts the following coupons.
+    """
+    pending = _pending(loan)
+    if not pending or new_balance <= 0:
+        return
+
+    first = pending[0]
+    period_end = first.due_date
+    period_start = add_months(period_end, -1)
+
+    if prepayment_date >= period_end:
+        first_balance = _money(new_balance - _dec(first.capital))
+        if first_balance < 0:
+            first.capital = new_balance
+            first.amount = _money(_dec(first.capital) + _dec(first.interest))
+            first.balance = _money(0)
+            for item in pending[1:]:
+                item.status = "canceled"
+            return
+        first.balance = _money(first_balance)
+        remaining = pending[1:]
+        if remaining and first_balance > 0:
+            _apply_rows(remaining, amortization_rows(first_balance, loan.tna, len(remaining)))
+        else:
+            for item in remaining:
+                item.status = "canceled"
+        return
+
+    if prepayment_date <= period_start:
+        _recalculate_pending(loan, new_balance)
+        return
+
+    period_days = (period_end - period_start).days
+    if period_days <= 0:
+        _recalculate_pending(loan, new_balance)
+        return
+
+    days_after = (period_end - prepayment_date).days
+    days_before = period_days - days_after
+    rate = monthly_rate(loan.tna)
+    interest = _money(
+        rate
+        * (_dec(old_balance) * days_before + _dec(new_balance) * days_after)
+        / Decimal(period_days)
+    )
+    new_payment = french_payment(new_balance, loan.tna, len(pending))
+    amount = max(new_payment, interest)
+    capital = _money(amount - interest)
+    if capital > new_balance:
+        capital = new_balance
+        amount = _money(capital + interest)
+
+    first.amount = _money(amount)
+    first.capital = capital
+    first.interest = interest
+    first.balance = _money(new_balance - capital)
+
+    remaining = pending[1:]
+    if remaining and first.balance > 0:
+        _apply_rows(remaining, amortization_rows(first.balance, loan.tna, len(remaining)))
+    else:
+        for item in remaining:
+            item.status = "canceled"
+
+
 def create_loan(db: Session, user: User, data: LoanCreate) -> Loan:
     paid = data.paid_installments
     fee_rate = _rate(data.fee_rate)
@@ -544,7 +619,8 @@ def create_prepayment(
 
     exempt = is_fee_exempt(loan.start_date, loan.term_total, data.date)
     fee = _money(0) if exempt else _money(amount_ars * _dec(loan.fee_rate))
-    new_balance = _money(_dec(loan.current_balance) - amount)
+    old_balance = _dec(loan.current_balance)
+    new_balance = _money(old_balance - amount)
     if new_balance < 0:
         new_balance = _money(0)
 
@@ -565,7 +641,7 @@ def create_prepayment(
             item.status = "canceled"
         loan.status = "paid_off"
     else:
-        _recalculate_pending(loan, new_balance)
+        _recalculate_after_prepayment(loan, old_balance, new_balance, data.date)
 
     db.commit()
     db.refresh(loan)

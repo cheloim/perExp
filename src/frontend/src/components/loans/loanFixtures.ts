@@ -78,6 +78,7 @@ export function makeInstallments(
       status: "pending",
       paid_at: null,
       paid_amount: null,
+      paid_amount_ars: null,
     };
   });
 }
