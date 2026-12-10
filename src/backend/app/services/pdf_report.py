@@ -245,12 +245,12 @@ def _build_budget_groups_chart(groups: list[dict]) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Main image generator
+# Main report rendering
 # ---------------------------------------------------------------------------
 
 
-def generate_report_image(report_data: dict, user_name: str) -> bytes:
-    """Generate PNG report image using Playwright + Chart.js + Jinja2."""
+def _render_report_html(report_data: dict, user_name: str) -> str:
+    """Build the Jinja2 context and render the monthly report HTML."""
 
     # Build Chart.js data
     all_cats = report_data.get("all_categories", [])
@@ -394,7 +394,12 @@ def generate_report_image(report_data: dict, user_name: str) -> bytes:
     template_dir = os.path.dirname(os.path.abspath(__file__))
     env = Environment(loader=FileSystemLoader(template_dir))
     template = env.get_template("report_template.html")
-    html_content = template.render(**context)
+    return template.render(**context)
+
+
+def generate_report_image(report_data: dict, user_name: str) -> bytes:
+    """Generate PNG report image using Playwright + Chart.js + Jinja2."""
+    html_content = _render_report_html(report_data, user_name)
 
     # Generate PNG image with Playwright
     with sync_playwright() as p:
