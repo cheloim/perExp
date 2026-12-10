@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockBackend, seedAuth } from "./helpers";
+import { LATEST_VERSION } from "../src/data/changes";
 
 const SUMMARY = {
   total_amount: 456_789,
@@ -61,7 +62,7 @@ async function expectCaptionHidden(page: import("@playwright/test").Page) {
 
 test.describe("chart captions", () => {
   test.beforeEach(async ({ page }) => {
-    await seedAuth(page, { whatsNewDismissedVersion: "v1.8" });
+    await seedAuth(page, { whatsNewDismissedVersion: LATEST_VERSION });
     await mockBackend(page, MOCKS);
   });
 

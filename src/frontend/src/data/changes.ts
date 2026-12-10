@@ -16,9 +16,61 @@ export interface ChangeVersion {
   previous?: string;
 }
 
-export const LATEST_VERSION = "v1.8";
+export const LATEST_VERSION = "v1.9";
 
 export const CHANGES: ChangeVersion[] = [
+  {
+    version: "v1.9",
+    date: "9 de Diciembre, 2026",
+    title: "Una interfaz más clara, con tus créditos a la vista",
+    summary:
+      "Renovamos Dashboard, Categorías, Presupuestos, Programados e Inversiones con un sistema visual común, Source Sans 3 y tarjetas más legibles. Mantenemos el seguimiento de créditos y UVA, ahora integrado al nuevo Dashboard, y llevamos el contraste a AA en light y dark.",
+    previous: "v1.8",
+    features: [
+      {
+        title: "🎨 Una interfaz más clara",
+        icon: "sparkles",
+        color: "#1c71d8",
+        description:
+          "Un mismo PageHeader, una SummaryBar de 4 celdas y ChartCards con un solo título y la leyenda fuera del gráfico. En desktop las filas de dos cards quedan 6/6; Source Sans 3 y la marca Oikonomia ordenan la lectura en toda la app.",
+      },
+      {
+        title: "🏦 Créditos y UVA, siempre a mano",
+        icon: "bank",
+        color: "#3584e4",
+        description:
+          "No se pierde el seguimiento de créditos hipotecarios, prendarios y personales: cronograma francés, UVAs con valuación BCRA, pago de cuotas, precancelación y proyección. La deuda también se ve en el nuevo Dashboard y el grupo familiar puede consultarla.",
+      },
+      {
+        title: "📊 Dashboard y Categorías B",
+        icon: "chart-donut",
+        color: "#e5a50a",
+        description:
+          "El Dashboard suma una barra de resumen y cuatro cards analíticas 6/6. Categorías deja el treemap y pasa a barras horizontales con drill-down, detalle de tendencia, top de comercios y acceso directo a los gastos.",
+      },
+      {
+        title: "💼 Presupuestos, Programados e Inversiones",
+        icon: "chart-bar",
+        color: "#2ec27e",
+        description:
+          "Presupuesto vs gasto por grupo, carga mensual, composición por tipo y brokers. Inversiones separa ARS y USD en el resumen, calcula las participaciones con el tipo de cambio y deja la tabla sin scroll horizontal en el teléfono.",
+      },
+      {
+        title: "📱 Mejor en el teléfono",
+        icon: "smartphone",
+        color: "#8b5cf6",
+        description:
+          "Acciones y filtros con objetivos de 44 px, headers que no se pisan, cards apiladas y tablas que muestran la información importante sin desbordar. El período y las acciones principales quedan a mano.",
+      },
+      {
+        title: "♿ Accesibilidad y contraste",
+        icon: "lock",
+        color: "#c01c28",
+        description:
+          "La paleta primaria y los textos de estado cumplen AA en light y dark. Los captions accesibles de los gráficos quedan ocultos visualmente, la cuenta tiene un nombre accesible y las verificaciones de axe quedan en cero en las pantallas principales.",
+      },
+    ],
+  },
   {
     version: "v1.8",
     date: "8 de Diciembre, 2026",

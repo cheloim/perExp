@@ -35,4 +35,14 @@ describe("release changelog", () => {
     expect(latest?.summary).toBeTruthy();
     expect(latest?.features).toHaveLength(7);
   });
+
+  it("ships v1.9 with the UI refresh and keeps the credits visible", () => {
+    const latest = getVersion("v1.9");
+    const credits = getVersion("v1.8");
+
+    expect(latest?.summary).toContain("créditos");
+    expect(latest?.features).toHaveLength(6);
+    expect(latest?.features.some((feature) => feature.title.includes("Créditos"))).toBe(true);
+    expect(credits?.features.some((feature) => feature.title.includes("Créditos"))).toBe(true);
+  });
 });
