@@ -177,7 +177,7 @@ export function ExpensesFilterBar({
             <button
               type="button"
               onClick={onClearAll}
-              className="inline-flex items-center rounded-full border border-[var(--color-primary)] px-2 py-0.5 text-xs text-[var(--color-primary)] transition hover:bg-[var(--color-primary)]/10"
+              className="inline-flex items-center rounded-full border border-[var(--color-primary)] px-2 py-0.5 text-xs text-[var(--color-primary-strong)] transition hover:bg-[var(--color-primary)]/10"
             >
               Limpiar ({chips.length})
             </button>

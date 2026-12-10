@@ -47,7 +47,7 @@ export default function MobileHeader({
             event.preventDefault();
             onOpenNotifications();
           }}
-          className="relative p-2 rounded-md text-[var(--color-sidebar-icon)] hover:bg-[var(--color-base-alt)] transition-colors"
+          className="relative p-3 rounded-md text-[var(--color-sidebar-icon)] hover:bg-[var(--color-base-alt)] transition-colors"
         >
           <span className="w-5 h-5 block">{sidebarIcons.bell}</span>
           {unreadCount > 0 && (
@@ -60,7 +60,7 @@ export default function MobileHeader({
           onClick={onOpenUserPanel}
           aria-label="Mi cuenta"
           title="Mi cuenta"
-          className="p-2 rounded-md text-[var(--color-sidebar-icon)] hover:bg-[var(--color-base-alt)] transition-colors"
+          className="p-3 rounded-md text-[var(--color-sidebar-icon)] hover:bg-[var(--color-base-alt)] transition-colors"
         >
           <span className="w-5 h-5 block">{sidebarIcons.accountCircle}</span>
         </button>

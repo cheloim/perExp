@@ -284,7 +284,7 @@ export function Select({
                   type="button"
                   data-option
                   onClick={handleCustomValue}
-                  className="w-full px-3 py-2 text-left text-sm text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition font-medium border-b border-[var(--border-color)]"
+                  className="w-full px-3 py-2 text-left text-sm text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition font-medium border-b border-[var(--border-color)]"
                 >
                   Usar: "{search.trim()}"
                 </button>
@@ -304,7 +304,7 @@ export function Select({
                       highlightedIndex === flatIdx
                         ? "bg-[var(--color-base-alt)]"
                         : value === option.value
-                          ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)] font-medium"
+                          ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] font-medium"
                           : "text-[var(--text-primary)] hover:bg-[var(--color-base-alt)]"
                     }`}
                   >
@@ -342,7 +342,7 @@ export function Select({
                             highlightedIndex === flatIdx
                               ? "bg-[var(--color-base-alt)]"
                               : value === option.value
-                                ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)] font-medium"
+                                ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] font-medium"
                                 : "text-[var(--text-primary)] hover:bg-[var(--color-base-alt)]"
                           }`}
                         >

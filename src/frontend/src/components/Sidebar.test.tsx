@@ -83,7 +83,7 @@ describe("Sidebar", () => {
     render(sidebarUi({ userName: "Ana Pérez", onOpenUserPanel }));
 
     expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Mi cuenta" }));
+    fireEvent.click(screen.getByRole("button", { name: /Mi cuenta/ }));
 
     expect(onOpenUserPanel).toHaveBeenCalledTimes(1);
   });

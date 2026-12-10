@@ -154,7 +154,7 @@ export default function QuickUpcoming() {
             className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-3"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-2">
-              <span className="text-xs font-semibold text-[var(--color-primary)] uppercase tracking-wider">
+              <span className="text-xs font-semibold text-[var(--color-primary-strong)] uppercase tracking-wider">
                 {label}
               </span>
               <span

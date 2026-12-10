@@ -545,7 +545,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                               {formatFullName(m.full_name)}
                             </span>
                             {m.role === "admin" && (
-                              <span className="text-xs font-medium px-1 py-0.5 rounded bg-[var(--color-primary)]/10 text-[var(--color-primary)]">
+                              <span className="text-xs font-medium px-1 py-0.5 rounded bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)]">
                                 Admin
                               </span>
                             )}

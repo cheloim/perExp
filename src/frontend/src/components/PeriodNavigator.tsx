@@ -25,7 +25,7 @@ export default function PeriodNavigator({
         onClick={() => onChange(shiftMonth(month, -1))}
         aria-label="Mes anterior"
         title="Mes anterior"
-        className="h-7 w-7 rounded-full text-base leading-none text-[var(--text-secondary)] transition-colors hover:bg-[var(--color-base-alt)] hover:text-[var(--color-primary)]"
+        className="h-11 w-11 rounded-full max-md:text-lg md:h-7 md:w-7 text-base leading-none text-[var(--text-secondary)] transition-colors hover:bg-[var(--color-base-alt)] hover:text-[var(--color-primary-strong)]"
       >
         ‹
       </button>
@@ -40,7 +40,7 @@ export default function PeriodNavigator({
         onClick={() => onChange(shiftMonth(month, 1))}
         aria-label="Mes siguiente"
         title="Mes siguiente"
-        className="h-7 w-7 rounded-full text-base leading-none text-[var(--text-secondary)] transition-colors hover:bg-[var(--color-base-alt)] hover:text-[var(--color-primary)]"
+        className="h-11 w-11 rounded-full max-md:text-lg md:h-7 md:w-7 text-base leading-none text-[var(--text-secondary)] transition-colors hover:bg-[var(--color-base-alt)] hover:text-[var(--color-primary-strong)]"
       >
         ›
       </button>

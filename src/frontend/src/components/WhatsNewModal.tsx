@@ -54,7 +54,7 @@ function WhatsNewModal({ onClose }: WhatsNewModalProps) {
           <div className="mt-4 pt-4 border-t border-[var(--border-color)]">
             <a
               href={`/changes/${LATEST_VERSION}`}
-              className="text-sm text-[var(--color-primary)] hover:underline font-medium"
+              className="text-sm text-[var(--color-primary-strong)] hover:underline font-medium"
             >
               Ver cambios →
             </a>

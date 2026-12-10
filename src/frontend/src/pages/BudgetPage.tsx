@@ -12,11 +12,15 @@ import {
   initBudgetGroups,
 } from "../api/client";
 import { Select } from "../components/ui/Select";
+import ChartCard from "../components/ui/ChartCard";
 import Dialog from "../components/ui/Dialog";
 import Field from "../components/ui/Field";
 import EmptyState from "../components/ui/EmptyState";
+import PageHeader from "../components/ui/PageHeader";
 import QueryState, { QueryErrorBanner } from "../components/ui/QueryState";
 import Skeleton, { SkeletonCard } from "../components/ui/Skeleton";
+import SummaryBar from "../components/ui/SummaryBar";
+import type { SummaryItem } from "../components/ui/SummaryBar";
 import SymbolicIcon from "../components/SymbolicIcon";
 import type { IconName } from "../components/SymbolicIcon";
 import PeriodNavigator from "../components/PeriodNavigator";
@@ -27,30 +31,6 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 import { usePeriod } from "../hooks/usePeriod";
 import { formatMonth } from "../utils/period";
 import { formatMoney, formatMoneyTotals } from "../utils/format";
-
-// ─── Trend Spark (6-month spending bars, mock parity, no chart lib) ──
-
-function TrendSpark({ values }: { values: number[] }) {
-  if (values.length === 0) return null;
-  const max = Math.max(...values, 1);
-  return (
-    <div className="flex items-end gap-[3px] h-7 mt-2" aria-hidden="true">
-      {values.map((v, i) => (
-        <div
-          key={i}
-          className="flex-1 rounded-sm"
-          style={{
-            height: `${Math.max(8, (v / max) * 100)}%`,
-            backgroundColor:
-              i === values.length - 1
-                ? "var(--color-warning)"
-                : "color-mix(in srgb, var(--color-primary) 35%, transparent)",
-          }}
-        />
-      ))}
-    </div>
-  );
-}
 
 // ─── Category Bar with Gradient ────────────────────────────────
 
@@ -259,7 +239,7 @@ function CategoryBar({
           onClick={onEdit}
           title="Editar presupuesto"
           aria-label={`Editar presupuesto de ${name}`}
-          className="absolute right-3 top-2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition flex items-center justify-center"
+          className="absolute right-3 top-2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition flex items-center justify-center"
         >
           <SymbolicIcon name="pencil" size={13} />
         </button>
@@ -314,23 +294,25 @@ function CategoryGroupSection({
           type="button"
           onClick={() => setExpanded(!expanded)}
           aria-expanded={expanded}
-          className="w-full flex items-center justify-between px-5 py-4 pr-24 hover:bg-[var(--color-base-alt)] transition-colors"
+          className="flex w-full flex-col gap-2 px-5 py-4 pr-24 text-left transition-colors hover:bg-[var(--color-base-alt)] sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div
-              className="w-3.5 h-3.5 rounded-full flex-shrink-0"
+              className="h-3.5 w-3.5 flex-shrink-0 rounded-full"
               style={{ backgroundColor: color }}
             />
-            <h3 className="text-sm font-semibold text-primary">{displayName}</h3>
-            <span className="text-xs text-[var(--text-tertiary)] bg-[var(--color-base-alt)] px-2 py-0.5 rounded-full">
+            <h3 className="min-w-0 truncate text-[15px] font-semibold text-primary">
+              {displayName}
+            </h3>
+            <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 text-xs text-[var(--text-tertiary)]">
               {visibleSubcategories.length}{" "}
               {visibleSubcategories.length === 1 ? "subcategoría" : "subcategorías"}
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-shrink-0 items-center justify-between gap-4 sm:justify-end">
             {totalBudget > 0 && (
               <span
-                className={`text-sm font-semibold ${
+                className={`shrink-0 whitespace-nowrap text-xs font-semibold sm:text-sm ${
                   totalRemaining < 0
                     ? "text-[var(--color-danger-text)]"
                     : "text-[var(--color-success-text)]"
@@ -362,7 +344,7 @@ function CategoryGroupSection({
           title={`Editar grupo ${displayName}`}
           aria-label={`Editar grupo ${displayName}`}
           onClick={onEditGroup}
-          className="absolute right-12 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition flex items-center justify-center"
+          className="absolute right-12 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition flex items-center justify-center"
         >
           <SymbolicIcon name="pencil" size={13} />
         </button>
@@ -388,7 +370,7 @@ function CategoryGroupSection({
           <div className="px-5 py-3 border-t border-[var(--border-color)]">
             <button
               onClick={onAddBudget}
-              className="text-xs text-[var(--color-primary)] hover:underline font-medium"
+              className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium"
             >
               + Agregar presupuesto
             </button>
@@ -435,7 +417,7 @@ function EventCard({
       >
         {/* Header */}
         <div className="mb-2">
-          <h4 className="text-base font-semibold text-primary">{event.name}</h4>
+          <h4 className="text-[15px] font-semibold text-primary">{event.name}</h4>
           <p className="text-xs text-[var(--text-tertiary)]">
             {event.start_date} — {event.end_date}
           </p>
@@ -493,7 +475,7 @@ function EventCard({
         <button
           type="button"
           onClick={() => onLinkExpenses(event)}
-          className="flex-1 px-3 py-2 text-xs font-medium text-[var(--color-primary)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors"
+          className="flex-1 px-3 py-2 text-xs font-medium text-[var(--color-primary-strong)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors"
         >
           Vincular gastos
         </button>
@@ -587,7 +569,7 @@ function UnbudgetedSection() {
                 <button
                   onClick={() => applyMutation.mutate(s)}
                   disabled={applyMutation.isPending}
-                  className="text-xs text-[var(--color-primary)] hover:underline font-medium disabled:opacity-50"
+                  className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium disabled:opacity-50"
                 >
                   Asignar
                 </button>
@@ -752,7 +734,7 @@ function EditBudgetModal({
           <button
             type="button"
             onClick={() => setAmount(Math.round(category.avg_monthly))}
-            className="text-sm text-[var(--color-primary)] hover:underline font-medium"
+            className="text-sm text-[var(--color-primary-strong)] hover:underline font-medium"
           >
             Usar prom {formatMoney(category.avg_monthly, currency)}
           </button>
@@ -925,7 +907,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
                   createMany.mutate(pending);
                 }}
                 disabled={pending.length === 0 || createMany.isPending}
-                className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
+                className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary-strong)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
               >
                 {createMany.isPending ? "Creando..." : `Crear desde promedios (${pending.length})`}
               </button>
@@ -942,7 +924,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
                       }}
                       disabled={createMany.isPending}
                       title={`Ej: ${first.category_name} ${formatMoney(first.suggested, first.currency ?? "ARS")}`}
-                      className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
+                      className="px-3 py-1.5 text-xs font-medium text-[var(--color-primary-strong)] border border-[var(--color-primary)]/30 rounded-lg hover:bg-[var(--color-primary)]/10 transition-colors disabled:opacity-50"
                     >
                       Completar {g.display_name} ({items.length})
                     </button>
@@ -1019,7 +1001,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
               onClose();
               navigate("/guide/budgeting");
             }}
-            className="text-xs text-[var(--color-primary)] hover:underline font-medium"
+            className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium"
           >
             Guía completa de presupuestos →
           </button>
@@ -1231,7 +1213,7 @@ function QuickConfigModal({
               onClick={() => onEditCategory(toEditItem(r))}
               title={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
               aria-label={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
-              className="h-7 px-2 rounded-lg text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10 transition-colors"
+              className="h-7 px-2 rounded-lg text-xs font-medium text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition-colors"
             >
               {r.hasBudget ? "Editar" : "Asignar"}
             </button>
@@ -1917,6 +1899,12 @@ function LinkExpensesModal({ event, onClose }: { event: BudgetEvent; onClose: ()
 
 // ─── Main BudgetPage ───────────────────────────────────────────
 
+const GROUP_COLORS: Record<string, string> = {
+  necesidades: "var(--color-primary)",
+  gustos: "var(--color-warning)",
+  ahorro: "var(--color-success)",
+};
+
 export default function BudgetPage() {
   const qc = useQueryClient();
   const { month: periodMonth, setMonth: setPeriodMonth, isCurrentMonth } = usePeriod();
@@ -2008,23 +1996,74 @@ export default function BudgetPage() {
   const budgetPace = daysInMonth > 0 ? totalBudget / daysInMonth : 0;
   const paceOk = budgetPace <= 0 || dailyAvg <= budgetPace * 1.1;
   const expectedToday = budgetPace * dayOfMonth;
-  const paceRatio = expectedToday > 0 ? totalSpent / expectedToday : 0;
-  const paceColor =
-    paceRatio <= 1
-      ? "var(--color-success)"
-      : paceRatio <= 1.1
-        ? "var(--color-warning)"
-        : "var(--color-danger)";
   const spentPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
   const monthLabel = formatMonth(periodMonth);
-  const trendValues = (summary?.trend_6m ?? []).map((t) => t.total);
+  const groupSplitLabel = budgetConfig?.ahorro_enabled === false ? "60/40" : "50/30/20";
 
-  // Group categories by macro group
-  const groupColors: Record<string, string> = {
-    necesidades: "var(--color-primary)",
-    gustos: "var(--color-warning)",
-    ahorro: "var(--color-success)",
-  };
+  const groupComparison = useMemo(() => {
+    return groups
+      .map((group) => {
+        const groupCategories = (summary?.categories ?? []).filter(
+          (category) => (category.budget_group || "necesidades") === group.name,
+        );
+        // Parent rows include their children's spending, so summing parents
+        // avoids double counting the subcategories.
+        const spent =
+          groupCategories.length > 0
+            ? groupCategories.reduce((sum, category) => sum + category.spent_amount, 0)
+            : group.spent;
+        const budget = group.amount;
+        return {
+          key: group.name,
+          name: group.display_name,
+          color: GROUP_COLORS[group.name] ?? "var(--color-primary)",
+          budget,
+          spent,
+          pct: budget > 0 ? (spent / budget) * 100 : 0,
+        };
+      })
+      .filter((group) => group.budget > 0 || group.spent > 0);
+  }, [groups, summary]);
+
+  const groupStatusSummary = Object.entries(
+    groupComparison.reduce<Record<string, number>>((counts, group) => {
+      const label = budgetStatusForPct(group.pct).label.toLowerCase();
+      counts[label] = (counts[label] ?? 0) + 1;
+      return counts;
+    }, {}),
+  )
+    .map(([label, count]) => `${count} ${label}`)
+    .join(" · ");
+
+  const summaryItems: SummaryItem[] = [
+    {
+      label: "Presupuestado",
+      value: formatMoney(totalBudget, budgetCurrency),
+      meta: `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"}`,
+    },
+    {
+      label: "Gastado",
+      value: formatMoney(totalSpent, budgetCurrency),
+      meta: totalBudget > 0 ? `${spentPct}% del total` : "Sin presupuesto",
+    },
+    {
+      label: "Disponible",
+      value: formatMoney(totalAvailable, budgetCurrency),
+      meta:
+        totalBudget > 0
+          ? totalAvailable >= 0
+            ? `${Math.max(0, 100 - spentPct)}% restante`
+            : "presupuesto excedido"
+          : "Sin presupuesto",
+      tone: totalAvailable < 0 ? "danger" : "success",
+    },
+    {
+      label: "Ritmo diario",
+      value: formatMoney(dailyAvg, budgetCurrency),
+      meta: `esperado ${formatMoney(expectedToday, budgetCurrency)}`,
+      tone: paceOk ? "default" : "warning",
+    },
+  ];
 
   if ((isLoading || isError) && !hasData) {
     return (
@@ -2062,98 +2101,178 @@ export default function BudgetPage() {
         />
       )}
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="adw-title-2 text-primary">Presupuesto</h1>
-            <PeriodNavigator month={periodMonth} onChange={setPeriodMonth} />
-          </div>
-          <p className="adw-caption text-[var(--text-tertiary)]">
-            {monthLabel} · montos en {budgetCurrency}
-          </p>
-          {summary?.fx_rate && (
-            <p className="adw-caption text-[var(--text-tertiary)]">
-              Tasa usada: {summary.fx_rate.toLocaleString("es-AR")} {summary.fx_rate_source}
-              {summary.fx_rate_date ? ` (${summary.fx_rate_date})` : ""}
-            </p>
-          )}
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => setShowHelp((v) => !v)}
-            title="Ayuda sobre presupuestos"
-            aria-label="Ayuda sobre presupuestos"
-            aria-expanded={showHelp}
-            aria-controls="budget-help-panel"
-            className={`w-11 h-11 rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-lg font-semibold transition-colors shadow-sm ${
-              showHelp
-                ? "text-[var(--color-primary)] border-[var(--color-primary)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]"
-            }`}
-          >
-            ?
-          </button>
-          <button onClick={() => setShowNewEvent(true)} className="gnome-btn-primary">
-            + Nuevo evento
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Presupuesto"
+        className="mb-6"
+        subtitle={
+          <>
+            {monthLabel} · Montos en {budgetCurrency} · Grupos {groupSplitLabel}
+            {summary?.fx_rate && (
+              <span className="block text-[var(--text-tertiary)]">
+                Tasa usada: {summary.fx_rate.toLocaleString("es-AR")} {summary.fx_rate_source}
+                {summary.fx_rate_date ? ` (${summary.fx_rate_date})` : ""}
+              </span>
+            )}
+          </>
+        }
+        badge={
+          totalBudget > 0 ? (
+            <span className="inline-flex items-center rounded-full bg-[var(--color-base-alt)] px-2.5 py-1">
+              <BudgetStatusBadge pct={spentPct} />
+            </span>
+          ) : undefined
+        }
+        actions={
+          <>
+            <PeriodNavigator
+              month={periodMonth}
+              onChange={setPeriodMonth}
+              className="max-md:w-full max-md:justify-between"
+            />
+            <button
+              onClick={() => setShowHelp((v) => !v)}
+              title="Ayuda sobre presupuestos"
+              aria-label="Ayuda sobre presupuestos"
+              aria-expanded={showHelp}
+              aria-controls="budget-help-panel"
+              className={`h-11 w-11 rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-lg font-semibold transition-colors shadow-sm ${
+                showHelp
+                  ? "text-[var(--color-primary-strong)] border-[var(--color-primary)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--color-primary-strong)] hover:border-[var(--color-primary)]"
+              }`}
+            >
+              ?
+            </button>
+            <button
+              onClick={() => setShowNewEvent(true)}
+              className="gnome-btn-primary max-md:flex-1"
+            >
+              + Nuevo evento
+            </button>
+          </>
+        }
+      />
 
       {/* 50/30/20 Groups or Init */}
       {groups.length > 0 ? (
         <>
-          {/* KPI Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <div className="card p-4">
-              <p className="adw-caption text-[var(--text-tertiary)] mb-1">DISPONIBLE</p>
-              <p
-                className={`text-lg font-bold ${
-                  totalAvailable < 0
-                    ? "text-[var(--color-danger-text)]"
-                    : "text-[var(--color-success-text)]"
-                }`}
-              >
-                {formatMoney(totalAvailable, budgetCurrency)}
-              </p>
-              <p className="text-sm text-[var(--text-tertiary)] mt-1">
-                de {formatMoney(totalBudget, budgetCurrency)} presupuestados
-              </p>
-              <TrendSpark values={trendValues} />
-            </div>
-            <div className="card p-4">
-              <p className="adw-caption text-[var(--text-tertiary)] mb-1">GASTADO VS PRESUPUESTO</p>
-              <p className="text-lg font-bold text-primary">
-                {formatMoney(totalSpent, budgetCurrency)}
-              </p>
-              <p className="adw-caption text-[var(--text-tertiary)] mt-1">
-                {spentPct}% del presupuesto
-              </p>
-              <TrendSpark values={trendValues} />
-            </div>
-            <div className="card p-4">
-              <p className="adw-caption text-[var(--text-tertiary)] mb-1">RITMO DIARIO</p>
-              <p className="text-lg font-bold text-primary">
-                {formatMoney(dailyAvg, budgetCurrency)}
-                <span className="text-sm text-[var(--text-tertiary)] font-normal">/día</span>
-              </p>
-              <p className="text-sm text-[var(--text-tertiary)] mt-1">
-                esperado a hoy {formatMoney(expectedToday, budgetCurrency)} · real{" "}
-                {formatMoney(totalSpent, budgetCurrency)}
-              </p>
-              <div className="h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden mt-2">
-                <div
-                  className="h-full rounded-full transition-all"
-                  style={{
-                    width: `${Math.min(paceRatio * 100, 100)}%`,
-                    backgroundColor: paceColor,
-                  }}
-                />
+          <SummaryBar items={summaryItems} ariaLabel="Resumen del presupuesto" className="mb-6" />
+
+          {groupComparison.length > 0 && (
+            <ChartCard
+              title="Presupuesto vs gasto"
+              subtitle={`Por grupo ${groupSplitLabel} · ${monthLabel}`}
+              className="mb-6"
+              actions={
+                <button
+                  onClick={() => setShowQuickConfig(true)}
+                  className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
+                >
+                  <span className="max-md:hidden">Ver todo lo presupuestado</span>
+                  <span className="md:hidden">Ver todo</span> →
+                </button>
+              }
+              legend={
+                <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+                  <li className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: "var(--chart-neutral, var(--text-tertiary))" }}
+                      aria-hidden="true"
+                    />
+                    Presupuestado
+                  </li>
+                  <li className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: "var(--color-primary)" }}
+                      aria-hidden="true"
+                    />
+                    Gastado
+                  </li>
+                </ul>
+              }
+              footer={groupStatusSummary || undefined}
+            >
+              <div className="space-y-4">
+                {groupComparison.map((group) => {
+                  const spentWidth = group.budget > 0 ? Math.min(group.pct, 100) : 0;
+                  return (
+                    <div key={group.key} className="min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                            style={{ backgroundColor: group.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                            {group.name}
+                          </span>
+                        </div>
+                        <div className="flex flex-shrink-0 items-center gap-2">
+                          <span className="text-xs tabular-nums text-[var(--text-tertiary)]">
+                            {Math.round(group.pct)}%
+                          </span>
+                          <BudgetStatusBadge pct={group.pct} />
+                        </div>
+                      </div>
+                      <div className="mt-2 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="sr-only">Presupuestado</span>
+                          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--color-base-alt)]">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: group.budget > 0 ? "100%" : "0%",
+                                backgroundColor: "var(--chart-neutral, var(--text-tertiary))",
+                              }}
+                            />
+                          </div>
+                          <span className="w-28 flex-shrink-0 text-right text-xs tabular-nums whitespace-nowrap text-[var(--text-secondary)]">
+                            {formatMoney(group.budget, budgetCurrency)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="sr-only">Gastado</span>
+                          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--color-base-alt)]">
+                            <div
+                              className="h-full rounded-full bg-[var(--color-primary)]"
+                              style={{ width: `${spentWidth}%` }}
+                            />
+                          </div>
+                          <span className="w-28 flex-shrink-0 text-right text-xs tabular-nums whitespace-nowrap text-[var(--text-secondary)]">
+                            {formatMoney(group.spent, budgetCurrency)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <table className="sr-only">
+                  <caption>Presupuesto vs gasto por grupo</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Grupo</th>
+                      <th scope="col">Presupuestado</th>
+                      <th scope="col">Gastado</th>
+                      <th scope="col">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {groupComparison.map((group) => (
+                      <tr key={`table-${group.key}`}>
+                        <th scope="row">{group.name}</th>
+                        <td>{formatMoney(group.budget, budgetCurrency)}</td>
+                        <td>{formatMoney(group.spent, budgetCurrency)}</td>
+                        <td>{budgetStatusForPct(group.pct).label}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <p className={`adw-caption mt-1 ${paceOk ? "text-success" : "text-warning"}`}>
-                {paceOk ? "dentro de banda" : "por encima del ritmo"}
-              </p>
-            </div>
-          </div>
+            </ChartCard>
+          )}
 
           {/* Category Groups */}
           <div className="mb-6 space-y-4">
@@ -2164,7 +2283,7 @@ export default function BudgetPage() {
                     key={g.name}
                     name={g.name}
                     displayName={g.display_name}
-                    color={groupColors[g.name] || "var(--color-primary)"}
+                    color={GROUP_COLORS[g.name] || "var(--color-primary)"}
                     groupName={g.name}
                     allCategories={summary.categories}
                     onAddBudget={() => setShowQuickConfig(true)}
@@ -2173,14 +2292,6 @@ export default function BudgetPage() {
                     onEditGroup={() => setEditingGroup(groups[0])}
                   />
                 ))}
-                <div className="flex justify-end">
-                  <button
-                    onClick={() => setShowQuickConfig(true)}
-                    className="text-xs text-[var(--color-primary)] hover:underline font-medium"
-                  >
-                    Ver todo lo presupuestado →
-                  </button>
-                </div>
               </>
             ) : (
               <div className="card p-8 text-center">
@@ -2202,8 +2313,8 @@ export default function BudgetPage() {
           {/* Events */}
           {events.length > 0 && (
             <div className="mb-6">
-              <h2 className="adw-caption-heading text-[var(--text-secondary)] mb-2">
-                EVENTOS TEMPORALES
+              <h2 className="mb-2 text-[15px] font-semibold text-[var(--text-primary)]">
+                Eventos temporales
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {events.map((event) => (
@@ -2254,7 +2365,7 @@ export default function BudgetPage() {
           >
             <div className="p-4 rounded-xl border border-[var(--border-color)] text-center">
               <div className="w-10 h-10 rounded-full bg-[var(--color-primary)]/10 flex items-center justify-center mx-auto mb-2">
-                <span className="text-[var(--color-primary)] font-bold">
+                <span className="text-[var(--color-primary-strong)] font-bold">
                   {budgetConfig?.ahorro_enabled ? "50%" : "60%"}
                 </span>
               </div>

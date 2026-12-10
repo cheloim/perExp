@@ -42,7 +42,7 @@ export default function EmptyState({
         <div
           className={`mb-3 flex items-center justify-center ${
             isIllustration
-              ? "w-16 h-16 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
+              ? "w-16 h-16 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)]"
               : "text-[var(--text-tertiary)]"
           }`}
         >
@@ -67,7 +67,7 @@ export default function EmptyState({
           className={`mt-3 font-semibold transition-colors ${
             isIllustration
               ? "gnome-btn-primary-round text-sm px-4 py-2"
-              : "text-xs text-[var(--color-primary)] hover:underline"
+              : "text-xs text-[var(--color-primary-strong)] hover:underline"
           }`}
         >
           {action.label}

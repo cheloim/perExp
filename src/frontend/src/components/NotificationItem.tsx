@@ -95,7 +95,7 @@ export default function NotificationItem({
           </p>
 
           {actionLabel && (
-            <p className="text-[var(--color-primary)] text-xs font-medium">{actionLabel}</p>
+            <p className="text-[var(--color-primary-strong)] text-xs font-medium">{actionLabel}</p>
           )}
 
           {hasPendingInvite && (

@@ -317,7 +317,7 @@ function LoginForm({
           <button
             type="button"
             onClick={onForgotPassword}
-            className="text-xs text-[var(--color-primary)] hover:underline"
+            className="text-xs text-[var(--color-primary-strong)] hover:underline"
           >
             ¿Olvidaste tu contraseña?
           </button>
@@ -397,7 +397,7 @@ function LoginForm({
         <button
           type="button"
           onClick={onRegister}
-          className="text-[var(--color-primary)] hover:underline font-medium"
+          className="text-[var(--color-primary-strong)] hover:underline font-medium"
         >
           Registrarse
         </button>
@@ -693,7 +693,7 @@ function RegisterForm({ onLogin, onSuccess }: { onLogin: () => void; onSuccess: 
         <button
           type="button"
           onClick={onLogin}
-          className="text-[var(--color-primary)] hover:underline font-medium"
+          className="text-[var(--color-primary-strong)] hover:underline font-medium"
         >
           Iniciar sesión
         </button>
@@ -824,7 +824,7 @@ function ForceChangeForm({
         <button
           type="button"
           onClick={onBack}
-          className="text-[var(--color-primary)] hover:underline font-medium"
+          className="text-[var(--color-primary-strong)] hover:underline font-medium"
         >
           Volver al inicio de sesión
         </button>
@@ -918,7 +918,7 @@ function MfaForm({
         <button
           type="button"
           onClick={onBack}
-          className="text-[var(--color-primary)] hover:underline font-medium"
+          className="text-[var(--color-primary-strong)] hover:underline font-medium"
         >
           Volver al inicio de sesión
         </button>

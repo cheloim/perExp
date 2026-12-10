@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCategories,
@@ -19,6 +19,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import SymbolicIcon from "../components/SymbolicIcon";
 import { TAG_PALETTE } from "../utils/palette";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import PageHeader from "../components/ui/PageHeader";
 
 function CategoryForm({
   initial,
@@ -259,6 +260,28 @@ function SectionSkeleton() {
   );
 }
 
+function SectionHeader({
+  title,
+  count,
+  action,
+}: {
+  title: string;
+  count: number;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 mb-2 px-1">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--text-primary)]">
+        {title}
+        <span className="inline-flex items-center rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-medium text-[var(--color-primary-strong)] dark:text-[var(--text-primary)]">
+          {count}
+        </span>
+      </h2>
+      {action}
+    </div>
+  );
+}
+
 export default function ClasificacionPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -490,7 +513,19 @@ export default function ClasificacionPage() {
         </div>
       )}
 
-      <h1 className="text-2xl font-semibold text-primary">Clasificación</h1>
+      <PageHeader
+        title="Clasificación"
+        subtitle="Categorías, cuentas y etiquetas de tus gastos"
+        actions={
+          <button
+            onClick={() => setEditing({ cat: null, isParent: true })}
+            className="gnome-btn-primary-round text-sm max-md:w-full"
+          >
+            Nueva categoría
+          </button>
+        }
+        actionsClassName="max-md:flex-col max-md:items-stretch"
+      />
 
       {/* Global search */}
       <div className="relative">
@@ -510,20 +545,7 @@ export default function ClasificacionPage() {
       {/* Categorías */}
       {sectionsVisible.categorias && (
         <section className="card p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-base font-semibold text-secondary">
-              Categorías
-              <span className="text-xs text-tertiary font-normal ml-1">
-                ({filteredCats.length})
-              </span>
-            </h2>
-            <button
-              onClick={() => setEditing({ cat: null, isParent: true })}
-              className="gnome-btn-primary-round text-sm"
-            >
-              + Nueva
-            </button>
-          </div>
+          <SectionHeader title="Categorías" count={filteredCats.length} />
           <QueryState
             isLoading={isLoading}
             isError={categoriesError}
@@ -579,20 +601,18 @@ export default function ClasificacionPage() {
       {/* Cuentas */}
       {sectionsVisible.cuentas && (
         <section className="card p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-base font-semibold text-secondary">
-              Cuentas
-              <span className="text-xs text-tertiary font-normal ml-1">
-                ({filteredCuentas.length})
-              </span>
-            </h2>
-            <button
-              onClick={() => openTagForm(undefined, "cuenta")}
-              className="gnome-btn-primary-round text-sm"
-            >
-              + Nueva cuenta
-            </button>
-          </div>
+          <SectionHeader
+            title="Cuentas"
+            count={filteredCuentas.length}
+            action={
+              <button
+                onClick={() => openTagForm(undefined, "cuenta")}
+                className="gnome-btn-secondary-round text-sm"
+              >
+                + Nueva cuenta
+              </button>
+            }
+          />
           <QueryState
             isLoading={tagsLoading}
             isError={tagsError}
@@ -618,20 +638,18 @@ export default function ClasificacionPage() {
       {/* Etiquetas */}
       {sectionsVisible.etiquetas && (
         <section className="card p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <h2 className="text-base font-semibold text-secondary">
-              Etiquetas
-              <span className="text-xs text-tertiary font-normal ml-1">
-                ({filteredOtros.length})
-              </span>
-            </h2>
-            <button
-              onClick={() => openTagForm(undefined, "otros")}
-              className="gnome-btn-primary-round text-sm"
-            >
-              + Nuevo tag
-            </button>
-          </div>
+          <SectionHeader
+            title="Etiquetas"
+            count={filteredOtros.length}
+            action={
+              <button
+                onClick={() => openTagForm(undefined, "otros")}
+                className="gnome-btn-secondary-round text-sm"
+              >
+                + Nuevo tag
+              </button>
+            }
+          />
           <QueryState
             isLoading={tagsLoading}
             isError={tagsError}

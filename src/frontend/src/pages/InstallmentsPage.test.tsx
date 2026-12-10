@@ -72,4 +72,70 @@ describe("InstallmentsPage query states", () => {
     expect(await screen.findByText("Sin gastos programados")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("summarises the load and renders one chart per question", async () => {
+    h.getInstallmentsDashboard.mockResolvedValue([
+      {
+        installment_group_id: "group-1",
+        description: "Notebook",
+        installment_total: 12,
+        installments_paid: 4,
+        remaining_installments: 8,
+        total_amount: 720_000,
+        installment_amount: 60_000,
+        next_date: "2026-12-22",
+        next_dates: ["2026-12-22"],
+        category_id: 1,
+        category_name: "Tecnología",
+        category_color: "#3584e4",
+        bank: "Galicia",
+        person: "Chelo",
+        currency: "ARS",
+        card: "Visa",
+        card_id: 1,
+      },
+    ]);
+    h.getInstallmentsMonthlyLoad.mockResolvedValue([
+      {
+        month: "2026-11",
+        total: 50_000,
+        by_currency: { ARS: 50_000 },
+        count: 1,
+        is_past: true,
+        is_current: false,
+      },
+      {
+        month: "2026-12",
+        total: 60_000,
+        by_currency: { ARS: 60_000 },
+        count: 1,
+        is_past: false,
+        is_current: true,
+      },
+    ]);
+    h.getRecurringExpenses.mockResolvedValue([
+      {
+        id: 21,
+        merchant_key: "Spotify",
+        description: "Spotify",
+        amount: 4_500,
+        currency: "ARS",
+        frequency: "monthly",
+        next_charge_date: "2026-12-10",
+        alert_days_before: 3,
+        is_active: true,
+        source: "manual",
+        created_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("region", { name: "Resumen de pagos programados" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Carga mensual" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Por categoría" })).toBeInTheDocument();
+    expect(screen.queryByText("Tendencia mensual")).not.toBeInTheDocument();
+  });
 });

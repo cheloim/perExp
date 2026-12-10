@@ -61,7 +61,7 @@ const SCREENS: Screen[] = [
     path: "/",
     matcher: /\/api\/dashboard\/summary(\?.*)?$/,
     successBody: DASHBOARD,
-    heading: /oikonomia/i,
+    heading: "Dashboard",
     overrides: {},
   },
   {

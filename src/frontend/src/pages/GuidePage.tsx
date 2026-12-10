@@ -56,13 +56,13 @@ export default function GuidePage() {
         <div className="max-w-6xl mx-auto py-8 px-4">
           <a
             href="/"
-            className="inline-flex items-center gap-1 text-sm text-[var(--color-primary)] hover:underline mb-6"
+            className="inline-flex items-center gap-1 text-sm text-[var(--color-primary-strong)] hover:underline mb-6"
           >
             ← Volver al inicio
           </a>
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl bg-[var(--color-primary)]/10 flex items-center justify-center">
-              <SymbolicIcon name="book" size={22} className="text-[var(--color-primary)]" />
+              <SymbolicIcon name="book" size={22} className="text-[var(--color-primary-strong)]" />
             </div>
             <h1 className="text-3xl font-bold text-[var(--text-primary)]">Manual de usuario</h1>
           </div>
@@ -90,14 +90,14 @@ export default function GuidePage() {
                 }}
                 className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${
                   activeSection === s.id
-                    ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)] font-medium"
+                    ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] font-medium"
                     : "text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <SymbolicIcon
                   name={s.icon}
                   size={16}
-                  className={activeSection === s.id ? "text-[var(--color-primary)]" : ""}
+                  className={activeSection === s.id ? "text-[var(--color-primary-strong)]" : ""}
                 />
                 {s.label}
               </a>
@@ -122,7 +122,7 @@ export default function GuidePage() {
                 }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
                   activeSection === s.id
-                    ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
+                    ? "bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)]"
                     : "text-[var(--text-secondary)] bg-[var(--color-base-alt)]"
                 }`}
               >
@@ -367,7 +367,7 @@ export default function GuidePage() {
               Para más detalles, consultá la{" "}
               <a
                 href="/guide/smart-import"
-                className="text-[var(--color-primary)] hover:underline font-medium"
+                className="text-[var(--color-primary-strong)] hover:underline font-medium"
               >
                 guía completa de importación inteligente
               </a>
@@ -519,7 +519,7 @@ export default function GuidePage() {
             </p>
             <a
               href="/guide/categories"
-              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary)] hover:underline mt-3"
+              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary-strong)] hover:underline mt-3"
             >
               📖 Guía completa de categorías →
             </a>
@@ -684,7 +684,7 @@ export default function GuidePage() {
 
           <a
             href="/guide/recurring"
-            className="inline-flex items-center gap-1 text-sm text-[var(--color-primary)] hover:underline mt-3"
+            className="inline-flex items-center gap-1 text-sm text-[var(--color-primary-strong)] hover:underline mt-3"
           >
             📖 Guía completa de gastos recurrentes →
           </a>
@@ -693,7 +693,7 @@ export default function GuidePage() {
             href="/guide/ai-analysis"
             className="block mb-6 px-4 py-3 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 hover:bg-[var(--color-primary)]/10 transition-colors"
           >
-            <p className="text-sm font-medium text-[var(--color-primary)]">
+            <p className="text-sm font-medium text-[var(--color-primary-strong)]">
               📖 Guía completa de IA →
             </p>
           </a>
@@ -755,7 +755,7 @@ export default function GuidePage() {
             href="/guide/investments"
             className="block mb-6 px-4 py-3 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 hover:bg-[var(--color-primary)]/10 transition-colors"
           >
-            <p className="text-sm font-medium text-[var(--color-primary)]">
+            <p className="text-sm font-medium text-[var(--color-primary-strong)]">
               📖 Guía completa de inversiones →
             </p>
           </a>
@@ -862,7 +862,7 @@ export default function GuidePage() {
               Para más detalles, consultá la{" "}
               <a
                 href="/guide/budgeting"
-                className="text-[var(--color-primary)] hover:underline font-medium"
+                className="text-[var(--color-primary-strong)] hover:underline font-medium"
               >
                 guía completa de presupuestos
               </a>
@@ -956,7 +956,7 @@ export default function GuidePage() {
             </p>
             <a
               href="/guide/smart-import"
-              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary)] hover:underline mt-3"
+              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary-strong)] hover:underline mt-3"
             >
               📖 Guía completa de importación inteligente →
             </a>
@@ -1031,7 +1031,7 @@ export default function GuidePage() {
               Para más detalles, consultá la{" "}
               <a
                 href="/guide/telegram-bot"
-                className="text-[var(--color-primary)] hover:underline font-medium"
+                className="text-[var(--color-primary-strong)] hover:underline font-medium"
               >
                 guía completa del bot de Telegram
               </a>
@@ -1039,7 +1039,7 @@ export default function GuidePage() {
             </Callout>
             <a
               href="/guide/telegram-bot"
-              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary)] hover:underline mt-3"
+              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary-strong)] hover:underline mt-3"
             >
               📖 Guía completa del bot de Telegram →
             </a>
@@ -1152,7 +1152,7 @@ export default function GuidePage() {
             </Callout>
             <a
               href="/guide/family-groups"
-              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary)] hover:underline mt-3"
+              className="inline-flex items-center gap-1 text-sm text-[var(--color-primary-strong)] hover:underline mt-3"
             >
               📖 Guía completa de grupos familiares →
             </a>
@@ -1275,7 +1275,7 @@ function Chapter({
       >
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[var(--color-primary)]/10 flex items-center justify-center flex-shrink-0">
-            <SymbolicIcon name={icon} size={20} className="text-[var(--color-primary)]" />
+            <SymbolicIcon name={icon} size={20} className="text-[var(--color-primary-strong)]" />
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-lg font-bold text-[var(--text-primary)]">{title}</h2>
@@ -1308,7 +1308,7 @@ function Steps({ items }: { items: string[] }) {
     <ol className="space-y-2">
       {items.map((item, i) => (
         <li key={i} className="flex items-start gap-3">
-          <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center text-xs font-bold">
+          <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] flex items-center justify-center text-xs font-bold">
             {i + 1}
           </span>
           <span className="text-sm text-[var(--text-secondary)] pt-0.5">{item}</span>

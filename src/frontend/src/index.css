@@ -101,36 +101,32 @@
   --color-on-surface: #3d3846 !important;
   --color-sidebar: #ffffff !important;
   --color-on-sidebar: #3d3846 !important;
-  --color-primary: #3584e4 !important;
+  --color-primary: #1c71d8 !important;
   --color-on-primary: #ffffff !important;
   /**
    * Accessible primary pair.
    *
-   * `--color-primary` (#3584e4) only reaches 3.76:1 against white, short of
-   * the 4.5:1 WCAG AA floor for body text. These two tokens are the AA-safe
-   * variant: solid buttons take `strong` as background with `on-primary-strong`
-   * as text, and inline text (chips, links) takes `strong` as its colour.
-   * Deliberately separate from the legacy tokens so the 20-odd pre-existing
-   * call sites keep their current look until they are migrated deliberately.
+   * Light mode uses the darker GNOME blue in both slots: #1c71d8 reaches
+   * 4.77:1 against white and #1a5fb4 is the safer inline-text/active color.
    */
-  --color-primary-strong: #1c71d8 !important;
+  --color-primary-strong: #1a5fb4 !important;
   --color-on-primary-strong: #ffffff !important;
   --color-success: #26a269 !important;
   --color-success-text: #1b6e46 !important;
   --color-warning: #e8a100 !important;
-  --color-warning-text: #8a5a00 !important;
+  --color-warning-text: #7a4f00 !important;
   --color-danger: #e01b24 !important;
   --color-danger-text: #a51d2b !important;
   --color-error: #e01b24 !important;
   --color-sidebar-icon: #77767b !important;
-  --color-sidebar-icon-active: #1c71d8 !important;
-  --color-sidebar-indicator: #3584e4 !important;
-  --color-sidebar-text-active: #1c71d8 !important;
+  --color-sidebar-icon-active: #1a5fb4 !important;
+  --color-sidebar-indicator: #1c71d8 !important;
+  --color-sidebar-text-active: #1a5fb4 !important;
 
   --text-primary: #1c1b1f !important;
   --text-secondary: #5e5c64 !important;
-  /* #6b6b74 clears 4.5:1 on --color-base (#f6f5f4), not just on white. */
-  --text-tertiary: #6b6b74 !important;
+  /* #5f5d66 clears 4.5:1 on --color-base-alt (#deddda) too. */
+  --text-tertiary: #5f5d66 !important;
   --border-color: rgba(0, 0, 0, 0.1) !important;
 
   --shadow-sm: 0 1px 2px rgb(0 0 6 / 6%), 0 1px 3px rgb(0 0 6 / 4%);
@@ -228,6 +224,7 @@
 
   --chart-grid: #d1d5db;
   --chart-text: #6b7280;
+  --chart-neutral: #8a8883;
   --chart-tooltip-bg: #ffffff;
   --chart-tooltip-border: #e4e4e7;
   --chart-tooltip-text: #1c1b1f;
@@ -241,17 +238,15 @@
   --color-on-surface: #ffffff !important;
   --color-sidebar: #2a2a2a !important;
   --color-on-sidebar: #ffffff !important;
-  --color-primary: #62a0ea !important;
-  --color-on-primary: #ffffff !important;
+  --color-primary: #8ab4f8 !important;
+  --color-on-primary: #1c1b1f !important;
   /**
    * Accessible primary pair (dark theme).
    *
-   * `--color-primary` is a LIGHT blue here, so white text on it is 2.72:1 —
-   * the failure is worse than in light mode. Inverting to dark text restores
-   * 6.27:1, and the same light blue also clears AA as inline text on the dark
-   * surface, so one token covers both usages.
+   * The primary is a light blue; dark text on it reaches 6.27:1. The stronger
+   * variant is lighter still, built for inline text and active states.
    */
-  --color-primary-strong: #62a0ea !important;
+  --color-primary-strong: #8ab4f8 !important;
   --color-on-primary-strong: #1c1b1f !important;
   --color-success: #33d17a !important;
   --color-success-text: #8ff0a4 !important;
@@ -261,13 +256,13 @@
   --color-danger-text: #ff9a8f !important;
   --color-error: #ff7b63 !important;
   --color-sidebar-icon: #9a9996 !important;
-  --color-sidebar-icon-active: #62a0ea !important;
+  --color-sidebar-icon-active: #8ab4f8 !important;
   --color-sidebar-indicator: #62a0ea !important;
-  --color-sidebar-text-active: #62a0ea !important;
+  --color-sidebar-text-active: #8ab4f8 !important;
 
   --text-primary: #ffffff !important;
   --text-secondary: #b5b5b5 !important;
-  --text-tertiary: #b8b8c0 !important;
+  --text-tertiary: #c0c0c8 !important;
   --border-color: rgba(255, 255, 255, 0.1) !important;
 
   --shadow-sm: 0 1px 2px rgb(0 0 6 / 20%), 0 1px 3px rgb(0 0 6 / 15%);
@@ -340,6 +335,7 @@
 
   --chart-grid: #71717a;
   --chart-text: #d4d4d8;
+  --chart-neutral: #b8b8c0;
   --chart-tooltip-bg: #383838;
   --chart-tooltip-border: #5e5c64;
   --chart-tooltip-text: #ffffff;
@@ -866,13 +862,13 @@
     color: var(--text-secondary);
   }
   .text-success {
-    color: var(--gnome-green-4);
+    color: var(--color-success-text);
   }
   .text-danger {
-    color: var(--gnome-red-3);
+    color: var(--color-danger-text);
   }
   .text-warning {
-    color: var(--gnome-yellow-6);
+    color: var(--color-warning-text);
   }
 
   /* ── Background utilities ── */

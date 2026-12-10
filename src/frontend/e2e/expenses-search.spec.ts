@@ -186,7 +186,7 @@ test("a date preset filters the API and survives a reload", async ({ page }) => 
   await page.reload();
 
   await expect(page).toHaveURL(/[?&]range=3m/);
-  await expect(page.getByText("Últimos 3 meses")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Quitar filtro Últimos 3 meses" })).toBeVisible();
 });
 
 test("clearing the filters is remembered across reloads", async ({ page }) => {

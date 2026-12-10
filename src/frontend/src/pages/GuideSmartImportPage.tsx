@@ -15,7 +15,7 @@ function Section({
     <section id={id} className="mb-10">
       <div className="flex items-center gap-3 mb-4">
         <div className="w-10 h-10 rounded-xl bg-[var(--color-primary)]/10 flex items-center justify-center flex-shrink-0">
-          <SymbolicIcon name={icon} size={20} className="text-[var(--color-primary)]" />
+          <SymbolicIcon name={icon} size={20} className="text-[var(--color-primary-strong)]" />
         </div>
         <h2 className="text-xl font-bold text-[var(--text-primary)]">{title}</h2>
       </div>
@@ -29,7 +29,7 @@ function Steps({ items }: { items: string[] }) {
     <ol className="space-y-2">
       {items.map((item, i) => (
         <li key={i} className="flex items-start gap-3">
-          <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex items-center justify-center text-xs font-bold">
+          <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] flex items-center justify-center text-xs font-bold">
             {i + 1}
           </span>
           <span className="text-sm text-[var(--text-secondary)] pt-0.5">{item}</span>
@@ -47,7 +47,7 @@ export default function GuideSmartImportPage() {
         <div className="max-w-4xl mx-auto py-8 px-4">
           <a
             href="/guide"
-            className="inline-flex items-center gap-1 text-sm text-[var(--color-primary)] hover:underline mb-6"
+            className="inline-flex items-center gap-1 text-sm text-[var(--color-primary-strong)] hover:underline mb-6"
           >
             ← Volver a la guía
           </a>
@@ -56,7 +56,7 @@ export default function GuideSmartImportPage() {
               <SymbolicIcon
                 name="arrow-up-right"
                 size={26}
-                className="text-[var(--color-primary)]"
+                className="text-[var(--color-primary-strong)]"
               />
             </div>
             <div>
@@ -92,7 +92,7 @@ export default function GuideSmartImportPage() {
               <a
                 key={nav.id}
                 href={`#${nav.id}`}
-                className="px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:bg-[var(--color-primary)]/10 hover:text-[var(--color-primary)] transition-colors"
+                className="px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--color-base-alt)] text-[var(--text-secondary)] hover:bg-[var(--color-primary)]/10 hover:text-[var(--color-primary-strong)] transition-colors"
               >
                 {nav.label}
               </a>

@@ -272,9 +272,10 @@ gráfico. El mismo header, la misma altura de plot y los mismos estados aplican 
 
 ### Paleta de gráficos (fase 2)
 
-Paleta GNOME 50 atenuada, aprobada con el mock. **Pendiente de agregar a `index.css`**;
-hasta entonces no reemplaza los tokens de producción. Los textos siguen usando
-`--color-*-text`; estos colores son para barras, dots y pastillas.
+Paleta GNOME 50 atenuada, aprobada con el mock. El acento AA (`--color-primary`
+`#1c71d8`, `--color-primary-strong` `#1a5fb4`) y `--chart-neutral` ya están en
+`index.css`; la paleta categórica completa sigue pendiente de migración. Los textos
+siguen usando `--color-*-text`; estos colores son para barras, dots y pastillas.
 
 | Uso | Hex | Contraste sobre blanco |
 | --- | --- | --- |

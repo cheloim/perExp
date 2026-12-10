@@ -89,7 +89,7 @@ export default function AdminPage() {
               onClick={() => setTab(t)}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
                 tab === t
-                  ? "border-[var(--color-primary)] text-[var(--color-primary)]"
+                  ? "border-[var(--color-primary)] text-[var(--color-primary-strong)]"
                   : "border-transparent text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
               }`}
             >
@@ -1433,7 +1433,7 @@ function SystemTab() {
                         </button>
                       )}
                       {state === "running" && (
-                        <span className="text-xs text-[var(--color-primary)] flex items-center gap-1">
+                        <span className="text-xs text-[var(--color-primary-strong)] flex items-center gap-1">
                           <span className="animate-spin">⏳</span> Ejecutando...
                         </span>
                       )}

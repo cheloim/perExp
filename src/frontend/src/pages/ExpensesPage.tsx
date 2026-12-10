@@ -46,6 +46,8 @@ import { buildFilterChips, type FilterChip } from "../utils/expenseFilterChips";
 import { hasMorePages, paginationLabel } from "../utils/pagination";
 import { ExpensesFilterBar } from "../components/expenses/ExpensesFilterBar";
 import PeriodNavigator from "../components/PeriodNavigator";
+import PageHeader from "../components/ui/PageHeader";
+import { formatMonth } from "../utils/period";
 
 type SortField = "date" | "category" | "bank" | "person" | "amount";
 type SortDir = "asc" | "desc";
@@ -505,7 +507,7 @@ export default function ExpensesPage() {
 
   const thClass = (field: SortField) =>
     `px-4 py-3 text-left cursor-pointer select-none hover:bg-[var(--color-base-alt)] whitespace-nowrap text-xs font-medium text-[var(--text-secondary)] uppercase ${
-      sort.field === field ? "text-[var(--color-primary)]" : ""
+      sort.field === field ? "text-[var(--color-primary-strong)]" : ""
     }`;
 
   const sortedExpenses = useMemo(() => {
@@ -738,6 +740,19 @@ export default function ExpensesPage() {
   );
   const activeFiltersCount = chips.length;
 
+  // The header states the period actually in force and how many extra filters
+  // narrow the list, so the page identity matches the rows below.
+  const dateChip = chips.find((chip) => chip.kind === "date");
+  const headerPeriod = dateChip?.label ?? formatMonth(filters.month ?? periodMonth);
+  const extraFiltersCount = activeFiltersCount - (dateChip ? 1 : 0);
+  const headerFilters =
+    extraFiltersCount > 0
+      ? `${extraFiltersCount} filtro${extraFiltersCount === 1 ? "" : "s"} activo${
+          extraFiltersCount === 1 ? "" : "s"
+        }`
+      : null;
+  const headerSubtitle = [headerPeriod, headerFilters].filter(Boolean).join(" · ");
+
   const clearChip = useCallback(
     (chip: FilterChip) => {
       switch (chip.kind) {
@@ -823,34 +838,43 @@ export default function ExpensesPage() {
         </div>
       )}
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold text-[var(--text-primary)]">Gastos</h1>
-          <PeriodNavigator month={filters.month ?? periodMonth} onChange={setPeriodMonth} />
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={exportCSV}
-            className="gnome-btn-secondary-round text-sm"
-            title="Exportar gastos a CSV"
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="inline mr-1">
-              <path
-                d="M3 10v3h10v-3M8 2v8M5 7l3 3 3-3"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            CSV
-          </button>
-          <button onClick={() => setEditing(null)} className="gnome-btn-primary-round text-sm">
-            <span className="text-base leading-none">+</span>
-            <span>Nuevo gasto</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Gastos"
+        subtitle={headerSubtitle}
+        actions={
+          <>
+            <PeriodNavigator
+              month={filters.month ?? periodMonth}
+              onChange={setPeriodMonth}
+              className="max-md:w-full max-md:justify-between"
+            />
+            <button
+              onClick={exportCSV}
+              className="gnome-btn-secondary-round text-sm max-md:w-full"
+              title="Exportar gastos a CSV"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="inline mr-1">
+                <path
+                  d="M3 10v3h10v-3M8 2v8M5 7l3 3 3-3"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Exportar CSV
+            </button>
+            <button
+              onClick={() => setEditing(null)}
+              className="gnome-btn-primary-round text-sm max-md:w-full"
+            >
+              <span className="text-base leading-none">+</span>
+              <span>Nuevo gasto</span>
+            </button>
+          </>
+        }
+        actionsClassName="max-md:flex-col max-md:items-stretch"
+      />
 
       {/* Category suggestions banner */}
       {showSuggestions && (
@@ -934,10 +958,10 @@ export default function ExpensesPage() {
           return (
             <>
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-medium text-secondary">Resumen</h2>
+                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Resumen</h2>
                 <Link
                   to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
-                  className="text-xs text-[var(--color-primary)] hover:underline"
+                  className="text-xs text-[var(--color-primary-strong)] hover:underline"
                 >
                   Ver análisis por categoría →
                 </Link>
@@ -1176,7 +1200,7 @@ export default function ExpensesPage() {
                                     {titleCase(exp.description)}
                                   </span>
                                   {exp.installment_number && exp.installment_total && (
-                                    <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border border-[var(--color-primary)] text-[var(--color-primary)] shrink-0 font-medium">
+                                    <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border border-[var(--color-primary)] text-[var(--color-primary-strong)] shrink-0 font-medium">
                                       <SymbolicIcon name="installments" size={10} />
                                       {exp.installment_number}/{exp.installment_total}
                                     </span>
@@ -1478,7 +1502,7 @@ export default function ExpensesPage() {
           {hasMorePages(expenses.length, expenseStats?.count, visibleCount) && (
             <button
               onClick={() => setVisibleCount((prev) => prev + 100)}
-              className="text-xs text-[var(--color-primary)] hover:underline font-medium"
+              className="text-xs text-[var(--color-primary-strong)] hover:underline font-medium"
             >
               Ver más gastos
             </button>
