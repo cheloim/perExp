@@ -67,6 +67,7 @@ def _french_payment(principal: Decimal, tna: Decimal, installments: int) -> Deci
 def _amortization_rows(
     principal: Decimal, tna: Decimal, installments: int
 ) -> list[dict[str, Decimal]]:
+    # Frozen copy for this migration: do not import live service code here.
     balance = _money(principal)
     if installments <= 0:
         return []

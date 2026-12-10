@@ -842,6 +842,8 @@ def create_prepayment(
         loan.status = "paid_off"
     elif data.strategy == "reduce_term":
         result = _reduce_term_rows(_pending(loan), loan.tna, old_balance, new_balance, data.date)
+        # Eliminated coupons are future projections that were never charged;
+        # the contractual snapshot keeps the original schedule for comparison.
         for item in result.eliminated:
             db.delete(item)
         if result.active:
