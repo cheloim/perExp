@@ -216,6 +216,16 @@ class LoanPrepaymentResponse(BaseModel):
     installments: list[LoanInstallmentResponse] | None = None
 
 
+class LoanPrepaymentPreviewResponse(BaseModel):
+    date: dt.date
+    amount: float
+    amount_ars: float | None
+    fee: float
+    unit: str
+    new_balance: float
+    installments: list[LoanInstallmentResponse]
+
+
 class UvaRateResponse(BaseModel):
     date: dt.date
     value: float

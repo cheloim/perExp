@@ -14,6 +14,8 @@ from app.schemas.loans import (
     LoanCreate,
     LoanPayRequest,
     LoanPrepaymentCreate,
+    LoanPrepaymentItem,
+    LoanPrepaymentPreviewResponse,
     LoanPrepaymentResponse,
     LoanResponse,
     LoanScheduleResponse,
@@ -141,6 +143,38 @@ def pay_installment(
         uva=uva,
         user_name=current_user.full_name or current_user.email,
     )
+
+
+@router.get(
+    "/{loan_id}/prepayments",
+    response_model=list[LoanPrepaymentItem],
+    summary="List capital advances",
+    description="Capital advances for a loan visible to the user's family group.",
+)
+def list_prepayments(
+    loan_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.list_prepayments(db, current_user, loan_id)
+
+
+@router.post(
+    "/{loan_id}/prepayments/preview",
+    response_model=LoanPrepaymentPreviewResponse,
+    summary="Preview a capital advance",
+    description=(
+        "Calculates the rule-B schedule after a capital advance without persisting it. "
+        "Used by the projection to compare the real schedule with a scenario."
+    ),
+)
+def preview_prepayment(
+    loan_id: int,
+    payload: LoanPrepaymentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.preview_prepayment(db, current_user, loan_id, payload)
 
 
 @router.post(

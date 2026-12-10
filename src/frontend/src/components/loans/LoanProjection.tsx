@@ -1,19 +1,32 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import type { Loan, LoanSchedule } from "../../types/loans";
+import { useMutation } from "@tanstack/react-query";
+import type {
+  Loan,
+  LoanPrepaymentCreate,
+  LoanPrepaymentPreview,
+  LoanSchedule,
+} from "../../types/loans";
+import { loanErrorMessage, previewPrepayment } from "../../api/loans";
+import DateInput from "../ui/DateInput";
+import Field from "../ui/Field";
 import {
-  baselineSeries,
+  formatDateNumeric,
+  formatDateShort,
   formatLoanAmount,
   formatMoneyArs,
-  remainingInterest,
-  roundToStep,
-  simulateProjection,
-  sliderStep,
+  formatUva,
+  localTodayISO,
 } from "./loanMath";
-import type { ProjectionPoint } from "./loanMath";
 
 interface LoanProjectionProps {
   loan: Loan;
   schedule?: LoanSchedule;
+}
+
+interface DatePoint {
+  date: string;
+  balance: number;
+  installment?: number;
 }
 
 const CHART_WIDTH = 860;
@@ -24,103 +37,265 @@ const CHART_TOP = 24;
 const CHART_BOTTOM = 44;
 
 /**
- * Balance projection with and without a fixed monthly prepayment.
+ * Real-flow projection with an optional single capital advance.
  *
- * Pure SVG: no chart dependency. The baseline uses the backend schedule when
- * it is available, so only future installments are projected. The accelerated
- * line applies the monthly extra to capital and recalculates the required
- * installment month by month (rule B), stopping when the balance reaches zero.
+ * The baseline comes from the stored schedule available from the loan load
+ * date. The scenario is calculated by the backend preview endpoint with the
+ * same rule B and date proration as a real advance; it never persists anything.
  */
 export default function LoanProjection({ loan, schedule }: LoanProjectionProps) {
-  const step = sliderStep(loan.unit) === 1 ? 10 : 10_000;
-  const defaultExtra = Math.max(step, roundToStep(loan.payment * 0.35, step));
-  const maxExtra = Math.max(defaultExtra * 4, roundToStep(loan.payment, step), step);
-  const [extra, setExtra] = useState(defaultExtra);
+  const today = localTodayISO();
+  const [amount, setAmount] = useState(0);
+  const [unit, setUnit] = useState<Loan["unit"]>(loan.unit);
+  const [date, setDate] = useState(today);
+  const [scenario, setScenario] = useState<LoanPrepaymentPreview | null>(null);
   const titleId = useId().replace(/:/g, "");
   const descId = useId().replace(/:/g, "");
 
-  useEffect(() => {
-    setExtra(Math.max(step, roundToStep(loan.payment * 0.35, step)));
-  }, [loan.id, loan.payment, step]);
+  const previewMutation = useMutation({
+    mutationFn: (data: LoanPrepaymentCreate) => previewPrepayment(loan.id, data),
+    onSuccess: (data) => setScenario(data),
+  });
 
-  const futureInstallments = useMemo(
-    () => schedule?.installments?.filter((installment) => installment.status === "pending") ?? [],
+  useEffect(() => {
+    setAmount(0);
+    setUnit(loan.unit);
+    setDate(today);
+    setScenario(null);
+    previewMutation.reset();
+  }, [loan.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pending = useMemo(
+    () =>
+      (schedule?.installments ?? [])
+        .filter((installment) => installment.status === "pending")
+        .sort((a, b) => a.number - b.number),
     [schedule],
   );
-  const baseline = useMemo(
-    () => baselineSeries(loan, futureInstallments),
-    [loan, futureInstallments],
-  );
-  const accelerated = useMemo(() => simulateProjection(loan, extra), [loan, extra]);
-  const baselineInterest = useMemo(() => {
-    if (futureInstallments.length) {
-      return futureInstallments.reduce((sum, installment) => sum + installment.interest, 0);
+  const startDate = (loan.created_at ?? "").slice(0, 10) || loan.next_due_date;
+  const baselinePoints = useMemo<DatePoint[]>(() => {
+    if (pending.length === 0) return [];
+    const points: DatePoint[] = [
+      { date: startDate, balance: loan.current_balance, installment: loan.paid_installments },
+    ];
+    for (const installment of pending) {
+      if (installment.due_date >= startDate) {
+        points.push({
+          date: installment.due_date,
+          balance: installment.balance,
+          installment: installment.number,
+        });
+      }
     }
-    return remainingInterest(loan.current_balance, loan.tna, loan.remaining_installments);
-  }, [futureInstallments, loan]);
+    return points;
+  }, [loan.current_balance, loan.paid_installments, pending, startDate]);
 
-  const savings = Math.max(0, baselineInterest - accelerated.totalInterest);
-  const monthsSaved = Math.max(0, loan.term_total - accelerated.payoff);
-  const unit = loan.unit;
-  const chart = buildChart(loan, baseline, accelerated.series, accelerated.payoff);
+  const scenarioPending = useMemo(
+    () =>
+      (scenario?.installments ?? [])
+        .filter((installment) => installment.status === "pending")
+        .sort((a, b) => a.number - b.number),
+    [scenario],
+  );
+  const scenarioPoints = useMemo<DatePoint[]>(() => {
+    if (!scenario) return [];
+    const advanceDate = scenario.date < startDate ? startDate : scenario.date;
+    const points: DatePoint[] = [
+      { date: startDate, balance: loan.current_balance, installment: loan.paid_installments },
+      { date: advanceDate, balance: scenario.new_balance },
+    ];
+    for (const installment of scenarioPending) {
+      if (installment.due_date >= startDate) {
+        points.push({
+          date: installment.due_date,
+          balance: installment.balance,
+          installment: installment.number,
+        });
+      }
+    }
+    return points;
+  }, [loan.current_balance, loan.paid_installments, scenario, scenarioPending, startDate]);
 
-  const clamp = (value: number) =>
-    Math.max(0, Math.min(maxExtra, Number.isFinite(value) ? value : 0));
+  const baselineInterest = pending.reduce((sum, installment) => sum + installment.interest, 0);
+  const scenarioInterest = scenarioPending.reduce(
+    (sum, installment) => sum + installment.interest,
+    0,
+  );
+  const baselinePayment = pending[0]?.amount ?? loan.payment;
+  const scenarioPayment = scenarioPending[0]?.amount ?? 0;
+  const savings = scenario ? Math.max(0, baselineInterest - scenarioInterest) : 0;
+  const baselineEnd = pending[pending.length - 1]?.due_date ?? startDate;
+  const scenarioEnd = scenario
+    ? (scenarioPending[scenarioPending.length - 1]?.due_date ?? scenario.date)
+    : baselineEnd;
+  const uvaValue = loan.uva_value;
+  const maxAmount = useMemo(() => {
+    if (unit === loan.unit) return loan.current_balance;
+    if (unit === "ARS") {
+      return loan.current_balance_ars ?? loan.current_balance * (loan.uva_value ?? 1);
+    }
+    return loan.current_balance;
+  }, [loan, unit]);
+  const invalidAmount =
+    amount <= 0 ||
+    amount > maxAmount + 0.01 ||
+    (uvaValue == null && unit === "ARS" && loan.unit === "UVA");
+  const canCalculate =
+    Boolean(schedule) &&
+    pending.length > 0 &&
+    !invalidAmount &&
+    Boolean(date) &&
+    !previewMutation.isPending;
+
+  const resetScenario = () => {
+    setScenario(null);
+    previewMutation.reset();
+  };
+
+  const changeUnit = (next: Loan["unit"]) => {
+    if (next === unit) return;
+    setUnit(next);
+    setAmount(0);
+    resetScenario();
+  };
+
+  if (!schedule || pending.length === 0 || baselinePoints.length === 0) {
+    return (
+      <div className="card p-5">
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+          Flujo normal vs adelanto de capital
+        </h3>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">
+          Necesitamos el cronograma real del crédito para proyectar. Cuando esté disponible, vas a
+          poder comparar el flujo normal con un adelanto puntual.
+        </p>
+      </div>
+    );
+  }
+
+  const scenarioChartDate = scenario
+    ? scenario.date < startDate
+      ? startDate
+      : scenario.date
+    : undefined;
+  const chart = buildChart(loan, baselinePoints, scenarioPoints, scenarioChartDate);
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Sin adelantos vs con adelanto mensual
+            Flujo normal vs adelanto de capital
           </h3>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Compará cómo baja el saldo si sumás un monto fijo a capital todos los meses.
+            La línea base usa el cronograma real desde la fecha de carga (
+            {formatDateNumeric(startDate)}). El escenario calcula un adelanto puntual con la misma
+            lógica del backend, sin modificar el crédito.
           </p>
         </div>
-        <div className="w-full max-w-xs">
-          <label
-            htmlFor="loan-monthly-extra"
-            className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]"
-          >
-            Adelanto mensual
-          </label>
-          <div className="flex items-center gap-2">
-            <input
-              id="loan-monthly-extra"
-              type="number"
-              min={0}
-              max={maxExtra}
-              step={step}
-              inputMode="decimal"
-              value={extra}
-              onChange={(event) => setExtra(clamp(Number(event.target.value)))}
-              className="input text-right tabular-nums"
-            />
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">{unit}</span>
+        <div className="w-full max-w-md space-y-3">
+          {loan.unit === "UVA" && (
+            <div
+              role="group"
+              aria-label="Unidad del adelanto"
+              className="inline-flex rounded-lg border border-[var(--border-color)] bg-[var(--color-base-alt)] p-0.5"
+            >
+              {(["ARS", "UVA"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={unit === option}
+                  onClick={() => changeUnit(option)}
+                  className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                    unit === option
+                      ? "bg-[var(--color-surface)] text-[var(--text-primary)] shadow-sm"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label={`Monto del adelanto (${unit})`}
+              help={`Máximo disponible: ${formatScenarioAmount(unit, maxAmount)}.`}
+            >
+              <input
+                type="number"
+                min={0}
+                max={maxAmount}
+                step={unit === "UVA" ? 1 : 10_000}
+                inputMode="decimal"
+                value={amount || ""}
+                onChange={(event) => {
+                  setAmount(Math.max(0, Number(event.target.value) || 0));
+                  resetScenario();
+                }}
+                className="input text-right tabular-nums"
+                placeholder="0"
+              />
+            </Field>
+            <Field label="Fecha del adelanto" help="Formato dd/mm/yyyy.">
+              <DateInput
+                value={date}
+                onChange={(value) => {
+                  setDate(value);
+                  resetScenario();
+                }}
+              />
+            </Field>
           </div>
-          <input
-            type="range"
-            min={0}
-            max={maxExtra}
-            step={step}
-            value={extra}
-            aria-label="Ajustar adelanto mensual"
-            onChange={(event) => setExtra(clamp(Number(event.target.value)))}
-            className="mt-2 w-full accent-[var(--color-primary-strong)]"
-          />
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-[var(--text-tertiary)]">
+              {scenario
+                ? `Escenario para ${formatScenarioAmount(unit, scenario.amount)} el ${formatDateNumeric(
+                    scenario.date,
+                  )}.`
+                : "Ingresá un monto y una fecha para comparar."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                previewMutation.mutate({
+                  amount,
+                  unit,
+                  date,
+                  strategy: "reduce_installment",
+                });
+              }}
+              disabled={!canCalculate}
+              aria-busy={previewMutation.isPending || undefined}
+              className="gnome-btn-primary-strong shrink-0 text-sm disabled:opacity-50"
+            >
+              {previewMutation.isPending ? "Calculando…" : "Calcular escenario"}
+            </button>
+          </div>
+          {invalidAmount && amount > 0 && (
+            <p role="alert" className="text-xs text-[var(--color-danger-text)]">
+              El monto no puede superar el saldo disponible.
+            </p>
+          )}
+          {previewMutation.error && (
+            <p role="alert" className="text-xs text-[var(--color-danger-text)]">
+              {loanErrorMessage(previewMutation.error, "No pudimos calcular el escenario.")}
+            </p>
+          )}
         </div>
       </div>
 
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
         <span className="inline-flex items-center gap-2">
           <span aria-hidden="true" className="h-0.5 w-5 bg-[var(--text-tertiary)]" />
-          Sin adelantos
+          Flujo normal
         </span>
-        <span className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className="h-0.5 w-5 bg-[var(--color-primary-strong)]" />
-          Con adelanto mensual de {formatLoanAmount(loan, extra)}
-        </span>
+        {scenario && (
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className="h-0.5 w-5 bg-[var(--color-primary-strong)]" />
+            Escenario con adelanto
+          </span>
+        )}
       </div>
 
       <div className="overflow-hidden rounded-lg border border-[var(--border-color)] bg-[var(--color-surface)]">
@@ -130,11 +305,14 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
           aria-labelledby={`${titleId} ${descId}`}
           className="h-auto w-full"
         >
-          <title id={titleId}>Evolución del saldo sin adelantos y con adelanto mensual</title>
+          <title id={titleId}>Evolución del saldo del crédito</title>
           <desc id={descId}>
-            Saldo sin adelantos hasta la cuota {loan.term_total}. Con un adelanto mensual de{" "}
-            {formatLoanAmount(loan, extra)}, la cancelación total ocurre en la cuota{" "}
-            {accelerated.payoff}.
+            Flujo normal desde la carga del crédito hasta la cuota {loan.term_total}.
+            {scenario
+              ? ` Escenario con un adelanto de ${formatScenarioAmount(unit, scenario.amount)} el ${formatDateNumeric(
+                  scenario.date,
+                )}.`
+              : " Todavía no hay un escenario de adelanto."}
           </desc>
           <text
             x={14}
@@ -144,7 +322,7 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
             fontSize={10}
             fill="var(--text-tertiary)"
           >
-            Saldo ({unit})
+            Saldo ({loan.unit})
           </text>
           <text
             x={CHART_LEFT + chart.plotWidth / 2}
@@ -153,7 +331,7 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
             fontSize={10}
             fill="var(--text-tertiary)"
           >
-            Número de cuota
+            Fecha
           </text>
 
           {chart.gridLines.map((line) => (
@@ -178,23 +356,24 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
             </g>
           ))}
 
-          <path d={chart.areaPath} fill="var(--color-primary)" opacity={0.1} />
           <path
             d={chart.baselinePath}
             fill="none"
             stroke="var(--text-tertiary)"
             strokeWidth={2}
-            opacity={0.7}
+            opacity={0.8}
           />
-          <path
-            d={chart.acceleratedPath}
-            fill="none"
-            stroke="var(--color-primary-strong)"
-            strokeWidth={2.5}
-          />
+          {chart.scenarioPath && (
+            <path
+              d={chart.scenarioPath}
+              fill="none"
+              stroke="var(--color-primary-strong)"
+              strokeWidth={2.5}
+            />
+          )}
 
           {chart.xTicks.map((tick) => (
-            <g key={tick.month}>
+            <g key={tick.date}>
               <line
                 x1={tick.x}
                 y1={CHART_TOP + chart.plotHeight}
@@ -209,72 +388,98 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
                 fontSize={9}
                 fill="var(--text-tertiary)"
               >
-                {tick.month}
+                {formatMonthTick(tick.date)}
               </text>
             </g>
           ))}
 
-          <line
-            x1={chart.payoffX}
-            y1={CHART_TOP}
-            x2={chart.payoffX}
-            y2={CHART_TOP + chart.plotHeight}
-            stroke="var(--color-warning)"
-            strokeWidth={1.5}
-            strokeDasharray="4 4"
-            opacity={0.65}
-          />
-          <circle
-            cx={chart.payoffX}
-            cy={CHART_TOP + chart.plotHeight}
-            r={4}
-            fill="var(--color-warning)"
-          />
-          <text
-            x={chart.payoffLabelX}
-            y={CHART_TOP + 14}
-            textAnchor={chart.payoffAnchor}
-            fontSize={10}
-            fontWeight={700}
-            fill="var(--color-warning-text)"
-          >
-            Cancelación total · cuota {accelerated.payoff}
-          </text>
+          {chart.advanceX != null && (
+            <>
+              <line
+                x1={chart.advanceX}
+                y1={CHART_TOP}
+                x2={chart.advanceX}
+                y2={CHART_TOP + chart.plotHeight}
+                stroke="var(--color-warning)"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+                opacity={0.8}
+              />
+              <text
+                x={chart.advanceX + chart.advanceLabelOffset}
+                y={CHART_TOP + 14}
+                textAnchor={chart.advanceLabelAnchor}
+                fontSize={10}
+                fontWeight={700}
+                fill="var(--color-warning-text)"
+              >
+                Adelanto
+              </text>
+            </>
+          )}
         </svg>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Cuotas hasta cancelar"
-          value={`${accelerated.payoff} vs ${loan.term_total}`}
-          detail={monthsSaved > 0 ? `${monthsSaved} cuotas menos` : "sin diferencia"}
-        />
-        <StatCard
-          label="Ahorro de intereses"
-          value={formatLoanAmount(loan, savings)}
+          label="Próxima cuota"
+          value={formatLoanAmount(loan, baselinePayment)}
           detail={
-            loan.unit === "UVA"
-              ? `${formatMoneyArs(savings * (loan.uva_value ?? 0))} al valor BCRA`
-              : "Intereses futuros"
+            scenario
+              ? `Nueva: ${formatLoanAmount(loan, scenarioPayment)}`
+              : "Flujo normal del cronograma"
           }
         />
         <StatCard
-          label="Adelanto acumulado"
-          value={formatLoanAmount(loan, accelerated.totalExtra)}
+          label="Ahorro de intereses"
+          value={scenario ? formatLoanAmount(loan, savings) : "—"}
           detail={
-            loan.unit === "UVA"
-              ? `${formatMoneyArs(accelerated.totalExtra * (loan.uva_value ?? 0))} estimado`
-              : `${accelerated.months} meses`
+            scenario
+              ? isUva(loan) && uvaValue
+                ? `${formatMoneyArs(savings * uvaValue)} estimado`
+                : "Escenario vs flujo normal"
+              : "Calculá un adelanto"
+          }
+        />
+        <StatCard
+          label="Saldo después"
+          value={scenario ? formatLoanAmount(loan, scenario.new_balance) : "—"}
+          detail={
+            scenario && isUva(loan) && uvaValue
+              ? formatMoneyArs(scenario.new_balance * uvaValue)
+              : "Capital remanente"
+          }
+        />
+        <StatCard
+          label="Fin del crédito"
+          value={formatDateShort(scenario ? scenarioEnd : baselineEnd)}
+          detail={
+            scenario
+              ? scenarioPayment > 0
+                ? "Misma fecha de fin"
+                : "Cancelación total"
+              : "Cronograma actual"
           }
         />
       </div>
 
-      <p className="mt-3 text-xs text-[var(--text-tertiary)]">
-        Proyección estimada con sistema francés. El adelanto se suma a la cuota y se imputa a
-        capital; la cuota requerida se recalcula mes a mes. No incluye comisión.
-      </p>
+      {scenario && (
+        <p className="mt-3 text-xs text-[var(--text-tertiary)]">
+          Comisión estimada: {formatMoneyArs(scenario.fee)} · Total a desembolsar:{" "}
+          {scenario.amount_ars != null ? formatMoneyArs(scenario.amount_ars + scenario.fee) : "—"}.
+          El escenario no registra el adelanto.
+        </p>
+      )}
     </div>
   );
+}
+
+function isUva(loan: Loan): boolean {
+  return loan.unit === "UVA";
+}
+
+function formatScenarioAmount(unit: Loan["unit"], value: number): string {
+  return unit === "UVA" ? formatUva(value) : formatMoneyArs(value);
 }
 
 function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
@@ -289,6 +494,21 @@ function StatCard({ label, value, detail }: { label: string; value: string; deta
   );
 }
 
+function dateValue(iso: string): number {
+  const [year, month, day] = iso.split("-").map(Number);
+  return Date.UTC(year, month - 1, day);
+}
+
+function isoFromDay(value: number): string {
+  return new Date(value).toISOString().slice(0, 10);
+}
+
+function formatMonthTick(iso: string): string {
+  return new Intl.DateTimeFormat("es-AR", { month: "short", year: "2-digit" }).format(
+    new Date(`${iso}T12:00:00`),
+  );
+}
+
 function compactNumber(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(".", ",")}M`;
   if (value >= 1_000) return `${Math.round(value / 1_000)}k`;
@@ -299,75 +519,64 @@ interface ChartGeometry {
   plotWidth: number;
   plotHeight: number;
   gridLines: { value: number; y: number }[];
-  xTicks: { month: number; x: number }[];
+  xTicks: { date: string; x: number }[];
   baselinePath: string;
-  acceleratedPath: string;
-  areaPath: string;
-  payoffX: number;
-  payoffLabelX: number;
-  payoffAnchor: "start" | "end";
+  scenarioPath: string;
+  advanceX: number | null;
+  advanceLabelOffset: number;
+  advanceLabelAnchor: "start" | "end";
 }
 
 function buildChart(
   loan: Loan,
-  baseline: ProjectionPoint[],
-  accelerated: ProjectionPoint[],
-  payoff: number,
+  baseline: DatePoint[],
+  scenario: DatePoint[],
+  advanceDate?: string,
 ): ChartGeometry {
   const plotWidth = CHART_WIDTH - CHART_LEFT - CHART_RIGHT;
   const plotHeight = CHART_HEIGHT - CHART_TOP - CHART_BOTTOM;
-  const xMin = loan.paid_installments;
-  const xMax = Math.max(loan.term_total, loan.paid_installments + 1);
-  const yMax = Math.max(1, loan.current_balance);
-  const x = (month: number) => CHART_LEFT + ((month - xMin) / Math.max(1, xMax - xMin)) * plotWidth;
+  const allPoints = scenario.length > 0 ? [...baseline, ...scenario] : baseline;
+  const allDates = allPoints.map((point) => dateValue(point.date));
+  const xMin = Math.min(...allDates);
+  const xMax = Math.max(...allDates);
+  const safeXMax = xMax > xMin ? xMax : xMin + 30 * 86_400_000;
+  const yMax = Math.max(1, loan.current_balance, ...allPoints.map((point) => point.balance));
+  const x = (iso: string) => CHART_LEFT + ((dateValue(iso) - xMin) / (safeXMax - xMin)) * plotWidth;
   const y = (balance: number) =>
     CHART_TOP + (1 - Math.max(0, Math.min(balance, yMax)) / yMax) * plotHeight;
-  const path = (points: ProjectionPoint[]) =>
-    points
+  const path = (points: DatePoint[], sort = false) => {
+    const ordered = sort
+      ? [...points].sort((a, b) => dateValue(a.date) - dateValue(b.date))
+      : points;
+    return ordered
       .map(
         (point, index) =>
-          `${index === 0 ? "M" : "L"}${x(point.month).toFixed(1)},${y(point.balance).toFixed(1)}`,
+          `${index === 0 ? "M" : "L"}${x(point.date).toFixed(1)},${y(point.balance).toFixed(1)}`,
       )
       .join(" ");
-
-  const baselineUntilPayoff = baseline.filter(
-    (point) => point.month >= loan.paid_installments && point.month <= payoff,
-  );
-  const areaPoints = [
-    ...accelerated.map((point) => `${x(point.month).toFixed(1)},${y(point.balance).toFixed(1)}`),
-    ...baselineUntilPayoff
-      .slice()
-      .reverse()
-      .map((point) => `${x(point.month).toFixed(1)},${y(point.balance).toFixed(1)}`),
-  ];
-  const areaPath = areaPoints.length > 1 ? `M${areaPoints.join(" L")} Z` : "";
+  };
 
   const gridLines = Array.from({ length: 5 }, (_, index) => {
     const value = (yMax / 4) * index;
     return { value, y: y(value) };
   });
 
-  const xStep = xMax - xMin > 120 ? 24 : 12;
-  const ticks: number[] = [];
-  for (let month = Math.ceil(xMin / xStep) * xStep; month < xMax; month += xStep) {
-    ticks.push(month);
-  }
-  if (!ticks.includes(xMin)) ticks.unshift(xMin);
-  if (!ticks.includes(xMax)) ticks.push(xMax);
-
-  const payoffX = x(payoff);
-  const payoffAnchor = payoffX > CHART_LEFT + plotWidth * 0.68 ? "end" : "start";
+  const ticks = Array.from({ length: 5 }, (_, index) => {
+    const stamp = xMin + ((safeXMax - xMin) * index) / 4;
+    return { date: isoFromDay(stamp), x: x(isoFromDay(stamp)) };
+  });
+  const advanceX = advanceDate ? x(advanceDate) : null;
+  const advanceLabelOffset = advanceX != null && advanceX > CHART_LEFT + plotWidth * 0.68 ? -8 : 8;
 
   return {
     plotWidth,
     plotHeight,
     gridLines,
-    xTicks: ticks.map((month) => ({ month, x: x(month) })),
+    xTicks: ticks,
     baselinePath: path(baseline),
-    acceleratedPath: path(accelerated),
-    areaPath,
-    payoffX,
-    payoffLabelX: payoffX + (payoffAnchor === "end" ? -8 : 8),
-    payoffAnchor,
+    scenarioPath: scenario.length > 0 ? path(scenario, true) : "",
+    advanceX,
+    advanceLabelOffset,
+    advanceLabelAnchor: advanceLabelOffset < 0 ? "end" : "start",
   };
 }

@@ -115,6 +115,16 @@ export interface LoanPrepayment {
   created_at?: string;
 }
 
+export interface LoanPrepaymentPreview {
+  date: string;
+  amount: number;
+  amount_ars: number | null;
+  fee: number;
+  unit: LoanUnit;
+  new_balance: number;
+  installments: LoanInstallment[];
+}
+
 export interface LoanPrepaymentResult {
   loan: Loan;
   prepayment: LoanPrepayment;
