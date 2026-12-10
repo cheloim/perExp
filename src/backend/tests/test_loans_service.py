@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from fastapi import HTTPException
 
-from app.models import Loan, LoanInstallment, User, UvaRate
+from app.models import Loan, LoanInstallment, LoanPrepayment, User, UvaRate
 from app.schemas.loans import (
     LoanCancelRequest,
     LoanCreate,
@@ -222,6 +222,57 @@ def test_prepayment_before_the_period_uses_the_new_balance_for_the_whole_coupon(
 
     assert installments[0]["interest"] == pytest.approx(45000.00)
     assert installments[0]["amount"] < 112825.41
+
+
+def test_preview_prepayment_does_not_persist_and_matches_create(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="60", term=12)
+    initial_balance = loan.current_balance
+    initial_rows = [
+        (item.number, item.amount, item.capital, item.interest, item.balance)
+        for item in loan.installments
+    ]
+    data = LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2025, 12, 31))
+
+    preview = loans.preview_prepayment(db, user, loan.id, data)
+
+    assert db.query(LoanPrepayment).count() == 0
+    db.refresh(loan)
+    assert loan.current_balance == initial_balance
+    assert [
+        (item.number, item.amount, item.capital, item.interest, item.balance)
+        for item in loan.installments
+    ] == initial_rows
+    assert preview["new_balance"] == 900000.0
+
+    _, _, created = loans.create_prepayment(db, user, loan.id, data)
+    preview_rows = [
+        (item["number"], item["amount"], item["capital"], item["interest"], item["balance"])
+        for item in preview["installments"]
+    ]
+    created_rows = [
+        (item["number"], item["amount"], item["capital"], item["interest"], item["balance"])
+        for item in created
+    ]
+    assert preview_rows == created_rows
+
+
+def test_list_prepayments_orders_newest_first(db):
+    user = _user(db)
+    loan = _create_loan(db, user, term=12)
+
+    for amount, day in ((Decimal("100000"), 5), (Decimal("200000"), 20)):
+        loans.create_prepayment(
+            db,
+            user,
+            loan.id,
+            LoanPrepaymentCreate(amount=amount, date=date(2026, 1, day)),
+        )
+
+    result = loans.list_prepayments(db, user, loan.id)
+
+    assert [item["amount"] for item in result] == [200000.0, 100000.0]
+    assert [item["date"].day for item in result] == [20, 5]
 
 
 def test_prepayment_after_exemption_has_no_fee(db):

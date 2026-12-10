@@ -8,6 +8,7 @@ import { makeLoan, makeSchedule } from "../components/loans/loanFixtures";
 const h = vi.hoisted(() => ({
   getLoans: vi.fn(),
   getLoanSchedule: vi.fn(),
+  getLoanPrepayments: vi.fn(),
   createLoan: vi.fn(),
   createPrepayment: vi.fn(),
   payInstallment: vi.fn(),
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   const loan = makeLoan();
   h.getLoanSchedule.mockResolvedValue(makeSchedule(loan));
+  h.getLoanPrepayments.mockResolvedValue([]);
 });
 
 describe("LoansPage query states", () => {
@@ -80,6 +82,11 @@ describe("LoansPage query states", () => {
     expect(screen.getByRole("tab", { name: "Adelanto de capital" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Adelanto de capital" })).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("$ 500.000,00");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Adelantos" }));
+    expect(await screen.findByText("Sin adelantos registrados")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar adelanto" }));
+    expect(screen.getByLabelText(/Fecha del adelanto/)).toBeInTheDocument();
     expect(screen.getByText("4 / 24")).toBeInTheDocument();
     expect(screen.getByText("21 cuotas restantes")).toBeInTheDocument();
     expect(screen.queryByText("Cuotas restantes")).not.toBeInTheDocument();

@@ -292,84 +292,6 @@ export function prepaymentFeeInfo(
   };
 }
 
-export interface ProjectionPoint {
-  /** Absolute installment number (1-based). */
-  month: number;
-  balance: number;
-}
-
-export interface ProjectionSimulation {
-  series: ProjectionPoint[];
-  months: number;
-  payoff: number;
-  totalInterest: number;
-  totalExtra: number;
-}
-
-/**
- * Fixed monthly extra, applied 100% to capital, keeping the original end date
- * as a ceiling. Rule B: the required installment is recalculated every month
- * on the remaining balance and remaining term.
- */
-export function simulateProjection(
-  loan: Pick<Loan, "current_balance" | "tna" | "remaining_installments" | "paid_installments">,
-  extra: number,
-): ProjectionSimulation {
-  const monthlyRate = loan.tna / 100 / 12;
-  const totalMonths = loan.remaining_installments;
-  let balance = loan.current_balance;
-  let months = 0;
-  let totalInterest = 0;
-  let totalExtra = 0;
-  const series: ProjectionPoint[] = [
-    { month: loan.paid_installments, balance: loan.current_balance },
-  ];
-  const safeExtra = Math.max(0, extra);
-
-  while (balance > 0.01 && months < totalMonths) {
-    const remaining = totalMonths - months;
-    const required = frenchPayment(balance, loan.tna, remaining);
-    const interest = balance * monthlyRate;
-    const requiredCapital = Math.max(0, required - interest);
-    const extraApplied = Math.min(safeExtra, Math.max(0, balance - requiredCapital));
-    const capital = Math.min(balance, requiredCapital + extraApplied);
-    if (capital <= 0.01 && safeExtra <= 0) break;
-
-    balance = Math.max(0, balance - capital);
-    totalInterest += interest;
-    totalExtra += extraApplied;
-    months += 1;
-    series.push({ month: loan.paid_installments + months, balance });
-  }
-
-  return {
-    series,
-    months,
-    payoff: loan.paid_installments + months,
-    totalInterest,
-    totalExtra,
-  };
-}
-
-export function baselineSeries(
-  loan: Pick<Loan, "current_balance" | "tna" | "remaining_installments" | "paid_installments">,
-  installments?: LoanInstallment[],
-): ProjectionPoint[] {
-  if (installments && installments.length > 0) {
-    return [
-      { month: loan.paid_installments, balance: loan.current_balance },
-      ...issuePoints(installments),
-    ];
-  }
-  return simulateProjection(loan, 0).series;
-}
-
-function issuePoints(installments: LoanInstallment[]): ProjectionPoint[] {
-  return [...installments]
-    .sort((a, b) => a.number - b.number)
-    .map((installment) => ({ month: installment.number, balance: installment.balance }));
-}
-
 export function toArs(loan: Loan, amount: number): number | null {
   if (loan.unit === "ARS") return amount;
   if (loan.uva_value) return amount * loan.uva_value;
@@ -422,14 +344,4 @@ export function formatLoanAmountArs(loan: Loan, amount: number): string {
 
 export function formatMoneyArs(amount: number): string {
   return formatMoney(amount, "ARS");
-}
-
-/** Step used by sliders: UVA works in whole units, ARS in ten thousands. */
-export function sliderStep(unit: LoanUnit): number {
-  return unit === "UVA" ? 1 : 10_000;
-}
-
-export function roundToStep(value: number, step: number): number {
-  if (step <= 0) return value;
-  return Math.round(value / step) * step;
 }

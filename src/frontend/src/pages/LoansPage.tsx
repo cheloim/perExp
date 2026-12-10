@@ -73,6 +73,7 @@ export default function LoansPage() {
   const invalidateLoans = () => {
     queryClient.invalidateQueries({ queryKey: ["loans"] });
     queryClient.invalidateQueries({ queryKey: ["loan-schedule"] });
+    queryClient.invalidateQueries({ queryKey: ["loan-prepayments"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 

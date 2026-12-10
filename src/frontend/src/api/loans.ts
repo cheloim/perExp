@@ -5,7 +5,9 @@ import type {
   LoanCancel,
   LoanCreate,
   LoanPayment,
+  LoanPrepayment,
   LoanPrepaymentCreate,
+  LoanPrepaymentPreview,
   LoanPrepaymentResult,
   LoanSchedule,
   LoanUpdate,
@@ -36,8 +38,14 @@ export const getLoanSchedule = (id: number) =>
 export const payInstallment = (id: number, number: number, data: LoanPayment = {}) =>
   api.post<Loan>(`/loans/${id}/installments/${number}/pay`, data).then((r) => r.data);
 
+export const getLoanPrepayments = (id: number) =>
+  api.get<LoanPrepayment[]>(`/loans/${id}/prepayments`).then((r) => r.data);
+
 export const createPrepayment = (id: number, data: LoanPrepaymentCreate) =>
   api.post<LoanPrepaymentResult>(`/loans/${id}/prepayments`, data).then((r) => r.data);
+
+export const previewPrepayment = (id: number, data: LoanPrepaymentCreate) =>
+  api.post<LoanPrepaymentPreview>(`/loans/${id}/prepayments/preview`, data).then((r) => r.data);
 
 export const cancelLoan = (id: number, data: LoanCancel = {}) =>
   api.post<Loan>(`/loans/${id}/cancel`, data).then((r) => r.data);

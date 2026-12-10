@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { Loan, LoanPrepaymentCreate, LoanSchedule } from "../../types/loans";
+import { getLoanPrepayments } from "../../api/loans";
 import { ConfirmDialog } from "../ConfirmDialog";
 import SymbolicIcon from "../SymbolicIcon";
 import { QueryErrorBanner } from "../ui/QueryState";
 import LoanPrepayment from "./LoanPrepayment";
+import LoanPrepaymentsTab from "./LoanPrepaymentsTab";
 import LoanProjection from "./LoanProjection";
 import LoanScheduleView from "./LoanSchedule";
 import {
@@ -16,12 +19,13 @@ import {
   typeLabel,
 } from "./loanMath";
 
-type TabKey = "schedule" | "projection" | "prepay" | "data";
+type TabKey = "schedule" | "projection" | "prepay" | "prepayments" | "data";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "schedule", label: "Cronograma" },
   { key: "projection", label: "Proyección" },
   { key: "prepay", label: "Adelanto de capital" },
+  { key: "prepayments", label: "Adelantos" },
   { key: "data", label: "Datos del crédito" },
 ];
 
@@ -65,6 +69,10 @@ export default function LoanDetail({
   const [payOpen, setPayOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const prepaymentsQuery = useQuery({
+    queryKey: ["loan-prepayments", loan.id],
+    queryFn: () => getLoanPrepayments(loan.id),
+  });
 
   useEffect(() => {
     setTab("schedule");
@@ -323,6 +331,16 @@ export default function LoanDetail({
               onBack={() => selectTab("schedule")}
             />
           </>
+        )}
+        {tab === "prepayments" && (
+          <LoanPrepaymentsTab
+            loan={loan}
+            prepayments={prepaymentsQuery.data ?? []}
+            isLoading={prepaymentsQuery.isLoading}
+            isError={prepaymentsQuery.isError}
+            onRetry={() => void prepaymentsQuery.refetch()}
+            onRegister={() => selectTab("prepay")}
+          />
         )}
         {tab === "data" && (
           <LoanData

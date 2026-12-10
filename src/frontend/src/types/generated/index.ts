@@ -182,6 +182,8 @@ export * from "./loanPrepayment.ts";
 export * from "./loanPrepaymentCreate.ts";
 export * from "./loanPrepaymentCreateStrategy.ts";
 export * from "./loanPrepaymentCreateUnit.ts";
+export * from "./loanPrepaymentPreviewResponse.ts";
+export * from "./loanPrepaymentPreviewResponseUnit.ts";
 export * from "./loanPrepaymentResponse.ts";
 export * from "./loanPrepaymentStrategy.ts";
 export * from "./loanResponse.ts";

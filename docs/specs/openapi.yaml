@@ -4857,15 +4857,34 @@ paths:
         required: true
         schema:
           type: integer
+    get:
+      tags: [loans]
+      summary: List capital advances
+      description: Capital advances for a loan visible to the user's family group, newest first.
+      operationId: listLoanPrepayments
+      responses:
+        '200':
+          description: Capital advances
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LoanPrepayment'
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not visible to the user
     post:
       tags: [loans]
       summary: Apply a prepayment with strategy B
       description: |
         The amount is imputed 100% to capital. Strategy B keeps the original due
-        dates and installment count, recalculates each pending installment over
-        the remaining balance and cancels the pending installments if the balance
-        reaches zero. The fee uses fee_rate unless the prepayment reaches the
-        greater of 25% of the term and 180 days from start_date.
+        dates and installment count, prorates the next coupon interest by the
+        advance date and recalculates the following pending installments. If the
+        balance reaches zero, pending installments are canceled. The fee uses
+        fee_rate unless the prepayment reaches the greater of 25% of the term and
+        180 days from start_date.
       operationId: createLoanPrepayment
       requestBody:
         required: true
@@ -4886,6 +4905,43 @@ paths:
           description: Authentication required
         '404':
           description: Loan not found or not owned by the user
+        '422':
+          description: Missing or invalid fields
+
+  /loans/{loan_id}/prepayments/preview:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      tags: [loans]
+      summary: Preview a capital advance
+      description: |
+        Calculates the rule-B schedule after a capital advance without persisting
+        it. The response is used by the projection to compare the real schedule
+        with a one-time advance scenario.
+      operationId: previewLoanPrepayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanPrepaymentCreate'
+      responses:
+        '200':
+          description: Preview schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanPrepaymentPreviewResponse'
+        '400':
+          description: Invalid amount, wrong unit or loan not active
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not visible to the user
         '422':
           description: Missing or invalid fields
 
@@ -6338,6 +6394,7 @@ components:
         - status
         - paid_at
         - paid_amount
+        - paid_amount_ars
       properties:
         id:
           type: integer
@@ -6369,6 +6426,10 @@ components:
         paid_amount:
           type: number
           nullable: true
+        paid_amount_ars:
+          type: number
+          nullable: true
+          description: ARS amount recorded for a paid UVA installment.
 
     LoanScheduleResponse:
       type: object
@@ -6467,6 +6528,34 @@ components:
         created_at:
           type: string
           format: date-time
+
+    LoanPrepaymentPreviewResponse:
+      type: object
+      required: [date, amount, amount_ars, fee, unit, new_balance, installments]
+      properties:
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+          description: Advance amount in the requested unit.
+        amount_ars:
+          type: number
+          nullable: true
+        fee:
+          type: number
+          description: Estimated fee in ARS.
+        unit:
+          type: string
+          enum: [ARS, UVA]
+          description: Unit used for the `amount` field.
+        new_balance:
+          type: number
+          description: Remaining balance in the loan unit after the advance.
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanInstallmentResponse'
 
     LoanPrepaymentResponse:
       type: object

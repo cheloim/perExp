@@ -1,7 +1,7 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.1.5"
+version: "1.1.6"
 status: implemented
 owner: full-stack
 created: 2026-12-07
@@ -70,8 +70,8 @@ requirements:
       requirement: Expose a dashboard KPI with total loan debt and a link to the loans page.
       priority: should
     - id: FR-12
-      requirement: Provide a projection view comparing the balance with and without a recurring extra payment.
-      priority: could
+      requirement: Provide a projection view comparing the real schedule from the loan load date with a one-time capital-advance scenario calculated by the backend.
+      priority: should
     - id: FR-13
       requirement: Admins can force a manual BCRA UVA refresh from the Admin Panel; regular users cannot.
       priority: should
@@ -177,13 +177,15 @@ pre_evaluation:
     - "PUT /loans/{loan_id} - owner update, recalculating only future installments when needed."
     - "GET /loans/{loan_id}/schedule - full installment schedule with UVA/ARS estimates."
     - "POST /loans/{loan_id}/installments/{number}/pay - mark one installment paid."
+    - "GET /loans/{loan_id}/prepayments - list capital advances visible to the family group."
     - "POST /loans/{loan_id}/prepayments - partial prepayment with strategy B."
+    - "POST /loans/{loan_id}/prepayments/preview - calculate a capital-advance scenario without persisting it."
     - "POST /loans/{loan_id}/cancel - cancel loan and pending installments."
     - "GET /uva/rate - latest cached BCRA UVA value."
   ui_changes:
     - "New LoansPage at /loans with KPI strip, loan sidebar and master-detail."
     - "LoanFormModal with type/unit cards, searchable entity combobox and started-loan mode."
-    - "LoanScheduleTab, LoanProjectionTab, LoanPrepaymentTab and LoanDataTab."
+    - "LoanScheduleTab, LoanProjectionTab, LoanPrepaymentTab, LoanPrepaymentsTab and LoanDataTab."
     - "Dashboard loans KPI card."
   migration_needed: true
   rebuild_required:
@@ -622,6 +624,49 @@ endpoints:
       - status: 404
         condition: Loan not found or not owned by the user.
 
+  - method: GET
+    path: /loans/{loan_id}/prepayments
+    summary: List capital advances for a loan visible to the user.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    response:
+      type: array
+      items: LoanPrepayment
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan not found or not visible to the user.
+
+  - method: POST
+    path: /loans/{loan_id}/prepayments/preview
+    summary: Calculate a capital-advance scenario without persisting it.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    request: LoanPrepaymentCreate
+    response: LoanPrepaymentPreview
+    status: 200
+    validation:
+      - "Uses the same amount, unit, date, fee and rule-B recalculation as the real creation."
+      - "Visible to the loan owner and accepted family-group readers."
+      - "Does not create a LoanPrepayment and does not modify the loan or its installments."
+      - "Only an active loan can be previewed."
+    errors:
+      - status: 400
+        condition: Invalid amount, wrong unit or loan not active.
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan not found or not visible to the user.
+      - status: 422
+        condition: Missing or invalid fields.
+
   - method: POST
     path: /loans/{loan_id}/prepayments
     summary: Apply a partial or total prepayment with strategy B.
@@ -783,7 +828,7 @@ frontend:
   pages:
     - name: LoansPage
       route: /loans
-      description: "KPI strip with total debt, next payments and UVA balance; loan sidebar with cards/progress/status, master-detail and the four tabs. The per-loan remaining count lives in the detail, not in a duplicate KPI."
+      description: "KPI strip with total debt, next payments and UVA balance; loan sidebar with cards/progress/status, master-detail and five tabs. The per-loan remaining count lives in the detail, not in a duplicate KPI."
       components:
         - LoansSidebar
         - LoansKpiStrip
@@ -791,6 +836,7 @@ frontend:
         - LoanScheduleTab
         - LoanProjectionTab
         - LoanPrepaymentTab
+        - LoanPrepaymentsTab
         - LoanDataTab
         - LoanFormModal
     - name: DashboardPage
@@ -806,9 +852,11 @@ frontend:
     - name: LoanScheduleTab
       description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states. The range label uses the actual first and last visible installment numbers. Each existing row has a detail dialog with the coupon breakdown and, for paid rows, the payment date, paid amount and ARS equivalent."
     - name: LoanProjectionTab
-      description: "SVG chart comparing the balance without prepayments against a recurring extra payment, with a slider, cancellation point and summary of installments, savings and cumulative advance."
+      description: "Date-based SVG chart of the real schedule from the loan load date versus a one-time capital-advance scenario calculated by the backend preview. Removes the recurring monthly-extra slider and shows next-coupon, interest, balance and end-date metrics."
     - name: LoanPrepaymentTab
       description: "Adelanto de capital simulator in ARS or UVA, with an explicit advance date, strategy B, fee or exemption, current/new next-coupon total, interest and capital, resulting installment, total to disburse and confirmation."
+    - name: LoanPrepaymentsTab
+      description: "History of capital advances for the selected loan, with effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy and a detail dialog."
     - name: LoanDataTab
       description: "Read-only loan data plus owner edit and cancel actions."
     - name: LoansKpiCard
@@ -828,8 +876,10 @@ frontend:
       result: "Filtering works by keyboard with ArrowUp/ArrowDown, Enter selects and Escape closes the listbox."
     - action: "User opens the schedule of a UVA loan."
       result: "Amounts are shown in UVAs; the UVA reference is visible; ARS estimates appear only for the next 5 pending installments and a missing UVA shows an explicit empty state."
-    - action: "User moves the projection slider."
-      result: "The SVG and the summary recalculate locally without a network request."
+    - action: "User opens the Adelantos tab."
+      result: "The tab lists the registered capital advances or shows an empty state with a register action; selecting one opens its date, amount, ARS equivalent, fee, total and notes."
+    - action: "User calculates a projection scenario."
+      result: "The baseline is the real schedule from the loan load date; the scenario uses the backend preview for a one-time advance with amount and date. No monthly-extra slider is shown."
     - action: "User simulates an adelanto de capital."
       result: "The simulator accepts a dd/mm/yyyy advance date, shows the fee or its exemption, the current and new next-coupon total/interest/capital with the prorated interest, and the total to disburse before confirmation."
     - action: "User opens the detail of an existing paid coupon."
@@ -994,12 +1044,12 @@ tests:
     then: "The simulator shows fee=0 as exempt, the prorated next-coupon interest, the recalculated installment and the total to disburse, and requires confirmation before mutating."
     priority: medium
   - id: T-18
-    scenario: Frontend projection reacts to the slider.
+    scenario: Frontend projection compares the real schedule against a backend preview.
     type: unit
-    given: The projection tab is open.
-    when: "The user moves the monthly extra-payment slider."
-    then: "The SVG paths and the installments/savings/advance summary update without a network request."
-    priority: low
+    given: The projection tab is open with the real schedule and a one-time advance amount/date.
+    when: "The user calculates the scenario."
+    then: "The chart starts at the loan load date, shows the real schedule and the preview scenario, and exposes the next-coupon, interest, balance and end-date metrics without a monthly-extra slider."
+    priority: high
   - id: T-19
     scenario: Admin refreshes the UVA cache manually.
     type: integration
@@ -1063,6 +1113,27 @@ tests:
     when: "The user opens Ver detalle."
     then: "The dialog shows the coupon breakdown, payment date and paid amount. Historical coupons that are not schedule rows are not offered."
     priority: high
+  - id: T-28
+    scenario: Backend lists capital advances with loan visibility.
+    type: integration
+    given: An owner and an accepted group member with a loan and two registered advances.
+    when: "GET /loans/{loan_id}/prepayments."
+    then: "Both can read the advances newest first; an unrelated user receives 404."
+    priority: high
+  - id: T-29
+    scenario: Backend previews a capital advance without persisting it.
+    type: integration
+    given: A loan with a pending schedule and a valid advance amount/date.
+    when: "POST /loans/{loan_id}/prepayments/preview."
+    then: "The response matches the schedule a real creation would produce, but the loan, installments and prepayment history remain unchanged."
+    priority: high
+  - id: T-30
+    scenario: Frontend lists and details registered capital advances.
+    type: unit
+    given: A loan with one or more registered advances.
+    when: "The user opens the Adelantos tab and then Ver detalle."
+    then: "The list shows date, amount, ARS equivalent for UVA, fee and strategy; the dialog shows the total disbursed and notes. With no advances, an empty state offers registration."
+    priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
 documentation:
@@ -1099,3 +1170,6 @@ changelog:
   - date: 2026-12-10
     version: "1.1.5"
     change: "Rename the UI action to Adelanto de capital, add an explicit advance date, prorate the next coupon interest on the backend and simulator, show the next-coupon interest/capital breakdown, and add a detail dialog for existing paid coupons."
+  - date: 2026-12-10
+    version: "1.1.6"
+    change: "Add the capital-advance history tab and list endpoint, add a non-persisting backend preview endpoint, and replace the synthetic monthly-extra projection with the real schedule from the loan load date versus a one-time advance scenario."
