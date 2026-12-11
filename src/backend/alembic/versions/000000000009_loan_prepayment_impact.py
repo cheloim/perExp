@@ -1,7 +1,9 @@
 """persist the before/after impact of loan prepayments
 
-Nullable columns: prepayments created before this revision keep working, and
-the report only renders the impact when the snapshot exists.
+Idempotent like the previous revisions: the baseline creates the current
+models, so a fresh database already has these columns. Nullable columns keep
+prepayments created before this revision working; the report only renders the
+impact when the snapshot exists.
 
 Revision ID: 000000000009
 Revises: 000000000008
@@ -10,7 +12,6 @@ Create Date: 2026-12-11
 
 from collections.abc import Sequence
 
-import sqlalchemy as sa
 from alembic import op
 
 revision: str = "000000000009"
@@ -36,18 +37,21 @@ INTEGER_COLUMNS = (
 
 def upgrade() -> None:
     for column in MONEY_COLUMNS:
-        op.add_column("loan_prepayments", sa.Column(column, sa.Numeric(16, 2), nullable=True))
+        op.execute(
+            f"ALTER TABLE loan_prepayments ADD COLUMN IF NOT EXISTS {column} NUMERIC(16, 2)"
+        )
     for column in INTEGER_COLUMNS:
-        op.add_column("loan_prepayments", sa.Column(column, sa.Integer(), nullable=True))
-    op.add_column(
-        "loan_prepayments",
-        sa.Column("uva_value", sa.Numeric(12, 6), nullable=True),
+        op.execute(
+            f"ALTER TABLE loan_prepayments ADD COLUMN IF NOT EXISTS {column} INTEGER"
+        )
+    op.execute(
+        "ALTER TABLE loan_prepayments ADD COLUMN IF NOT EXISTS uva_value NUMERIC(12, 6)"
     )
 
 
 def downgrade() -> None:
-    op.drop_column("loan_prepayments", "uva_value")
+    op.execute("ALTER TABLE loan_prepayments DROP COLUMN IF EXISTS uva_value")
     for column in reversed(INTEGER_COLUMNS):
-        op.drop_column("loan_prepayments", column)
+        op.execute(f"ALTER TABLE loan_prepayments DROP COLUMN IF EXISTS {column}")
     for column in reversed(MONEY_COLUMNS):
-        op.drop_column("loan_prepayments", column)
+        op.execute(f"ALTER TABLE loan_prepayments DROP COLUMN IF EXISTS {column}")
