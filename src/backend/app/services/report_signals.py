@@ -46,6 +46,9 @@ def _category_labels(db: Session, user_ids: list[int]) -> tuple[dict[int, str], 
                 name = f"{parent.name} > {category.name}"
         labels[category_id] = name
         reverse.setdefault(name, category_id)
+        # Budget items use the plain category name, while report labels may
+        # include "Parent > Child". Keep both keys so budget signals match.
+        reverse.setdefault(category.name, category_id)
     return labels, reverse
 
 
