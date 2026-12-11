@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import LoansPage from "./LoansPage";
-import { makeLoan, makeSchedule } from "../components/loans/loanFixtures";
+import { makeLoan, makeSchedule, makeUvaLoan } from "../components/loans/loanFixtures";
 
 const h = vi.hoisted(() => ({
   getLoans: vi.fn(),
@@ -81,6 +81,49 @@ describe("LoansPage query states", () => {
     expect(screen.getByText("4 / 24")).toBeInTheDocument();
     expect(screen.getByText("21 cuotas restantes")).toBeInTheDocument();
     expect(screen.queryByText("Cuotas restantes")).not.toBeInTheDocument();
+  });
+
+  it("formats the prepayment impact in UVAs and ARS", async () => {
+    const loan = makeUvaLoan();
+    h.getLoans.mockResolvedValue([loan]);
+    h.getLoanSchedule.mockResolvedValue(makeSchedule(loan));
+    h.createPrepayment.mockResolvedValue({
+      loan,
+      prepayment: {
+        id: 10,
+        loan_id: loan.id,
+        date: "2026-12-07",
+        amount: 100,
+        amount_ars: 200_000,
+        fee: 0,
+        strategy: "reduce_term",
+        impact: {
+          balance_before: 34_214.88,
+          balance_after: 34_000,
+          payment_before: 281.96,
+          payment_after: 281.96,
+          next_interest_before: 213.84,
+          next_interest_after: 200.5,
+          interest_saved_next_period: 12.5,
+          remaining_installments_before: 228,
+          remaining_installments_after: 220,
+          total_interest_saved: 500,
+          uva_value: 2_000,
+        },
+        notes: "",
+        created_at: "2026-12-07T12:00:00",
+      },
+      installments: [],
+    });
+
+    renderPage();
+    await screen.findByText("Deuda total");
+    fireEvent.click(screen.getByRole("tab", { name: "Simular prepago" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar adelanto" }));
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("12,50 UVA");
+    expect(status).toHaveTextContent("25.000,00");
   });
 
   it("creates a loan, invalidates the list and closes the modal", async () => {

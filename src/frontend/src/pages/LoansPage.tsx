@@ -19,6 +19,7 @@ import PageState from "../components/ui/PageState";
 import { QueryErrorBanner } from "../components/ui/QueryState";
 import { SkeletonCard } from "../components/ui/Skeleton";
 import {
+  formatLoanAmount,
   formatMoneyArs,
   formatMonthYear,
   formatUva,
@@ -110,7 +111,15 @@ export default function LoansPage() {
       const annulled = impact
         ? impact.remaining_installments_before - impact.remaining_installments_after
         : 0;
-      const saved = formatMoneyArs(impact?.interest_saved_next_period ?? 0);
+      const savedValue = impact?.interest_saved_next_period ?? 0;
+      const savedInUnit = selectedLoan
+        ? formatLoanAmount(selectedLoan, savedValue)
+        : formatMoneyArs(savedValue);
+      const savedArs =
+        selectedLoan?.unit === "UVA" && impact?.uva_value
+          ? formatMoneyArs(savedValue * impact.uva_value)
+          : null;
+      const saved = savedArs ? `${savedInUnit} (${savedArs})` : savedInUnit;
       setSuccessMessage(
         result.prepayment.strategy === "reduce_term"
           ? `Adelanto registrado. Se anularon ${annulled} cuota${annulled === 1 ? "" : "s"} y el interés del próximo período baja ${saved}.`
