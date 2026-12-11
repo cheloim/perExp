@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from app.models import User, UvaRate
-from app.schemas.loans import LoanCreate
+from app.schemas.loans import LoanCreate, LoanPrepaymentCreate
 from app.services import loans
 from app.services.auth import get_password_hash
 from app.services.dashboard_report_html import build_report_html
@@ -61,7 +61,39 @@ def test_monthly_report_includes_active_loans_and_month_payments(db):
     assert uva_row["payment_ars"] is not None
     assert uva_row["paid_this_month_raw"] > 0
 
+    assert report["version"] == 2
+    assert report["credits"]["active_count"] == 2
+    assert report["credits"]["pending_installments"] > 0
+    assert report["credits"]["prepayments"] == []
+    assert report["novelty"]["kind"] == "quiet"
+    assert report["next_month"]["month"]
+    assert isinstance(report["next_month"]["events"], list)
+
     html = build_report_html(report, "Monthly Loans")
     assert "Créditos" in html
     assert "Banco UVA" in html
     assert "Banco ARS" in html
+
+
+def test_monthly_report_includes_the_prepayment_impact(db):
+    user = _user(db)
+    loan = _loan(db, user, entity="Banco ARS", unit="ARS", principal="1000000")
+    loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("500000"), date=date(2026, 1, 5)),
+    )
+
+    report = _generate_report_data(user.id, "2026-01", db)
+
+    assert report["version"] == 2
+    assert report["credits"]["active_count"] == 1
+    assert report["credits"]["pending_installments"] == 6
+    assert len(report["credits"]["prepayments"]) == 1
+    prepayment = report["credits"]["prepayments"][0]
+    assert prepayment["strategy"] == "reduce_term"
+    assert prepayment["impact"]["remaining_installments_before"] == 12
+    assert prepayment["impact"]["remaining_installments_after"] == 6
+    assert report["credits"]["loans"][0]["annulled_installments"] == 6
+    assert report["credits"]["loans"][0]["remaining_installments"] == 6
