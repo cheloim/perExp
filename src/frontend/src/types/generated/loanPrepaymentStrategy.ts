@@ -33,9 +33,13 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * Strategy auto-selected by the backend.
+ */
 export type LoanPrepaymentStrategy =
   (typeof LoanPrepaymentStrategy)[keyof typeof LoanPrepaymentStrategy];
 
 export const LoanPrepaymentStrategy = {
   reduce_installment: "reduce_installment",
+  reduce_term: "reduce_term",
 } as const;

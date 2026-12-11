@@ -253,6 +253,24 @@ def loan_to_response(
     }
 
 
+def _prepayment_impact(item: LoanPrepayment) -> dict | None:
+    if item.balance_before is None:
+        return None
+    return {
+        "balance_before": float(item.balance_before),
+        "balance_after": float(item.balance_after or 0),
+        "payment_before": float(item.payment_before or 0),
+        "payment_after": float(item.payment_after or 0),
+        "next_interest_before": float(item.next_interest_before or 0),
+        "next_interest_after": float(item.next_interest_after or 0),
+        "interest_saved_next_period": float(item.interest_saved_next_period or 0),
+        "remaining_installments_before": int(item.remaining_installments_before or 0),
+        "remaining_installments_after": int(item.remaining_installments_after or 0),
+        "total_interest_saved": float(item.total_interest_saved or 0),
+        "uva_value": _float(item.uva_value),
+    }
+
+
 def prepayment_response(item: LoanPrepayment) -> dict:
     return {
         "id": item.id,
@@ -262,6 +280,7 @@ def prepayment_response(item: LoanPrepayment) -> dict:
         "amount_ars": _float(item.amount_ars),
         "fee": float(item.fee),
         "strategy": item.strategy,
+        "impact": _prepayment_impact(item),
         "notes": item.notes,
         "created_at": item.created_at,
     }
@@ -294,6 +313,109 @@ def _recalculate_pending(loan: Loan, new_balance: Decimal) -> None:
         return
     # Dates and the number of installments are preserved: rule B keeps the term.
     _apply_rows(pending, amortization_rows(new_balance, loan.tna, len(pending)))
+
+
+def _total_interest(pending: list[LoanInstallment]) -> Decimal:
+    return _money(sum((_dec(item.interest) for item in pending), Decimal(0)))
+
+
+def _capture_schedule(loan: Loan) -> dict[str, Decimal | int]:
+    """Snapshot the values the impact contract needs, before or after a change."""
+    pending = _pending(loan)
+    if not pending:
+        return {
+            "balance": _money(loan.current_balance),
+            "payment": _money(0),
+            "next_interest": _money(0),
+            "total_interest": _money(0),
+            "remaining": 0,
+        }
+    first = pending[0]
+    return {
+        "balance": _money(loan.current_balance),
+        "payment": _money(first.amount),
+        "next_interest": _money(first.interest),
+        "total_interest": _total_interest(pending),
+        "remaining": len(pending),
+    }
+
+
+def fixed_payment_rows(
+    balance: Decimal, tna: Decimal, payment: Decimal, *, limit: int = 1200
+) -> list[dict[str, Decimal]]:
+    """Rows that keep a fixed payment until the balance clears.
+
+    Returns an empty list when the payment does not cover interest. The last
+    row is smaller when the balance is not an exact multiple of the payment.
+    """
+    current = _money(balance)
+    safe_payment = _money(payment)
+    rate = monthly_rate(tna)
+    if current <= 0 or safe_payment <= 0 or limit <= 0:
+        return []
+
+    rows: list[dict[str, Decimal]] = []
+    while current > 0 and len(rows) < limit:
+        interest = _money(current * rate)
+        # Absorb the last cents into the final row instead of emitting a
+        # residual installment of $0.02. Five cents is below any meaningful
+        # installment and covers per-row rounding drift.
+        if current <= safe_payment + TWO_PLACES * 5:
+            capital = current
+            amount = _money(capital + interest)
+            current = _money(0)
+            rows.append(
+                {
+                    "amount": amount,
+                    "capital": capital,
+                    "interest": interest,
+                    "balance": current,
+                }
+            )
+            break
+        capital = _money(safe_payment - interest)
+        if capital <= 0:
+            return []
+        capital = min(capital, current)
+        amount = _money(capital + interest)
+        current = _money(current - capital)
+        rows.append(
+            {
+                "amount": amount,
+                "capital": capital,
+                "interest": interest,
+                "balance": current,
+            }
+        )
+    return rows
+
+
+def _auto_prepayment_plan(loan: Loan, new_balance: Decimal) -> tuple[list[dict[str, Decimal]], str]:
+    """Choose reduce_term when it annuls at least one full installment."""
+    pending = _pending(loan)
+    if not pending or new_balance <= 0:
+        return [], "reduce_installment"
+    plan = fixed_payment_rows(
+        new_balance,
+        loan.tna,
+        pending[0].amount,
+        limit=len(pending) + 1,
+    )
+    if plan and len(plan) < len(pending):
+        return plan, "reduce_term"
+    return [], "reduce_installment"
+
+
+def _apply_fixed_plan(loan: Loan, rows: list[dict[str, Decimal]]) -> None:
+    """Keep the first len(rows) pending installments and cancel the rest."""
+    pending = _pending(loan)
+    for item, row in zip(pending, rows, strict=False):
+        item.amount = row["amount"]
+        item.capital = row["capital"]
+        item.interest = row["interest"]
+        item.balance = row["balance"]
+    for item in pending[len(rows) :]:
+        item.status = "canceled"
 
 
 def create_loan(db: Session, user: User, data: LoanCreate) -> Loan:
@@ -548,24 +670,48 @@ def create_prepayment(
     if new_balance < 0:
         new_balance = _money(0)
 
-    prepayment = LoanPrepayment(
-        loan_id=loan.id,
-        date=data.date,
-        amount=amount,
-        amount_ars=amount_ars,
-        fee=fee,
-        strategy=data.strategy,
-        notes=data.notes or "",
-    )
-    db.add(prepayment)
+    uva_value = uva.value if uva is not None else None
+    before = _capture_schedule(loan)
     loan.current_balance = new_balance
 
     if new_balance == 0:
         for item in _pending(loan):
             item.status = "canceled"
         loan.status = "paid_off"
+        strategy = "reduce_term"
     else:
-        _recalculate_pending(loan, new_balance)
+        plan, strategy = _auto_prepayment_plan(loan, new_balance)
+        if strategy == "reduce_term":
+            _apply_fixed_plan(loan, plan)
+        else:
+            _recalculate_pending(loan, new_balance)
+
+    after = _capture_schedule(loan)
+    prepayment = LoanPrepayment(
+        loan_id=loan.id,
+        date=data.date,
+        amount=amount,
+        amount_ars=amount_ars,
+        fee=fee,
+        strategy=strategy,
+        balance_before=_money(before["balance"]),
+        balance_after=_money(after["balance"]),
+        payment_before=_money(before["payment"]),
+        payment_after=_money(after["payment"]),
+        next_interest_before=_money(before["next_interest"]),
+        next_interest_after=_money(after["next_interest"]),
+        interest_saved_next_period=max(
+            Decimal(0), _money(before["next_interest"] - after["next_interest"])
+        ),
+        remaining_installments_before=int(before["remaining"]),
+        remaining_installments_after=int(after["remaining"]),
+        total_interest_saved=max(
+            Decimal(0), _money(before["total_interest"] - after["total_interest"])
+        ),
+        uva_value=_uva_value(uva_value) if uva_value is not None else None,
+        notes=data.notes or "",
+    )
+    db.add(prepayment)
 
     db.commit()
     db.refresh(loan)

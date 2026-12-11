@@ -1,4 +1,11 @@
-import type { Loan, LoanInstallment, LoanStatus, LoanType, LoanUnit } from "../../types/loans";
+import type {
+  Loan,
+  LoanInstallment,
+  LoanPrepaymentStrategy,
+  LoanStatus,
+  LoanType,
+  LoanUnit,
+} from "../../types/loans";
 import { formatMoney } from "../../utils/money";
 
 const UVA_FORMAT = new Intl.NumberFormat("es-AR", {
@@ -103,6 +110,108 @@ export function remainingInterest(balance: number, annualRatePct: number, period
 /** TNA expressed as an effective annual rate, as a percentage. */
 export function expectedTea(tna: number): number {
   return (Math.pow(1 + tna / 100 / 12, 12) - 1) * 100;
+}
+
+export interface FixedPaymentRow {
+  amount: number;
+  capital: number;
+  interest: number;
+  balance: number;
+}
+
+export interface AutoPrepaymentSimulation {
+  strategy: LoanPrepaymentStrategy;
+  newPayment: number;
+  newInterest: number;
+  remainingAfter: number;
+  annulled: number;
+  rows: FixedPaymentRow[];
+}
+
+const roundCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * Fixed-payment schedule, mirroring the backend's reduce_term plan. The client
+ * only previews; the backend remains the source of truth.
+ */
+export function fixedPaymentRows(
+  balance: number,
+  annualRatePct: number,
+  payment: number,
+): FixedPaymentRow[] {
+  const rate = annualRatePct / 100 / 12;
+  let current = roundCents(balance);
+  const safePayment = roundCents(payment);
+  if (current <= 0 || safePayment <= 0) return [];
+
+  const rows: FixedPaymentRow[] = [];
+  while (current > 0 && rows.length < 1200) {
+    const interest = roundCents(current * rate);
+    // Absorb residual cents into the final row.
+    if (current <= safePayment + 0.05) {
+      const capital = roundCents(current);
+      rows.push({
+        amount: roundCents(capital + interest),
+        capital,
+        interest,
+        balance: 0,
+      });
+      break;
+    }
+    const capital = roundCents(safePayment - interest);
+    if (capital <= 0) return [];
+    const applied = Math.min(capital, current);
+    current = roundCents(current - applied);
+    rows.push({
+      amount: roundCents(applied + interest),
+      capital: applied,
+      interest,
+      balance: current,
+    });
+  }
+  return rows;
+}
+
+/**
+ * The system chooses reduce_term when the fixed payment clears the new balance
+ * in fewer installments; otherwise it keeps the term and lowers the payment.
+ */
+export function simulateAutoPrepayment(
+  loan: Pick<Loan, "current_balance" | "tna" | "remaining_installments" | "payment">,
+  newBalance: number,
+): AutoPrepaymentSimulation {
+  const remaining = loan.remaining_installments;
+  if (newBalance <= 0.01 || remaining <= 0) {
+    return {
+      strategy: "reduce_term",
+      newPayment: 0,
+      newInterest: 0,
+      remainingAfter: 0,
+      annulled: remaining,
+      rows: [],
+    };
+  }
+
+  const rows = fixedPaymentRows(newBalance, loan.tna, loan.payment);
+  if (rows.length > 0 && rows.length < remaining) {
+    return {
+      strategy: "reduce_term",
+      newPayment: roundCents(loan.payment),
+      newInterest: roundCents(rows.reduce((sum, row) => sum + row.interest, 0)),
+      remainingAfter: rows.length,
+      annulled: remaining - rows.length,
+      rows,
+    };
+  }
+
+  return {
+    strategy: "reduce_installment",
+    newPayment: frenchPayment(newBalance, loan.tna, remaining),
+    newInterest: remainingInterest(newBalance, loan.tna, remaining),
+    remainingAfter: remaining,
+    annulled: 0,
+    rows: [],
+  };
 }
 
 export interface PrepaymentFeeInfo {

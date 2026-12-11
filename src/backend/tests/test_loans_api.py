@@ -218,6 +218,15 @@ def test_pay_prepayment_and_cancel_flow(db, test_user):
     body = prepayment.json()
     assert body["loan"]["current_balance"] == pytest.approx(paid.json()["current_balance"] - 100000)
     assert body["prepayment"]["fee"] == pytest.approx(3630.0)
+    assert body["prepayment"]["strategy"] == "reduce_term"
+    assert body["prepayment"]["impact"]["remaining_installments_before"] == 11
+    assert body["prepayment"]["impact"]["remaining_installments_after"] == 10
+    assert body["prepayment"]["impact"]["balance_before"] == pytest.approx(
+        paid.json()["current_balance"]
+    )
+    assert body["prepayment"]["impact"]["balance_after"] == pytest.approx(
+        paid.json()["current_balance"] - 100000
+    )
     assert body["installments"] is not None
 
     canceled = client.post(f"/loans/{loan_id}/cancel", json={"notes": "Manual"})
@@ -241,6 +250,9 @@ def test_full_prepayment_closes_the_loan(db, test_user):
 
     assert response.status_code == 201, response.text
     assert response.json()["loan"]["status"] == "paid_off"
+    assert response.json()["prepayment"]["strategy"] == "reduce_term"
+    assert response.json()["prepayment"]["impact"]["remaining_installments_after"] == 0
+    assert response.json()["prepayment"]["impact"]["balance_after"] == pytest.approx(0.0)
     assert all(row["status"] == "canceled" for row in response.json()["installments"])
 
 

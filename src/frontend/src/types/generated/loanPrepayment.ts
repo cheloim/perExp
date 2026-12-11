@@ -32,6 +32,7 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { LoanPrepaymentImpact } from "./loanPrepaymentImpact.ts";
 import type { LoanPrepaymentStrategy } from "./loanPrepaymentStrategy.ts";
 
 export interface LoanPrepayment {
@@ -44,7 +45,10 @@ export interface LoanPrepayment {
   amount_ars: number | null;
   /** Prepayment fee in ARS; zero when exempt. */
   fee: number;
+  /** Strategy auto-selected by the backend. */
   strategy: LoanPrepaymentStrategy;
+  /** Null for legacy prepayments created before the impact snapshot existed. */
+  impact?: LoanPrepaymentImpact | null;
   notes: string;
   created_at: string;
 }

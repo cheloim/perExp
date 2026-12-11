@@ -5,10 +5,9 @@ import {
   formatLoanAmount,
   formatMoneyArs,
   formatPercent,
-  frenchPayment,
   localTodayISO,
   prepaymentFeeInfo,
-  remainingInterest,
+  simulateAutoPrepayment,
 } from "./loanMath";
 
 interface LoanPrepaymentProps {
@@ -68,12 +67,9 @@ export default function LoanPrepayment({
     : clampedAmount;
   const newBalance = Math.max(0, loan.current_balance - amountInLoanUnit);
   const canceled = newBalance <= 0.01;
-  const newPayment = canceled
-    ? 0
-    : frenchPayment(newBalance, loan.tna, loan.remaining_installments);
-  const newInterest = canceled
-    ? 0
-    : remainingInterest(newBalance, loan.tna, loan.remaining_installments);
+  const auto = simulateAutoPrepayment(loan, newBalance);
+  const newPayment = auto.newPayment;
+  const newInterest = auto.newInterest;
   const savings = Math.max(0, futureInterest - newInterest);
   const feeInfo = prepaymentFeeInfo(loan, amountInLoanUnit, uvaValue, todayISO);
   const canSimulateUva = isUvaLoan && Boolean(uvaValue);
@@ -183,8 +179,9 @@ export default function LoanPrepayment({
           </div>
 
           <p className="mt-3 text-xs text-[var(--text-tertiary)]">
-            Se imputa 100% a capital. La comisión se estima según contrato. El plazo no cambia: baja
-            la cuota. Si la cuota calculada llega a 0, se eliminan las cuotas restantes.
+            Se imputa 100% a capital. La comisión se estima según contrato. El sistema elige: si el
+            monto anula al menos una cuota, reduce el plazo; si no, baja la cuota. Si la cuota
+            calculada llega a 0, se eliminan las cuotas restantes.
           </p>
           <p className="mt-2 text-xs text-[var(--text-secondary)]">
             {feeInfo.exempt
@@ -200,15 +197,30 @@ export default function LoanPrepayment({
         <div aria-live="polite" className="rounded-xl border border-[var(--border-color)] p-4">
           <div className="flex flex-wrap gap-1.5">
             <span className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-primary-strong)]">
-              {canceled ? "Cancelación total" : "Mantenés el plazo"}
+              {canceled
+                ? "Cancelación total"
+                : auto.strategy === "reduce_term"
+                  ? "Reducir plazo"
+                  : "Bajar cuota"}
             </span>
             <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
-              {canceled ? "Crédito cancelado" : "Cuota más baja"}
+              {canceled
+                ? "Crédito cancelado"
+                : auto.strategy === "reduce_term"
+                  ? `${auto.annulled} cuota${auto.annulled === 1 ? "" : "s"} anulada${auto.annulled === 1 ? "" : "s"}`
+                  : "Cuota más baja"}
             </span>
             <span className="rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
-              {canceled ? "0 cuotas" : `${loan.remaining_installments} cuotas`}
+              {canceled ? "0 cuotas" : `${auto.remainingAfter} cuotas`}
             </span>
           </div>
+          <p className="mt-2 text-xs text-[var(--text-secondary)]">
+            {canceled
+              ? "Cancelación total: no quedan cuotas pendientes."
+              : auto.strategy === "reduce_term"
+                ? `El sistema elige reducir plazo porque el adelanto anula ${auto.annulled} cuota${auto.annulled === 1 ? "" : "s"}.`
+                : "El sistema mantiene el plazo y baja la cuota porque el monto no alcanza para anular una cuota."}
+          </p>
 
           <div className="mt-4 flex items-center gap-3">
             <div className="min-w-0 flex-1">
@@ -236,8 +248,12 @@ export default function LoanPrepayment({
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
                 {isUvaLoan && uvaValue
-                  ? `${formatMoneyArs(newPayment * uvaValue)} estimado`
-                  : "Misma fecha de fin"}
+                  ? `${formatMoneyArs(newPayment * uvaValue)} estimado · ${
+                      auto.strategy === "reduce_term" ? "termina antes" : "misma fecha"
+                    }`
+                  : auto.strategy === "reduce_term"
+                    ? "Termina antes"
+                    : "Misma fecha de fin"}
               </p>
             </div>
           </div>
@@ -272,8 +288,14 @@ export default function LoanPrepayment({
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             <MiniStat
               label="Plazo"
-              value={canceled ? "0 cuotas" : `${loan.remaining_installments} cuotas`}
-              detail={canceled ? "crédito cancelado" : "sin cambios"}
+              value={canceled ? "0 cuotas" : `${auto.remainingAfter} cuotas`}
+              detail={
+                canceled
+                  ? "crédito cancelado"
+                  : auto.strategy === "reduce_term"
+                    ? `${auto.annulled} anuladas`
+                    : "sin cambios"
+              }
             />
             <MiniStat
               label="Saldo después"
@@ -361,7 +383,6 @@ export default function LoanPrepayment({
               amount: clampedAmount,
               unit: simUnit,
               date: todayISO,
-              strategy: "reduce_installment",
             }).catch(() => {
               /* The page renders the request error below. */
             });
@@ -379,10 +400,11 @@ export default function LoanPrepayment({
           ⓘ
         </span>
         <p>
-          <strong className="text-[var(--text-primary)]">Regla B:</strong> mantenés el plazo y baja
-          la cuota. {isUvaLoan ? "En UVA, baja la cantidad de UVAs por cuota. " : ""}
-          Cuando la cuota calculada llega a 0, se eliminan las cuotas restantes y el crédito queda
-          cancelado.
+          <strong className="text-[var(--text-primary)]">Estrategia automática:</strong> si el
+          adelanto anula al menos una cuota completa, se reduce el plazo; si no, se mantiene el
+          plazo y baja la cuota.{" "}
+          {isUvaLoan ? "En UVA, se trabaja en UVAs y se muestra el ARS estimado. " : ""}
+          Cuando la cuota calculada llega a 0, el crédito queda cancelado.
         </p>
       </div>
     </div>

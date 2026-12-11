@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 LoanType = Literal["hipotecario", "prendario", "personal"]
 LoanUnit = Literal["ARS", "UVA"]
 LoanStatus = Literal["active", "paid_off", "canceled"]
-PrepaymentStrategy = Literal["reduce_installment"]
+PrepaymentStrategy = Literal["reduce_installment", "reduce_term"]
 
 TNA_TEA_TOLERANCE = Decimal("0.05")
 
@@ -138,7 +138,6 @@ class LoanPrepaymentCreate(BaseModel):
     amount: Decimal = Field(gt=0)
     unit: LoanUnit = "ARS"
     date: dt.date = Field(default_factory=dt.date.today)
-    strategy: PrepaymentStrategy = "reduce_installment"
     notes: str = ""
 
 
@@ -198,6 +197,20 @@ class LoanScheduleResponse(BaseModel):
     installments: list[LoanInstallmentResponse]
 
 
+class LoanPrepaymentImpact(BaseModel):
+    balance_before: float
+    balance_after: float
+    payment_before: float
+    payment_after: float
+    next_interest_before: float
+    next_interest_after: float
+    interest_saved_next_period: float
+    remaining_installments_before: int
+    remaining_installments_after: int
+    total_interest_saved: float
+    uva_value: float | None = None
+
+
 class LoanPrepaymentItem(BaseModel):
     id: int
     loan_id: int
@@ -205,7 +218,8 @@ class LoanPrepaymentItem(BaseModel):
     amount: float
     amount_ars: float | None
     fee: float
-    strategy: str
+    strategy: PrepaymentStrategy
+    impact: LoanPrepaymentImpact | None = None
     notes: str | None
     created_at: dt.datetime | None
 

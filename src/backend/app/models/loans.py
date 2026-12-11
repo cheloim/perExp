@@ -105,6 +105,19 @@ class LoanPrepayment(Base):
     amount_ars = Column(Numeric(16, 2), nullable=True)
     fee = Column(Numeric(16, 2), nullable=False, default=0)
     strategy = Column(String(20), nullable=False, default="reduce_installment")
+    # Before/after snapshot. Nullable for prepayments created before the
+    # impact contract existed.
+    balance_before = Column(Numeric(16, 2), nullable=True)
+    balance_after = Column(Numeric(16, 2), nullable=True)
+    payment_before = Column(Numeric(16, 2), nullable=True)
+    payment_after = Column(Numeric(16, 2), nullable=True)
+    next_interest_before = Column(Numeric(16, 2), nullable=True)
+    next_interest_after = Column(Numeric(16, 2), nullable=True)
+    interest_saved_next_period = Column(Numeric(16, 2), nullable=True)
+    remaining_installments_before = Column(Integer, nullable=True)
+    remaining_installments_after = Column(Integer, nullable=True)
+    total_interest_saved = Column(Numeric(16, 2), nullable=True)
+    uva_value = Column(Numeric(12, 6), nullable=True)
     notes = Column(EncryptedType, nullable=False, default="")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 

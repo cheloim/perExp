@@ -32,7 +32,6 @@
  *
  * OpenAPI spec version: 1.0.0
  */
-import type { LoanPrepaymentCreateStrategy } from "./loanPrepaymentCreateStrategy.ts";
 import type { LoanPrepaymentCreateUnit } from "./loanPrepaymentCreateUnit.ts";
 
 export interface LoanPrepaymentCreate {
@@ -48,6 +47,5 @@ export interface LoanPrepaymentCreate {
    * @nullable
    */
   date?: string | null;
-  strategy?: LoanPrepaymentCreateStrategy;
   notes?: string;
 }

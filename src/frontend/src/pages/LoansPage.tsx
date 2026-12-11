@@ -104,10 +104,17 @@ export default function LoansPage() {
     mutationFn: ({ id, data }: { id: number; data: LoanPrepaymentCreate }) =>
       createPrepayment(id, data),
     onMutate: () => setPrepayError(null),
-    onSuccess: () => {
+    onSuccess: (result) => {
       invalidateLoans();
+      const impact = result.prepayment.impact;
+      const annulled = impact
+        ? impact.remaining_installments_before - impact.remaining_installments_after
+        : 0;
+      const saved = formatMoneyArs(impact?.interest_saved_next_period ?? 0);
       setSuccessMessage(
-        "Adelanto registrado. Se recalcularon las cuotas futuras y se mantiene el plazo.",
+        result.prepayment.strategy === "reduce_term"
+          ? `Adelanto registrado. Se anularon ${annulled} cuota${annulled === 1 ? "" : "s"} y el interés del próximo período baja ${saved}.`
+          : `Adelanto registrado. La cuota baja y el interés del próximo período baja ${saved}.`,
       );
     },
     onError: (error) =>

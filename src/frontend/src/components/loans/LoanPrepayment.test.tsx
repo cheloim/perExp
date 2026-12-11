@@ -23,7 +23,7 @@ describe("LoanPrepayment", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps the term and lowers the installment (rule B) with a non-exempt fee", async () => {
+  it("falls back to lowering the installment when the amount cannot annul a cuota", async () => {
     const loan = makeLoan({ start_date: "2026-11-01" });
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     render(
@@ -53,7 +53,45 @@ describe("LoanPrepayment", () => {
         amount: 1_000_000,
         unit: "ARS",
         date: "2026-12-07",
-        strategy: "reduce_installment",
+      }),
+    );
+  });
+
+  it("auto-selects reduce term when the amount annuls installments", async () => {
+    const loan = makeLoan({
+      current_balance: 10_000_000,
+      payment: 1_000_000,
+      tna: 0,
+      remaining_installments: 12,
+      term_total: 12,
+      paid_installments: 0,
+    });
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <LoanPrepayment
+        loan={loan}
+        futureInterest={0}
+        onConfirm={onConfirm}
+        isPending={false}
+        todayISO="2026-12-07"
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Monto a adelantar"), {
+      target: { value: "5000000" },
+    });
+
+    expect(screen.getAllByText("Reducir plazo").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("7 cuotas anuladas").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("5 cuotas").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar adelanto" }));
+
+    await waitFor(() =>
+      expect(onConfirm).toHaveBeenCalledWith({
+        amount: 5_000_000,
+        unit: "ARS",
+        date: "2026-12-07",
       }),
     );
   });

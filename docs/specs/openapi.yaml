@@ -4859,13 +4859,14 @@ paths:
           type: integer
     post:
       tags: [loans]
-      summary: Apply a prepayment with strategy B
+      summary: Apply a prepayment with automatic strategy
       description: |
-        The amount is imputed 100% to capital. Strategy B keeps the original due
-        dates and installment count, recalculates each pending installment over
-        the remaining balance and cancels the pending installments if the balance
-        reaches zero. The fee uses fee_rate unless the prepayment reaches the
-        greater of 25% of the term and 180 days from start_date.
+        The amount is imputed 100% to capital. The backend computes both
+        strategies: reduce_term keeps the payment and shortens the schedule when
+        the prepayment annuls at least one full installment; otherwise
+        reduce_installment keeps the term and lowers the payment. The fee uses
+        fee_rate unless the prepayment reaches the greater of 25% of the term and
+        180 days from start_date.
       operationId: createLoanPrepayment
       requestBody:
         required: true
@@ -6422,13 +6423,48 @@ components:
           format: date
           nullable: true
           description: Defaults to today.
-        strategy:
-          type: string
-          enum: [reduce_installment]
-          default: reduce_installment
         notes:
           type: string
           default: ''
+
+    LoanPrepaymentImpact:
+      type: object
+      required:
+        - balance_before
+        - balance_after
+        - payment_before
+        - payment_after
+        - next_interest_before
+        - next_interest_after
+        - interest_saved_next_period
+        - remaining_installments_before
+        - remaining_installments_after
+        - total_interest_saved
+      properties:
+        balance_before:
+          type: number
+        balance_after:
+          type: number
+        payment_before:
+          type: number
+        payment_after:
+          type: number
+        next_interest_before:
+          type: number
+        next_interest_after:
+          type: number
+        interest_saved_next_period:
+          type: number
+        remaining_installments_before:
+          type: integer
+        remaining_installments_after:
+          type: integer
+        total_interest_saved:
+          type: number
+        uva_value:
+          type: number
+          nullable: true
+          description: UVA rate used at the prepayment date, when applicable.
 
     LoanPrepayment:
       type: object
@@ -6461,7 +6497,13 @@ components:
           description: Prepayment fee in ARS; zero when exempt.
         strategy:
           type: string
-          enum: [reduce_installment]
+          enum: [reduce_installment, reduce_term]
+          description: Strategy auto-selected by the backend.
+        impact:
+          allOf:
+            - $ref: '#/components/schemas/LoanPrepaymentImpact'
+          nullable: true
+          description: Null for legacy prepayments created before the impact snapshot existed.
         notes:
           type: string
         created_at:
