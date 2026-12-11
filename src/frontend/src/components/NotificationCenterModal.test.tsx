@@ -41,7 +41,7 @@ vi.mock("../context/NotificationsContext", () => ({
 vi.mock("../api/client", () => ({
   rejectGroupInvitation: vi.fn(),
   acceptGroupInvitation: vi.fn(),
-  downloadReportPdf: vi.fn(),
+  downloadMonthlyReportHtml: vi.fn(),
   deleteImportJob: vi.fn(async () => {}),
 }));
 

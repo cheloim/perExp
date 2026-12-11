@@ -20,6 +20,7 @@ import PageState from "../components/ui/PageState";
 import { QueryErrorBanner } from "../components/ui/QueryState";
 import { SkeletonCard } from "../components/ui/Skeleton";
 import {
+  formatLoanAmount,
   formatMoneyArs,
   formatMonthYear,
   formatUva,
@@ -123,12 +124,24 @@ export default function LoansPage() {
     mutationFn: ({ id, data }: { id: number; data: LoanPrepaymentCreate }) =>
       createPrepayment(id, data),
     onMutate: () => setPrepayError(null),
-    onSuccess: (_result, variables) => {
+    onSuccess: (result) => {
       invalidateLoans();
+      const impact = result.prepayment.impact;
+      if (!impact) {
+        setSuccessMessage("Adelanto registrado.");
+        return;
+      }
+      const annulled = impact.remaining_installments_before - impact.remaining_installments_after;
+      const savedValue = impact.interest_saved_next_period;
+      const saved = formatLoanAmount(result.loan, savedValue);
+      const savedArs =
+        result.loan.unit === "UVA" && impact.uva_value
+          ? ` (${formatMoneyArs(savedValue * impact.uva_value)})`
+          : "";
       setSuccessMessage(
-        variables.data.strategy === "reduce_installment"
-          ? "Adelanto registrado. Se recalcularon las cuotas futuras y se mantiene el plazo."
-          : "Adelanto registrado. Se recalcularon las cuotas futuras con la regla de reducir plazo.",
+        result.prepayment.strategy === "reduce_term"
+          ? `Adelanto registrado. Se anularon ${annulled} cuota${annulled === 1 ? "" : "s"}; el interés del próximo período baja ${saved}${savedArs}.`
+          : `Adelanto registrado. La cuota baja; el interés del próximo período baja ${saved}${savedArs}.`,
       );
     },
     onError: (error) =>

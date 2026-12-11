@@ -11,7 +11,7 @@ import {
   formatPercent,
   localTodayISO,
   prepaymentFeeInfo,
-  simulatePrepayment,
+  simulateAutoPrepayment,
 } from "./loanMath";
 
 interface LoanPrepaymentModalProps {
@@ -79,13 +79,12 @@ export default function LoanPrepaymentModal({
       ? clampedAmount
       : clampedAmount / (uvaValue ?? 1)
     : clampedAmount;
-  const projection = simulatePrepayment(
+  const projection = simulateAutoPrepayment(
     loan,
     amountInLoanUnit,
     prepaymentDate,
     nextInstallment,
     futureInterest,
-    "reduce_term",
     followingInstallment,
   );
   const invalidDate = !prepaymentDate;
@@ -125,7 +124,7 @@ export default function LoanPrepaymentModal({
       isOpen={isOpen}
       onClose={close}
       title="Nuevo adelanto de capital"
-      description="Se imputa 100% a capital. Mantenés la cuota y se acorta el plazo."
+      description="Se imputa 100% a capital. Si el monto anula una cuota, se reduce el plazo; si no, baja la cuota."
       size="lg"
       footer={
         <div className="flex justify-end gap-2">
@@ -144,7 +143,6 @@ export default function LoanPrepaymentModal({
                 amount: clampedAmount,
                 unit: simUnit,
                 date: prepaymentDate,
-                strategy: "reduce_term",
               })
                 .then(onClose)
                 .catch(() => {
@@ -242,6 +240,24 @@ export default function LoanPrepaymentModal({
         </div>
 
         <div aria-live="polite" className="rounded-lg border border-[var(--border-color)] p-3">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-[var(--color-primary)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-primary-strong)]">
+              {projection.canceled
+                ? "Cancelación total"
+                : projection.strategy === "reduce_term"
+                  ? "Reducir plazo"
+                  : "Bajar cuota"}
+            </span>
+            {projection.canceled ? (
+              <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
+                Crédito cancelado
+              </span>
+            ) : projection.termReduction > 0 ? (
+              <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
+                {projection.termReduction} cuotas anuladas
+              </span>
+            ) : null}
+          </div>
           {projection.canceled ? (
             <p className="text-sm font-semibold text-[var(--text-primary)]">
               Cancelación total: el saldo queda en 0 y se cancelan las cuotas restantes.

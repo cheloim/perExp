@@ -33,13 +33,20 @@
  * OpenAPI spec version: 1.0.0
  */
 
-/**
- * reduce_term shortens the term; reduce_installment keeps it.
- */
-export type LoanPrepaymentCreateStrategy =
-  (typeof LoanPrepaymentCreateStrategy)[keyof typeof LoanPrepaymentCreateStrategy];
-
-export const LoanPrepaymentCreateStrategy = {
-  reduce_installment: "reduce_installment",
-  reduce_term: "reduce_term",
-} as const;
+export interface LoanPrepaymentImpact {
+  balance_before: number;
+  balance_after: number;
+  payment_before: number;
+  payment_after: number;
+  next_interest_before: number;
+  next_interest_after: number;
+  interest_saved_next_period: number;
+  remaining_installments_before: number;
+  remaining_installments_after: number;
+  total_interest_saved: number;
+  /**
+   * UVA rate used at the prepayment date, when applicable.
+   * @nullable
+   */
+  uva_value?: number | null;
+}

@@ -31,8 +31,12 @@ from app.services.dashboard_reports import (
     ReportRequestError,
     compute_monthly_report,
     monthly_report_download,
+    monthly_report_export,
     report_image_payload,
     request_monthly_report,
+)
+from app.services.dashboard_reports import (
+    get_monthly_report_detail as _get_monthly_report_detail,
 )
 from app.services.dashboard_reports import (
     list_monthly_reports as _list_monthly_reports,
@@ -114,6 +118,43 @@ def list_monthly_reports(
 ):
     """List generated monthly reports for the current user."""
     return _list_monthly_reports(db, current_user)
+
+
+@router.get(
+    "/monthly-reports/{month}",
+    summary="Get monthly report detail",
+    description="Return the stored report data for the inline report page.",
+)
+def get_monthly_report_detail(
+    month: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return _get_monthly_report_detail(month, db, current_user)
+    except ReportRequestError as exc:
+        raise HTTPException(exc.status_code, exc.detail)
+
+
+@router.get(
+    "/monthly-reports/{month}/export",
+    summary="Export monthly report as HTML",
+    description="Download a self-contained HTML snapshot with print CSS and an optional credits page.",
+)
+def export_monthly_report(
+    month: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        html, exported_month = monthly_report_export(month, db, current_user)
+    except ReportRequestError as exc:
+        raise HTTPException(exc.status_code, exc.detail)
+    return Response(
+        content=html,
+        media_type="text/html; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="reporte-{exported_month}.html"'},
+    )
 
 
 @router.post(

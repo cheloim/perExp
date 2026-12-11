@@ -138,7 +138,6 @@ class LoanPrepaymentCreate(BaseModel):
     amount: Decimal = Field(gt=0)
     unit: LoanUnit = "ARS"
     date: dt.date = Field(default_factory=dt.date.today)
-    strategy: PrepaymentStrategy = "reduce_term"
     notes: str = ""
 
 
@@ -203,6 +202,20 @@ class LoanNextInstallmentUpdate(BaseModel):
     amount: Decimal = Field(gt=0)
 
 
+class LoanPrepaymentImpact(BaseModel):
+    balance_before: float
+    balance_after: float
+    payment_before: float
+    payment_after: float
+    next_interest_before: float
+    next_interest_after: float
+    interest_saved_next_period: float
+    remaining_installments_before: int
+    remaining_installments_after: int
+    total_interest_saved: float
+    uva_value: float | None = None
+
+
 class LoanPrepaymentItem(BaseModel):
     id: int
     loan_id: int
@@ -211,6 +224,7 @@ class LoanPrepaymentItem(BaseModel):
     amount_ars: float | None
     fee: float
     strategy: str
+    impact: LoanPrepaymentImpact | None = None
     notes: str | None
     created_at: dt.datetime | None
 

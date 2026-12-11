@@ -420,6 +420,48 @@ export function simulatePrepayment(
   };
 }
 
+/**
+ * Auto-select: reduce_term when it annuls at least one coupon, otherwise
+ * reduce_installment. The backend repeats this decision with Decimal math; the
+ * client only previews it.
+ */
+export function simulateAutoPrepayment(
+  loan: Pick<
+    Loan,
+    "current_balance" | "tna" | "remaining_installments" | "next_due_date" | "payment"
+  >,
+  amountInLoanUnit: number,
+  prepaymentDate: string,
+  nextInstallment?: Pick<
+    LoanInstallment,
+    "number" | "amount" | "interest" | "capital" | "due_date"
+  >,
+  futureInterest?: number,
+  followingInstallment?: Pick<LoanInstallment, "number" | "interest" | "due_date">,
+): PrepaymentSimulation {
+  const reduceTerm = simulatePrepayment(
+    loan,
+    amountInLoanUnit,
+    prepaymentDate,
+    nextInstallment,
+    futureInterest,
+    "reduce_term",
+    followingInstallment,
+  );
+  if (reduceTerm.canceled || reduceTerm.termReduction > 0) {
+    return reduceTerm;
+  }
+  return simulatePrepayment(
+    loan,
+    amountInLoanUnit,
+    prepaymentDate,
+    nextInstallment,
+    futureInterest,
+    "reduce_installment",
+    followingInstallment,
+  );
+}
+
 /** TNA expressed as an effective annual rate, as a percentage. */
 export function expectedTea(tna: number): number {
   return (Math.pow(1 + tna / 100 / 12, 12) - 1) * 100;

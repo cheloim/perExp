@@ -26,7 +26,7 @@ vi.mock("../api/client", () => ({
   deleteNotification: (id: number) => h.deleteNotification(id),
   deleteAllReadNotifications: vi.fn(async () => {}),
   deleteAllNotifications: () => h.deleteAllNotifications(),
-  downloadReportPdf: vi.fn(),
+  downloadMonthlyReportHtml: vi.fn(),
   AUTH_TOKEN_REFRESHED_EVENT: "auth-token-refreshed",
   getStoredToken: () => localStorage.getItem("auth_token"),
   isAccessTokenExpiring: () => false,

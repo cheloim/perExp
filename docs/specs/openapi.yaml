@@ -3011,6 +3011,52 @@ paths:
       responses:
         '200':
           description: List monthly reports
+  /dashboard/monthly-reports/{month}:
+    get:
+      tags:
+        - dashboard
+      summary: Get monthly report detail
+      description: Return the stored report data for the inline report page.
+      operationId: get_monthly_report_detail_dashboard_monthly_reports__month__get
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            title: Month
+      responses:
+        '200':
+          description: Stored monthly report data
+        '404':
+          description: Report not found
+        '409':
+          description: Report not ready or invalid
+  /dashboard/monthly-reports/{month}/export:
+    get:
+      tags:
+        - dashboard
+      summary: Export monthly report as HTML
+      description: Download a self-contained HTML snapshot with print CSS and an optional credits page.
+      operationId: export_monthly_report_dashboard_monthly_reports__month__export_get
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            title: Month
+      responses:
+        '200':
+          description: Self-contained HTML report
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Report not found
+        '409':
+          description: Report not ready or invalid
   /dashboard/monthly-reports/generate:
     post:
       tags:
@@ -4954,13 +5000,15 @@ paths:
           description: Loan not found or not visible to the user
     post:
       tags: [loans]
-      summary: Apply a prepayment with reduce_term or reduce_installment
+      summary: Apply a prepayment with an automatically selected strategy
       description: |
-        The amount is imputed 100% to capital. reduce_term (default) keeps the
-        installment, prorates the next coupon interest by the advance date and
-        removes the trailing installments that are no longer needed, adjusting
-        the final one. reduce_installment keeps the term and lowers future
-        coupons. If the balance reaches zero, pending installments are canceled.
+        The amount is imputed 100% to capital. The backend auto-selects
+        reduce_term when the amount annuls at least one coupon; otherwise it
+        selects reduce_installment. reduce_term keeps the installment, prorates
+        the next coupon interest by the advance date and removes the trailing
+        installments that are no longer needed, adjusting the final one.
+        reduce_installment keeps the term and lowers future coupons. If the
+        balance reaches zero, pending installments are canceled.
         The fee uses fee_rate and the original contractual term unless the
         prepayment reaches the greater of 25% of the term and 180 days from
         start_date.
@@ -4998,9 +5046,11 @@ paths:
       tags: [loans]
       summary: Preview a capital advance
       description: |
-        Calculates the schedule after a capital advance without persisting it,
-        using the selected strategy. reduce_term reports the new term, remaining
-        installments, end date and term reduction.
+        Calculates the schedule after a capital advance without persisting it.
+        The backend auto-selects reduce_term when the amount annuls at least one
+        coupon, otherwise reduce_installment. The response reports the selected
+        strategy, the new term, remaining installments, end date and term
+        reduction.
       operationId: previewLoanPrepayment
       requestBody:
         required: true
@@ -6739,14 +6789,48 @@ components:
           format: date
           nullable: true
           description: Defaults to today.
-        strategy:
-          type: string
-          enum: [reduce_installment, reduce_term]
-          default: reduce_term
-          description: reduce_term shortens the term; reduce_installment keeps it.
         notes:
           type: string
           default: ''
+
+    LoanPrepaymentImpact:
+      type: object
+      required:
+        - balance_before
+        - balance_after
+        - payment_before
+        - payment_after
+        - next_interest_before
+        - next_interest_after
+        - interest_saved_next_period
+        - remaining_installments_before
+        - remaining_installments_after
+        - total_interest_saved
+      properties:
+        balance_before:
+          type: number
+        balance_after:
+          type: number
+        payment_before:
+          type: number
+        payment_after:
+          type: number
+        next_interest_before:
+          type: number
+        next_interest_after:
+          type: number
+        interest_saved_next_period:
+          type: number
+        remaining_installments_before:
+          type: integer
+        remaining_installments_after:
+          type: integer
+        total_interest_saved:
+          type: number
+        uva_value:
+          type: number
+          nullable: true
+          description: UVA rate used at the prepayment date, when applicable.
 
     LoanPrepayment:
       type: object
@@ -6780,6 +6864,12 @@ components:
         strategy:
           type: string
           enum: [reduce_installment, reduce_term]
+          description: Strategy auto-selected by the backend.
+        impact:
+          allOf:
+            - $ref: '#/components/schemas/LoanPrepaymentImpact'
+          nullable: true
+          description: Null for legacy prepayments created before the impact snapshot existed.
         notes:
           type: string
         created_at:
@@ -6821,12 +6911,13 @@ components:
         strategy:
           type: string
           enum: [reduce_installment, reduce_term]
+          description: Strategy auto-selected by the backend.
         new_balance:
           type: number
           description: Remaining balance in the loan unit after the advance.
         new_term_total:
           type: integer
-          description: Term after applying the strategy.
+          description: Term after applying the selected strategy.
         remaining_installments:
           type: integer
           description: Active pending installments after the advance.

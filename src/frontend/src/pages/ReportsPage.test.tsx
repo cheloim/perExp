@@ -7,7 +7,7 @@ import ReportsPage from "./ReportsPage";
 const h = vi.hoisted(() => ({
   getMonthlyReports: vi.fn(),
   generateMonthlyReport: vi.fn(),
-  downloadReportPdf: vi.fn(),
+  downloadMonthlyReportHtml: vi.fn(),
 }));
 
 vi.mock("../api/client", async (importOriginal) => {
@@ -16,7 +16,7 @@ vi.mock("../api/client", async (importOriginal) => {
     ...actual,
     getMonthlyReports: h.getMonthlyReports,
     generateMonthlyReport: h.generateMonthlyReport,
-    downloadReportPdf: h.downloadReportPdf,
+    downloadMonthlyReportHtml: h.downloadMonthlyReportHtml,
   };
 });
 
@@ -89,15 +89,15 @@ describe("ReportsPage", () => {
         },
       ],
     });
-    h.downloadReportPdf.mockResolvedValue(undefined);
+    h.downloadMonthlyReportHtml.mockResolvedValue(undefined);
 
     renderPage();
 
     expect(await screen.findByText("Agosto 2026")).toBeInTheDocument();
     expect(screen.getByText("Listo")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Descargar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar HTML" }));
 
-    expect(h.downloadReportPdf).toHaveBeenCalledWith("2026-08");
+    expect(h.downloadMonthlyReportHtml).toHaveBeenCalledWith("2026-08");
   });
 });

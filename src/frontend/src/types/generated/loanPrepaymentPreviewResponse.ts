@@ -46,10 +46,11 @@ export interface LoanPrepaymentPreviewResponse {
   fee: number;
   /** Unit used for the `amount` field. */
   unit: LoanPrepaymentPreviewResponseUnit;
+  /** Strategy auto-selected by the backend. */
   strategy: LoanPrepaymentPreviewResponseStrategy;
   /** Remaining balance in the loan unit after the advance. */
   new_balance: number;
-  /** Term after applying the strategy. */
+  /** Term after applying the selected strategy. */
   new_term_total: number;
   /** Active pending installments after the advance. */
   remaining_installments: number;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import LoanPrepaymentModal from "./LoanPrepaymentModal";
 import { makeInstallments, makeLoan, makeUvaLoan } from "./loanFixtures";
-import { frenchPayment, formatLoanAmount, simulatePrepayment } from "./loanMath";
+import { frenchPayment, formatLoanAmount, simulateAutoPrepayment } from "./loanMath";
 
 function renderModal(
   ui: Omit<Parameters<typeof LoanPrepaymentModal>[0], "isOpen" | "onClose"> & {
@@ -48,7 +48,7 @@ describe("LoanPrepaymentModal", () => {
     ).toBeInTheDocument();
   });
 
-  it("has no strategy selector and sends reduce_term", async () => {
+  it("auto-selects reduce term and does not send a strategy", async () => {
     const { loan, next, following } = amortizingLoan();
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
@@ -69,6 +69,7 @@ describe("LoanPrepaymentModal", () => {
     fireEvent.change(screen.getByLabelText("Monto a adelantar"), {
       target: { value: "300000" },
     });
+    expect(screen.getAllByText("Reducir plazo").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Confirmar adelanto" }));
 
     await waitFor(() =>
@@ -76,10 +77,28 @@ describe("LoanPrepaymentModal", () => {
         amount: 300_000,
         unit: "ARS",
         date: "2026-12-10",
-        strategy: "reduce_term",
       }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("falls back to lowering the coupon when the amount cannot annul a coupon", () => {
+    const { loan, next, following } = amortizingLoan();
+    renderModal({
+      loan,
+      futureInterest: 3_000_000,
+      nextInstallment: next,
+      followingInstallment: following,
+      onConfirm: vi.fn().mockResolvedValue(undefined),
+      isPending: false,
+      todayISO: "2026-12-10",
+    });
+
+    fireEvent.change(screen.getByLabelText("Monto a adelantar"), {
+      target: { value: "10000" },
+    });
+
+    expect(screen.getAllByText("Bajar cuota").length).toBeGreaterThan(0);
   });
 
   it("shows the prorated interest of the next coupon", () => {
@@ -98,13 +117,12 @@ describe("LoanPrepaymentModal", () => {
       target: { value: "300000" },
     });
 
-    const expected = simulatePrepayment(
+    const expected = simulateAutoPrepayment(
       loan,
       300_000,
       "2026-12-20",
       next,
       3_000_000,
-      "reduce_term",
       following,
     );
     expect(screen.getByText(`Impacto en la cuota ${next.number} · 10/01/2027`)).toBeInTheDocument();
@@ -132,13 +150,12 @@ describe("LoanPrepaymentModal", () => {
       target: { value: "300000" },
     });
 
-    const expected = simulatePrepayment(
+    const expected = simulateAutoPrepayment(
       loan,
       300_000,
       loan.next_due_date,
       next,
       3_000_000,
-      "reduce_term",
       following,
     );
     expect(

@@ -150,7 +150,35 @@ def test_create_started_loan_generates_only_future_installments(db):
     assert loan.installments[-1].due_date == add_months(date(2026, 12, 10), 227)
 
 
-def test_prepayment_keeps_dates_and_recalculates_future_amounts(db):
+def test_small_prepayment_falls_back_to_reduce_installment(db):
+    user = _user(db)
+    loan = _create_loan(db, user, term=12)
+    original_dates = [item.due_date for item in loan.installments]
+
+    loan, prepayment, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("50000"), date=date(2026, 1, 5)),
+    )
+
+    assert loan.current_balance == Decimal("950000.00")
+    assert loan.status == "active"
+    assert prepayment.strategy == "reduce_installment"
+    assert prepayment.amount == Decimal("50000.00")
+    assert prepayment.fee == Decimal("1815.00")
+    assert [item["due_date"] for item in installments] == original_dates
+    assert all(item["status"] == "pending" for item in installments)
+    assert all(item["amount"] == pytest.approx(79166.67) for item in installments[:-1])
+    assert installments[-1]["amount"] == pytest.approx(79166.63)
+    assert installments[-1]["balance"] == 0
+    assert prepayment.remaining_installments_before == 12
+    assert prepayment.remaining_installments_after == 12
+    assert prepayment.payment_after == Decimal("79166.67")
+    assert prepayment.interest_saved_next_period == Decimal("0")
+
+
+def test_prepayment_auto_reduces_term_when_it_annuls_a_cuota(db):
     user = _user(db)
     loan = _create_loan(db, user, term=12)
     original_dates = [item.due_date for item in loan.installments]
@@ -162,18 +190,27 @@ def test_prepayment_keeps_dates_and_recalculates_future_amounts(db):
         LoanPrepaymentCreate(
             amount=Decimal("500000"),
             date=date(2026, 1, 5),
-            strategy="reduce_installment",
         ),
     )
 
     assert loan.current_balance == Decimal("500000.00")
     assert loan.status == "active"
+    assert prepayment.strategy == "reduce_term"
     assert prepayment.amount == Decimal("500000.00")
     assert prepayment.fee == Decimal("18150.00")
-    assert [item["due_date"] for item in installments] == original_dates
-    assert all(item["amount"] == pytest.approx(41666.67) for item in installments[:-1])
-    assert installments[-1]["amount"] == pytest.approx(41666.63)
-    assert installments[-1]["balance"] == 0
+    pending = [item for item in installments if item["status"] == "pending"]
+    canceled = [item for item in installments if item["status"] == "canceled"]
+    assert len(pending) == 6
+    assert canceled == []
+    assert prepayment.remaining_installments_after == 6
+    assert [item["due_date"] for item in pending] == original_dates[:6]
+    assert all(item["amount"] == pytest.approx(83333.33) for item in pending[:-1])
+    assert pending[-1]["amount"] == pytest.approx(83333.33)
+    assert pending[-1]["balance"] == 0
+    assert prepayment.remaining_installments_before == 12
+    assert prepayment.remaining_installments_after == 6
+    assert prepayment.balance_before == Decimal("1000000.00")
+    assert prepayment.balance_after == Decimal("500000.00")
 
 
 def test_prepayment_prorates_the_next_installment_interest(db):
@@ -188,14 +225,13 @@ def test_prepayment_prorates_the_next_installment_interest(db):
         user,
         loan.id,
         LoanPrepaymentCreate(
-            amount=Decimal("100000"),
+            amount=Decimal("50000"),
             date=date(2025, 12, 31),
-            strategy="reduce_installment",
         ),
     )
 
     first = installments[0]
-    assert first["interest"] == pytest.approx(48387.10)
+    assert first["interest"] == pytest.approx(49193.55)
     assert first["interest"] < original_interest
     assert first["amount"] < original_amount
     assert first["due_date"] == original_first.due_date
@@ -216,7 +252,6 @@ def test_prepayment_on_the_next_due_date_keeps_that_installment(db):
         LoanPrepaymentCreate(
             amount=Decimal("100000"),
             date=date(2026, 1, 10),
-            strategy="reduce_installment",
         ),
     )
 
@@ -237,13 +272,12 @@ def test_prepayment_before_the_period_uses_the_new_balance_for_the_whole_coupon(
         user,
         loan.id,
         LoanPrepaymentCreate(
-            amount=Decimal("100000"),
+            amount=Decimal("50000"),
             date=date(2025, 12, 1),
-            strategy="reduce_installment",
         ),
     )
 
-    assert installments[0]["interest"] == pytest.approx(45000.00)
+    assert installments[0]["interest"] == pytest.approx(47500.00)
     assert installments[0]["amount"] < 112825.41
 
 
@@ -319,7 +353,7 @@ def test_full_prepayment_cancels_pending_installments(db):
     user = _user(db)
     loan = _create_loan(db, user)
 
-    loan, _, installments = loans.create_prepayment(
+    loan, prepayment, installments = loans.create_prepayment(
         db,
         user,
         loan.id,
@@ -328,6 +362,9 @@ def test_full_prepayment_cancels_pending_installments(db):
 
     assert loan.current_balance == 0
     assert loan.status == "paid_off"
+    assert prepayment.strategy == "reduce_term"
+    assert prepayment.remaining_installments_after == 0
+    assert prepayment.balance_after == Decimal("0.00")
     assert all(item["status"] == "canceled" for item in installments)
 
 
@@ -470,7 +507,6 @@ def test_uva_prepayment_in_ars_converts_to_uva_and_keeps_dates(db):
             amount=Decimal("7000000"),
             unit="ARS",
             date=date(2026, 1, 5),
-            strategy="reduce_installment",
         ),
     )
 
@@ -478,6 +514,7 @@ def test_uva_prepayment_in_ars_converts_to_uva_and_keeps_dates(db):
     assert prepayment.amount == Decimal("3500.00")
     assert prepayment.amount_ars == Decimal("7000000.00")
     assert prepayment.fee == Decimal("254100.00")
+    assert prepayment.uva_value == Decimal("2000.000000")
     assert installments[0]["due_date"] == date(2026, 1, 10)
 
 
@@ -494,13 +531,13 @@ def test_uva_prepayment_in_uva_uses_the_cached_rate_for_the_fee(db):
             amount=Decimal("3500"),
             unit="UVA",
             date=date(2026, 1, 5),
-            strategy="reduce_installment",
         ),
     )
 
     assert loan.current_balance == Decimal("31500.00")
     assert prepayment.amount_ars == Decimal("7000000.00")
     assert prepayment.fee == Decimal("254100.00")
+    assert prepayment.uva_value == Decimal("2000.000000")
 
 
 def test_uva_payment_records_the_ars_equivalent(db):
@@ -666,9 +703,8 @@ def test_reduce_installment_remains_available_for_historical_advances(db):
         user,
         loan.id,
         LoanPrepaymentCreate(
-            amount=Decimal("100000"),
+            amount=Decimal("50000"),
             date=date(2026, 1, 5),
-            strategy="reduce_installment",
         ),
     )
 
@@ -683,7 +719,6 @@ def test_reduce_term_preview_matches_the_created_schedule(db):
     data = LoanPrepaymentCreate(
         amount=Decimal("100000"),
         date=date(2025, 12, 31),
-        strategy="reduce_term",
     )
 
     preview = loans.preview_prepayment(db, user, loan.id, data)
@@ -774,9 +809,8 @@ def test_projection_reduce_installment_advance_keeps_the_end_date(db):
         user,
         loan.id,
         LoanPrepaymentCreate(
-            amount=Decimal("100000"),
+            amount=Decimal("10000"),
             date=date.today(),
-            strategy="reduce_installment",
         ),
     )
     projection = loan_projection.get_projection(db, user, loan.id)
@@ -801,9 +835,8 @@ def test_projection_reconstructs_the_snapshot_from_the_load_date(db):
         user,
         loan.id,
         LoanPrepaymentCreate(
-            amount=Decimal("100000"),
+            amount=Decimal("10000"),
             date=date.today(),
-            strategy="reduce_installment",
         ),
     )
     db.query(LoanScheduleSnapshot).filter_by(loan_id=loan.id).delete()

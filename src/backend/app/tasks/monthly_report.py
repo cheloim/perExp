@@ -4,6 +4,7 @@ import re
 from calendar import monthrange
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from typing import TypedDict
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
@@ -14,12 +15,20 @@ from app.services.aggregation import fallback_rate as resolve_fallback_rate
 from app.services.date_utils import MONTHS_ES
 from app.services.money import format_money
 from app.services.notify import notification_excerpt
+from app.services.report_signals import build_signals
+from app.services.seasonal_calendar import seasonal_events
 
 logger = logging.getLogger(__name__)
 
 # A PENDING row younger than this already has a worker on it. Older rows lost
 # their worker (deploy, crash, Redis flush) and are safe to retry.
 PENDING_REPORT_STALE_AFTER = timedelta(hours=1)
+
+
+class FutureMonthEntry(TypedDict):
+    month: str
+    total: float
+    count: int
 
 
 def report_needs_generation(report: MonthlyReport | None) -> bool:
@@ -57,6 +66,22 @@ LOAN_TYPE_LABELS = {
     "prendario": "Prendario",
     "personal": "Personal",
 }
+
+
+def _suggested_reserve(compare_3m: list[dict]) -> int | None:
+    """Reserve suggestion from the 3-month average of discretionary spend."""
+    tokens = ("ocio", "entretenimiento", "regalo", "salida", "turismo")
+    candidates = [
+        item
+        for item in compare_3m
+        if any(token in str(item.get("name", "")).lower() for token in tokens)
+    ]
+    if not candidates:
+        return None
+    average = max(float(item.get("average", 0)) for item in candidates)
+    if average <= 0:
+        return None
+    return int(round(average * 1.15 / 10000.0) * 10000)
 
 
 def _format_uva(value: float) -> str:
@@ -349,7 +374,8 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
     # Loans snapshot + payments made during the report month.
     from sqlalchemy.orm import selectinload
 
-    from app.models import Loan
+    from app.models import Loan, LoanPrepayment
+    from app.services import loan_schedules
     from app.services import loans as loans_service
 
     loans = (
@@ -368,6 +394,52 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
                 uva_rate = loans_service.get_uva_rate(db)
         except Exception:
             uva_rate = loans_service.get_cached_uva_rate(db)
+
+    prepayment_rows = (
+        db.query(LoanPrepayment, Loan)
+        .join(Loan, Loan.id == LoanPrepayment.loan_id)
+        .filter(
+            Loan.user_id.in_(uid_list),
+            LoanPrepayment.date >= target_start,
+            LoanPrepayment.date <= target_end,
+        )
+        .order_by(LoanPrepayment.date.desc(), LoanPrepayment.id.desc())
+        .all()
+    )
+    annulled_by_loan: dict[int, int] = {}
+    prepayment_items = []
+    for prepayment, prepayment_loan in prepayment_rows:
+        impact = loans_service.prepayment_response(prepayment).get("impact")
+        if impact:
+            annulled = int(impact["remaining_installments_before"]) - int(
+                impact["remaining_installments_after"]
+            )
+            annulled_by_loan.setdefault(prepayment_loan.id, annulled)
+        amount_display = (
+            _format_uva(float(prepayment.amount))
+            if prepayment_loan.unit == "UVA"
+            else format_money(float(prepayment.amount), "ARS")
+        )
+        prepayment_items.append(
+            {
+                "loan_id": prepayment_loan.id,
+                "loan_type": LOAN_TYPE_LABELS.get(
+                    prepayment_loan.type, prepayment_loan.type.title()
+                ),
+                "entity": prepayment_loan.entity,
+                "unit": prepayment_loan.unit,
+                "date": prepayment.date.strftime("%d/%m/%Y"),
+                "amount": amount_display,
+                "amount_ars": (
+                    format_money(float(prepayment.amount_ars), "ARS")
+                    if prepayment.amount_ars is not None
+                    else None
+                ),
+                "fee": format_money(float(prepayment.fee), "ARS"),
+                "strategy": prepayment.strategy,
+                "impact": impact,
+            }
+        )
 
     loans_summary = []
     loans_total_debt_ars = 0.0
@@ -415,23 +487,54 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
 
         loans_summary.append(
             {
+                "loan_id": loan.id,
                 "type": LOAN_TYPE_LABELS.get(loan.type, loan.type.title()),
                 "entity": loan.entity,
+                "unit": loan.unit,
                 "balance": balance_display,
                 "balance_ars": (
                     format_money(balance_ars, "ARS") if balance_ars is not None else None
                 ),
+                "balance_ars_raw": round(balance_ars, 2) if balance_ars is not None else None,
+                "balance_raw": float(loan.current_balance),
                 "payment": payment_display,
                 "payment_ars": (
                     format_money(payment_ars, "ARS") if payment_ars is not None else None
                 ),
+                "payment_ars_raw": round(payment_ars, 2) if payment_ars is not None else None,
+                "payment_raw": payment,
                 "next_due_date": (
                     next_installment.due_date.strftime("%d/%m/%Y") if next_installment else "—"
                 ),
+                "next_due_iso": (
+                    next_installment.due_date.isoformat() if next_installment else None
+                ),
+                "term_total": loan.term_total,
+                "contract_term_total": loan_schedules.contract_term_total(loan, db),
+                "paid_installments": loan.paid_installments,
+                "remaining_installments": len(pending),
+                "annulled_installments": annulled_by_loan.get(loan.id, 0),
                 "paid_this_month": format_money(paid_this_month, "ARS"),
                 "paid_this_month_raw": round(paid_this_month, 2),
             }
         )
+
+    next_payment_values = [
+        row["payment_ars_raw"] for row in loans_summary if row["payment_ars_raw"] is not None
+    ]
+    next_payment_ars = min(next_payment_values) if next_payment_values else 0.0
+    next_due_dates = [row["next_due_iso"] for row in loans_summary if row["next_due_iso"]]
+    credits = {
+        "active_count": len(loans_summary),
+        "total_debt": round(loans_total_debt_ars, 2),
+        "total_debt_display": format_money(loans_total_debt_ars, "ARS"),
+        "pending_installments": sum(row["remaining_installments"] for row in loans_summary),
+        "next_payment": round(next_payment_ars, 2),
+        "next_payment_display": format_money(next_payment_ars, "ARS"),
+        "next_due_date": min(next_due_dates) if next_due_dates else None,
+        "loans": loans_summary,
+        "prepayments": prepayment_items,
+    }
 
     tags = db.query(Tag).filter(Tag.user_id.in_(uid_list)).all()
     tag_totals: dict[int, float] = {}
@@ -500,10 +603,12 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
             ScheduledExpense.scheduled_date > target_end,
         )
         .order_by(ScheduledExpense.scheduled_date)
-        .limit(20)
         .all()
     )
-    future_installments = []
+    future_installments_all = []
+    future_by_month_map: defaultdict[str, FutureMonthEntry] = defaultdict(
+        lambda: FutureMonthEntry(month="", total=0.0, count=0)
+    )
 
     def _scheduled_ars(s) -> float:
         if (s.currency or "ARS") == "ARS":
@@ -512,14 +617,23 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
         return abs(float(s.amount)) * float(rate) if rate else 0.0
 
     for s in scheduled:
-        future_installments.append(
+        amount = _scheduled_ars(s)
+        future_installments_all.append(
             {
                 "date": s.scheduled_date.strftime("%d/%m/%Y"),
                 "description": (s.description or "")[:40],
-                "amount": _scheduled_ars(s),
+                "amount": amount,
                 "currency": "ARS",
             }
         )
+        month_key = s.scheduled_date.strftime("%Y-%m")
+        entry = future_by_month_map[month_key]
+        entry["month"] = month_key
+        entry["total"] += amount
+        entry["count"] += 1
+
+    future_installments = future_installments_all[:20]
+    future_by_month = sorted(future_by_month_map.values(), key=lambda item: item["month"])
 
     # Daily spending pattern (which days of week have most spending)
     from collections import Counter
@@ -668,6 +782,42 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
         "total_percentage": round((total_spent / total_budget * 100) if total_budget > 0 else 0, 1),
     }
 
+    # Deterministic novelty layer: the report compares against the previous
+    # three closed months and only surfaces what changed.
+    signals = build_signals(
+        month_str,
+        uid_list,
+        db,
+        budget_items=budget_items,
+        recurring_expenses=None,
+    )
+
+    next_start = add_months(target_start, 1)
+    next_end = date(
+        next_start.year, next_start.month, monthrange(next_start.year, next_start.month)[1]
+    )
+    has_education = any(
+        "educ" in str(category.get("name", "")).lower() for category in all_categories
+    ) or any(
+        "educ" in str(tag.get("name", "")).lower() or tag.get("group") == "educacion"
+        for tag in tags_summary
+    )
+    next_events = seasonal_events(next_start, next_end, has_education=has_education)
+    next_events = sorted(
+        next_events,
+        key=lambda event: (-int(event["weight"]), event["date"]),
+    )[:4]
+    next_events.sort(key=lambda event: event["date"])
+    suggested_reserve = _suggested_reserve(signals["compare_3m"])
+    next_month = {
+        "month": next_start.strftime("%Y-%m"),
+        "events": next_events,
+        "suggested_reserve": suggested_reserve,
+        "suggested_reserve_display": (
+            format_money(suggested_reserve, "ARS") if suggested_reserve else None
+        ),
+    }
+
     # Evidence-based report context (budget as context, no questionnaires)
     from app.services.report_context import (
         build_budget_vs_real_lines,
@@ -749,6 +899,14 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
 
             cuenta_summary = [t for t in tags_summary if t.get("group") in ("cuenta", "tarjeta")]
 
+            signal_lines = [f"  - {signal['message']}" for signal in signals["signals"]] or [
+                "  Sin novedades"
+            ]
+            next_month_lines = [
+                f"  - {event['date']}: {event['name']} — {event['note']}"
+                for event in next_month["events"]
+            ] or ["  Sin eventos"]
+
             llm_context = f"""RESUMEN MENSUAL - {MONTHS_ES[m]} {y}
 
 RESUMEN:
@@ -797,6 +955,12 @@ COMPRA MENSUAL DETECTADA:
 
 EVIDENCIA HISTORIAL: {report_ctx["history_months"]} meses con datos
 
+NOVEDADES VS 3 MESES:
+{chr(10).join(signal_lines)}
+
+PROXIMO MES:
+{chr(10).join(next_month_lines)}
+
 HISTORIAL (6 meses):
 {chr(10).join(trend_lines)}
 
@@ -819,7 +983,9 @@ Fecha: {today.isoformat()}"""
 Sé especifico con numeros. Español, claro, amigable. Sin emojis.
 El resume debe ser un texto corrido y detallado, no solo oraciones sueltas.
 Usa alerts para gastos criticos o inusuales.
-Usa flags para tendencias preocupantes a monitorear."""
+Usa flags para tendencias preocupantes a monitorear.
+No repitas recomendaciones genéricas: priorizá las novedades de 3 meses.
+No inventes fechas, feriados ni montos; usá solo el contexto provisto."""
 
             prompt = prompt + "\n" + monthly_prompt_rules(limited_history)
 
@@ -1103,6 +1269,7 @@ Usa flags para tendencias preocupantes a monitorear."""
     recurring_total = sum(r["amount"] for r in recurring_list)
 
     return {
+        "version": 2,
         "month": month_str,
         "total_expenses": total_expenses,
         "total_income": total_income,
@@ -1133,8 +1300,9 @@ Usa flags para tendencias preocupantes a monitorear."""
         "tags_summary": tags_summary,
         "cuenta_summary": [t for t in tags_summary if t.get("group") in ("cuenta", "tarjeta")],
         "future_installments": future_installments,
-        "future_installments_count": len(future_installments),
-        "future_installments_total": round(sum(fi["amount"] for fi in future_installments), 2),
+        "future_by_month": future_by_month,
+        "future_installments_count": len(future_installments_all),
+        "future_installments_total": round(sum(fi["amount"] for fi in future_installments_all), 2),
         "daily_pattern": daily_pattern,
         "category_trends": category_trends,
         "payment_methods": payment_list,
@@ -1153,6 +1321,12 @@ Usa flags para tendencias preocupantes a monitorear."""
         "history_months": report_ctx["history_months"],
         "limited_history": limited_history,
         "budget_vs_real": budget_vs_real_lines,
+        "novelty": signals["novelty"],
+        "signals": signals["signals"],
+        "compare_3m": signals["compare_3m"],
+        "baseline_months": signals["baseline_months"],
+        "next_month": next_month,
+        "credits": credits,
     }
 
 
@@ -1172,8 +1346,6 @@ def generate_single_report(self, user_id: int, month_str: str):
     """
     db = SessionLocal()
     try:
-        from app.services.pdf_report import generate_report_image
-
         # Pick up PENDING rows and FAILED rows from previous attempts. READY
         # rows are final: a duplicate or late task must not overwrite them.
         report = (
@@ -1195,29 +1367,12 @@ def generate_single_report(self, user_id: int, month_str: str):
         mark_report_pending(report)
         db.commit()
 
-        # Generate report data
+        # Generate report data. The HTML export is rendered on demand from
+        # report_data; new reports do not store a PNG/PDF.
         report_data = _generate_report_data(user_id, month_str, db)
-
-        # Generate PNG image
-        user = db.query(User).filter(User.id == user_id).first()
-        user_name = (
-            user.full_name if user and user.full_name else (user.email if user else "Usuario")
-        )
-        try:
-            png_bytes = generate_report_image(report_data, user_name)
-        except Exception as e:
-            # Mark as failed on final attempt
-            if self.request.retries >= self.max_retries:
-                raise
-            # Retry on transient errors
-            if isinstance(e, (TimeoutError, OSError, ConnectionError)):
-                raise
-            # Non-retryable error — fail immediately
-            raise
-
-        # Update report
         report.report_data = json.dumps(report_data)
-        report.png_data = png_bytes
+        report.png_data = None
+        report.pdf_data = None
         report.status = "READY"
         report.error_message = None
         report.generated_at = datetime.utcnow()
@@ -1329,14 +1484,11 @@ def generate_monthly_reports():
             try:
                 report_data = _generate_report_data(user.id, month_str, db)
 
-                # Generate PNG image
-                from app.services.pdf_report import generate_report_image
-
-                user_name = user.full_name if user.full_name else user.email
-                png_bytes = generate_report_image(report_data, user_name)
-
+                # The HTML export is rendered on demand from report_data;
+                # new reports do not store a PNG/PDF.
                 report.report_data = json.dumps(report_data)
-                report.png_data = png_bytes
+                report.png_data = None
+                report.pdf_data = None
                 report.status = "READY"
                 report.error_message = None
                 report.generated_at = datetime.utcnow()

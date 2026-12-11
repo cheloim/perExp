@@ -102,8 +102,21 @@ export interface LoanPrepaymentCreate {
   amount: number;
   unit: LoanUnit;
   date: string;
-  strategy?: LoanPrepaymentStrategy;
   notes?: string;
+}
+
+export interface LoanPrepaymentImpact {
+  balance_before: number;
+  balance_after: number;
+  payment_before: number;
+  payment_after: number;
+  next_interest_before: number;
+  next_interest_after: number;
+  interest_saved_next_period: number;
+  remaining_installments_before: number;
+  remaining_installments_after: number;
+  total_interest_saved: number;
+  uva_value?: number | null;
 }
 
 export interface LoanPrepayment {
@@ -114,6 +127,7 @@ export interface LoanPrepayment {
   amount_ars: number | null;
   fee: number;
   strategy: LoanPrepaymentStrategy | string;
+  impact?: LoanPrepaymentImpact | null;
   notes?: string | null;
   created_at?: string;
 }

@@ -33,6 +33,9 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * Strategy auto-selected by the backend.
+ */
 export type LoanPrepaymentPreviewResponseStrategy =
   (typeof LoanPrepaymentPreviewResponseStrategy)[keyof typeof LoanPrepaymentPreviewResponseStrategy];
 

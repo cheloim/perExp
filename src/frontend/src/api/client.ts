@@ -3,6 +3,7 @@ import {
   clearAssistantStorage,
   setThreadPersistenceEnabled,
 } from "../components/assistant/storage";
+import type { MonthlyReportData } from "../types/reports";
 import type {
   Account,
   Budget,
@@ -709,21 +710,27 @@ export const generateMonthlyReport = (month: string) =>
     }>(`/dashboard/monthly-reports/generate?month=${month}`)
     .then((r) => r.data);
 
-export const downloadReportPdf = async (month: string) => {
+export const getMonthlyReportDetail = (month: string) =>
+  api.get<MonthlyReportData>(`/dashboard/monthly-reports/${month}`).then((r) => r.data);
+
+export const fetchMonthlyReportHtml = async (month: string): Promise<Blob> => {
   const token = getStoredToken();
-  const res = await fetch(`/api/dashboard/monthly-reports/${month}/download`, {
+  const res = await fetch(`/api/dashboard/monthly-reports/${month}/export`, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) throw new Error("Failed to download report");
-  const blob = await res.blob();
+  if (!res.ok) throw new Error("Failed to export report");
+  return res.blob();
+};
+
+export const downloadMonthlyReportHtml = async (month: string) => {
+  const blob = await fetchMonthlyReportHtml(month);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `reporte-${month}.pdf`;
+  a.download = `reporte-${month}.html`;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  // Revoke the blob URL after a short delay to free memory
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
 

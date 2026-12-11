@@ -16,7 +16,7 @@ import {
   deleteNotification as apiDeleteNotification,
   deleteAllReadNotifications,
   deleteAllNotifications,
-  downloadReportPdf,
+  downloadMonthlyReportHtml,
   AUTH_TOKEN_REFRESHED_EVENT,
   getStoredToken,
   isAccessTokenExpiring,
@@ -138,7 +138,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       if (!target) return;
 
       if (target.kind === "download") {
-        downloadReportPdf(target.month);
+        void downloadMonthlyReportHtml(target.month);
       } else {
         navigate(target.path);
       }

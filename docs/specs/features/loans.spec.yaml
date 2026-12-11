@@ -19,9 +19,10 @@ description: |
   The projection compares the contractual schedule captured at the loan load
   date with the real history. An optional monthly capital plan is a separate
   third line behind a collapsed panel. Capital advances are registered from a
-  single "Adelantos de capital" tab and a minimal modal; the default new advance
-  rule reduces the term (``reduce_term``), while historical
-  ``reduce_installment`` advances keep their term. The next pending coupon can
+  single "Adelantos de capital" tab and a minimal modal; the backend auto-selects
+  ``reduce_term`` when the amount annuls at least one coupon, otherwise
+  ``reduce_installment``. Historical advances keep the strategy they were
+  recorded with. The next pending coupon can
   be edited without changing the rest of the schedule manually: the difference
   is imputed to capital and future coupons are recalculated.
 
@@ -64,7 +65,7 @@ requirements:
       requirement: Mark an installment as paid without allowing a double payment.
       priority: must
     - id: FR-7
-      requirement: Record a capital advance from the unified "Adelantos de capital" tab and a minimal modal; new advances use reduce_term, while historical reduce_installment advances keep their behavior.
+      requirement: Record a capital advance from the unified "Adelantos de capital" tab and a minimal modal; the backend auto-selects reduce_term when it annuls at least one coupon, otherwise reduce_installment, while historical advances keep their behavior.
       priority: must
     - id: FR-8
       requirement: Calculate the prepayment fee with the per-loan fee_rate and exempt it after the greater of 25% of the term and 180 days.
@@ -192,8 +193,8 @@ pre_evaluation:
     - "PATCH /loans/{loan_id}/installments/next - edit only the next pending coupon amount."
     - "POST /loans/{loan_id}/installments/{number}/pay - mark one installment paid."
     - "GET /loans/{loan_id}/prepayments - list capital advances visible to the family group."
-    - "POST /loans/{loan_id}/prepayments - partial prepayment with reduce_term or reduce_installment."
-    - "POST /loans/{loan_id}/prepayments/preview - calculate a capital-advance scenario without persisting it."
+    - "POST /loans/{loan_id}/prepayments - partial prepayment; the backend auto-selects reduce_term or reduce_installment."
+    - "POST /loans/{loan_id}/prepayments/preview - calculate a capital-advance scenario without persisting it, with the same automatic strategy."
     - "POST /loans/{loan_id}/cancel - cancel loan and pending installments."
     - "GET /uva/rate - latest cached BCRA UVA value."
   ui_changes:
@@ -475,8 +476,7 @@ entities:
       - name: strategy
         type: string
         required: true
-        default: reduce_term
-        description: Prepayment strategy; reduce_term shortens the term and reduce_installment keeps it.
+        description: Strategy selected by the backend; reduce_term when the advance annuls at least one coupon, otherwise reduce_installment.
         constraints: [enum: reduce_installment, reduce_term]
       - name: notes
         type: string
@@ -750,8 +750,8 @@ endpoints:
     response: LoanPrepaymentPreview
     status: 200
     validation:
-      - "Uses the same amount, unit, date, fee and strategy recalculation as the real creation."
-      - "reduce_term reports the new term, remaining installments, end date and term reduction; reduce_installment keeps the term."
+      - "Uses the same amount, unit, date, fee and automatic strategy selection as the real creation."
+      - "Returns the selected strategy: reduce_term reports the new term, remaining installments, end date and term reduction; reduce_installment keeps the term."
       - "Visible to the loan owner and accepted family-group readers."
       - "Does not create a LoanPrepayment and does not modify the loan or its installments."
       - "Only an active loan can be previewed."
@@ -767,7 +767,7 @@ endpoints:
 
   - method: POST
     path: /loans/{loan_id}/prepayments
-    summary: Apply a partial or total prepayment with reduce_term or reduce_installment.
+    summary: Apply a partial or total prepayment; the backend auto-selects reduce_term or reduce_installment.
     auth: required
     path_params:
       - name: loan_id
@@ -781,7 +781,8 @@ endpoints:
       - "amount must be greater than zero and at most the remaining balance."
       - "For ARS loans unit must be ARS; for UVA loans ARS is converted using the current UVA value."
       - "The amount is imputed 100% to capital. The next coupon interest is prorated by the advance date."
-      - "reduce_term keeps the installment, removes full trailing installments and adjusts the final one; reduce_installment keeps the term and lowers future installments."
+      - "The backend chooses reduce_term when the amount annuls at least one coupon; otherwise it chooses reduce_installment. reduce_term keeps the installment, removes full trailing installments and adjusts the final one; reduce_installment keeps the term and lowers future installments."
+      - "The chosen strategy and the before/after impact are persisted with the advance."
       - "If the remaining balance reaches zero, pending installments are canceled and the loan becomes paid_off."
       - "The fee uses fee_rate and the original contractual term unless the prepayment date reaches the exemption threshold."
     errors:
@@ -973,7 +974,7 @@ frontend:
     - name: LoanProjectionTab
       description: "Date-based SVG chart with the contractual and real lines fixed. The monthly capital plan is a separate third line behind a collapsed Plan mensual panel; it never changes the real line. The panel shows the plan end date, installments saved and interest saved. Cards show the contractual/real end dates and real interest saved, plus any snapshot fallback warning."
     - name: LoanPrepaymentModal
-      description: "Minimal capital-advance modal opened from the unified Adelantos de capital tab or the header shortcut. It asks only amount, date and, for UVA, the unit; keeps the fee/exemption tooltip, shows the next affected coupon interest and total to disburse, and always uses reduce_term."
+      description: "Minimal capital-advance modal opened from the unified Adelantos de capital tab or the header shortcut. It asks only amount, date and, for UVA, the unit; keeps the fee/exemption tooltip, shows the next affected coupon interest, total to disburse and the auto-selected strategy (reduce_term when it annuls a coupon, otherwise reduce_installment)."
     - name: LoanPrepaymentsTab
       description: "Unified history of capital advances with the Nuevo adelanto action, effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy and a detail dialog."
     - name: LoanDataTab
@@ -1004,7 +1005,7 @@ frontend:
     - action: "User opens a loan with a fallback snapshot."
       result: "A warning explains that the contractual line starts at the migration date because the previous history could not be reconstructed."
     - action: "User registers a capital advance."
-      result: "The modal asks only amount, date and UVA unit when applicable. It keeps the fee/exemption tooltip, shows the interest of the next affected coupon (including the following coupon when the advance lands on or after the next due date) and the total to disburse. There is no strategy selector."
+      result: "The modal asks only amount, date and UVA unit when applicable. It keeps the fee/exemption tooltip, shows the interest of the next affected coupon (including the following coupon when the advance lands on or after the next due date), the total to disburse and the auto-selected strategy. There is no strategy selector."
     - action: "User edits the next coupon."
       result: "The schedule's next row opens a small modal with the amount. Saving keeps the interest, imputes the difference to capital and recalculates the following coupons with the same dates. Other rows have no edit action."
     - action: "User opens the detail of an existing paid coupon."
@@ -1238,7 +1239,7 @@ tests:
     type: unit
     given: The Adelantos de capital tab has opened the Nuevo adelanto modal with the amount loaded.
     when: "The user changes the advance date from 07/12/2026 to 30/11/2026."
-    then: "The modal updates the prorated new interest and sends the selected ISO date on confirmation with reduce_term."
+    then: "The modal updates the prorated new interest and sends the selected ISO date on confirmation; the backend auto-selects the strategy."
     priority: high
   - id: T-27
     scenario: Frontend shows the detail of an existing paid coupon.
@@ -1411,3 +1412,6 @@ changelog:
   - date: 2026-12-10
     version: "1.3.0"
     change: "Unify the capital-advance entry into the Adelantos de capital tab with a minimal modal, remove the strategy selector from new advances, surface the next affected coupon interest, keep contractual and real as fixed projection lines with the monthly plan as a collapsible third line, and allow editing only the next pending coupon."
+  - date: 2026-12-11
+    version: "1.4.0"
+    change: "Auto-select reduce_term when the advance annuls at least one coupon, otherwise reduce_installment; persist the before/after impact (next interest, payment, balance, annulled coupons and total interest saved) and show the selected strategy in the modal and advance history."
