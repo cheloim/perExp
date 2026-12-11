@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Sidebar, { type SidebarTab } from "./Sidebar";
+import { ThemeProvider } from "../context/ThemeContext";
 
 vi.mock("./ImportUploadButton", () => ({
   default: () => (
@@ -22,16 +23,18 @@ type SidebarOverrides = Partial<React.ComponentProps<typeof Sidebar>>;
 function sidebarUi(overrides: SidebarOverrides = {}) {
   return (
     <MemoryRouter>
-      <Sidebar
-        tabs={TABS}
-        unreadCount={0}
-        pinned
-        onTogglePinned={vi.fn()}
-        onOpenUserPanel={vi.fn()}
-        onOpenNotifications={vi.fn()}
-        onOpenAssistant={vi.fn()}
-        {...overrides}
-      />
+      <ThemeProvider>
+        <Sidebar
+          tabs={TABS}
+          unreadCount={0}
+          pinned
+          onTogglePinned={vi.fn()}
+          onOpenUserPanel={vi.fn()}
+          onOpenNotifications={vi.fn()}
+          onOpenAssistant={vi.fn()}
+          {...overrides}
+        />
+      </ThemeProvider>
     </MemoryRouter>
   );
 }
@@ -86,5 +89,19 @@ describe("Sidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: /Mi cuenta/ }));
 
     expect(onOpenUserPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it("cambia el tema desde el header", () => {
+    localStorage.clear();
+    document.documentElement.classList.remove("dark");
+    render(sidebarUi());
+
+    const toggle = screen.getByRole("button", { name: "Cambiar tema" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement).toHaveClass("dark");
   });
 });

@@ -70,13 +70,13 @@ function InfoDot({ tip }: { tip: string }) {
   return (
     <span
       tabIndex={0}
-      className="group relative inline-grid h-4 w-4 place-items-center rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-[9px] font-bold text-[var(--text-tertiary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+      className="group relative inline-grid h-4 w-4 place-items-center rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-xs font-bold text-[var(--text-tertiary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
       aria-label={tip}
     >
       i
       <span
         role="tooltip"
-        className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-60 rounded-lg border border-[var(--border-color)] bg-[var(--color-surface)] p-2 text-left text-[11px] font-normal leading-snug text-[var(--text-secondary)] shadow-lg group-hover:block group-focus-within:block"
+        className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-60 rounded-lg border border-[var(--border-color)] bg-[var(--color-surface)] p-2 text-left text-xs font-normal leading-snug text-[var(--text-secondary)] shadow-lg group-hover:block group-focus-within:block"
       >
         {tip}
       </span>
@@ -97,13 +97,13 @@ function SummaryItem({
 }) {
   return (
     <div className="bg-[var(--color-surface)] p-3">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+      <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
         {label}
       </span>
       <strong className="mt-1 block text-xl font-semibold tabular-nums text-[var(--text-primary)]">
         {value}
       </strong>
-      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
+      <span className="mt-0.5 flex items-center gap-1 text-xs text-[var(--text-secondary)]">
         {detail}
         <InfoDot tip={tip} />
       </span>
@@ -124,7 +124,7 @@ function TrendBars({ data }: { data: MonthlyReportData }) {
           key={point.month}
           className="flex h-full flex-1 flex-col items-center justify-end gap-1"
         >
-          <span className="text-[9px] tabular-nums text-[var(--text-tertiary)]">
+          <span className="text-xs tabular-nums text-[var(--text-tertiary)]">
             {Math.round(point.expenses / 1000)}k
           </span>
           <div
@@ -135,7 +135,7 @@ function TrendBars({ data }: { data: MonthlyReportData }) {
             }`}
             style={{ height: `${Math.max(4, (point.expenses / maximum) * 100)}%` }}
           />
-          <span className="text-[9px] text-[var(--text-tertiary)]">{monthShort(point.month)}</span>
+          <span className="text-xs text-[var(--text-tertiary)]">{monthShort(point.month)}</span>
         </div>
       ))}
     </div>
@@ -172,7 +172,7 @@ function CategoryBars({ data }: { data: MonthlyReportData }) {
         return (
           <div
             key={category.name}
-            className="grid grid-cols-[92px_minmax(0,1fr)_72px] items-center gap-2 rounded-md px-1 py-1 text-[11px]"
+            className="grid grid-cols-[92px_minmax(0,1fr)_72px] items-center gap-2 rounded-md px-1 py-1 text-xs"
           >
             <span className="flex min-w-0 items-center gap-1.5 truncate text-[var(--text-secondary)]">
               <span
@@ -189,7 +189,7 @@ function CategoryBars({ data }: { data: MonthlyReportData }) {
             </span>
             <span className="text-right tabular-nums text-[var(--text-primary)]">
               {formatMoney(category.total, "ARS")}
-              <small className="block text-[9px] font-normal text-[var(--text-tertiary)]">
+              <small className="block text-xs font-normal text-[var(--text-tertiary)]">
                 {formatPercent((category.total / total) * 100, 0)}
                 {compare
                   ? ` · ${compare.delta >= 0 ? "+" : ""}${formatPercent((compare.delta / (compare.average || 1)) * 100, 0)}`
@@ -204,7 +204,7 @@ function CategoryBars({ data }: { data: MonthlyReportData }) {
 }
 
 function ProgressDonut({ loan }: { loan: ReportLoan }) {
-  const term = loan.term_total || 1;
+  const term = loan.contract_term_total || loan.term_total || 1;
   const paid = Math.min(term, loan.paid_installments || 0);
   const remaining = Math.min(term - paid, loan.remaining_installments || 0);
   const annulled = Math.max(0, Math.min(term - paid - remaining, loan.annulled_installments || 0));
@@ -281,7 +281,7 @@ function ProgressDonut({ loan }: { loan: ReportLoan }) {
           Quedan {remaining} cuotas
           {annulled > 0 ? ` y el adelanto anuló ${annulled}.` : "."}
         </p>
-        <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-[var(--text-secondary)]">
+        <div className="mt-2 flex flex-wrap gap-3 text-xs text-[var(--text-secondary)]">
           <span className="inline-flex items-center gap-1">
             <i className="h-2 w-2 rounded-sm bg-[var(--color-success)]" /> Pagadas
           </span>
@@ -318,13 +318,13 @@ function PrepaymentImpact({ prepayment }: { prepayment: ReportPrepayment }) {
             {prepayment.entity} · {prepayment.date} · {prepayment.amount} a capital
           </p>
         </div>
-        <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-1 text-[10px] font-semibold text-[var(--color-success-text)]">
+        <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-1 text-xs font-semibold text-[var(--color-success-text)]">
           {prepayment.strategy === "reduce_term" ? "Reducir plazo" : "Bajar cuota"}
         </span>
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <div className="rounded-lg bg-[var(--color-surface)] p-3">
-          <span className="block text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
             Interés próximo período
           </span>
           <div className="mt-1 flex flex-wrap items-baseline gap-1">
@@ -336,34 +336,34 @@ function PrepaymentImpact({ prepayment }: { prepayment: ReportPrepayment }) {
               {formatUnit(impact.next_interest_after, unit)}
             </strong>
           </div>
-          <span className="text-[10px] text-[var(--color-success-text)]">
+          <span className="text-xs text-[var(--color-success-text)]">
             −{formatUnit(impact.interest_saved_next_period, unit)}
           </span>
         </div>
         <div className="rounded-lg bg-[var(--color-surface)] p-3">
-          <span className="block text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
             Cuota
           </span>
           <strong className="mt-1 block text-sm tabular-nums text-[var(--text-primary)]">
             {formatUnit(impact.payment_before, unit)} → {formatUnit(impact.payment_after, unit)}
           </strong>
-          <span className="text-[10px] text-[var(--text-secondary)]">
+          <span className="text-xs text-[var(--text-secondary)]">
             {impact.remaining_installments_before} → {impact.remaining_installments_after} cuotas
           </span>
         </div>
         <div className="rounded-lg bg-[var(--color-surface)] p-3">
-          <span className="block text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
             Saldo
           </span>
           <strong className="mt-1 block text-sm tabular-nums text-[var(--text-primary)]">
             {formatUnit(impact.balance_before, unit)} → {formatUnit(impact.balance_after, unit)}
           </strong>
-          <span className="text-[10px] text-[var(--text-secondary)]">
+          <span className="text-xs text-[var(--text-secondary)]">
             Ahorro total: {formatUnit(impact.total_interest_saved, unit)}
           </span>
         </div>
       </div>
-      <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+      <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
         El adelanto se imputa a capital; el interés del próximo período se calcula sobre el saldo
         nuevo. Comisión: {prepayment.fee}.
       </p>
@@ -381,23 +381,23 @@ function NextMonthCard({ data }: { data: MonthlyReportData }) {
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             {MONTHS_ES[Number(next.month.split("-")[1]) - 1] ?? next.month} en el calendario
           </h2>
-          <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
+          <p className="mt-1 text-xs text-[var(--text-tertiary)]">
             Próximos 30 días · contexto para decidir gastos
           </p>
         </div>
-        <span className="rounded-full bg-[var(--color-warning)]/15 px-2 py-1 text-[10px] font-semibold text-[var(--color-warning-text)]">
+        <span className="rounded-full bg-[var(--color-warning)]/15 px-2 py-1 text-xs font-semibold text-[var(--color-warning-text)]">
           {next.events.length} fechas
         </span>
       </div>
       <div className="mt-3 divide-y divide-[var(--border-color)]">
         {next.events.map((event: ReportNextEvent) => (
           <div key={`${event.date}-${event.name}`} className="flex gap-3 py-2">
-            <span className="w-14 shrink-0 text-[10px] font-semibold tabular-nums text-[var(--color-primary-strong)]">
+            <span className="w-14 shrink-0 text-xs font-semibold tabular-nums text-[var(--color-primary-strong)]">
               {event.date.slice(5)}
             </span>
             <div className="min-w-0">
               <strong className="block text-xs text-[var(--text-primary)]">{event.name}</strong>
-              <span className="block text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              <span className="block text-xs leading-relaxed text-[var(--text-secondary)]">
                 {event.note}
               </span>
             </div>
@@ -405,7 +405,7 @@ function NextMonthCard({ data }: { data: MonthlyReportData }) {
         ))}
       </div>
       {next.suggested_reserve_display && (
-        <div className="mt-3 rounded-lg border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 p-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+        <div className="mt-3 rounded-lg border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
           <strong className="text-[var(--text-primary)]">
             Si querés cubrir gastos extraordinarios:
           </strong>{" "}
@@ -432,7 +432,7 @@ function AnalysisPanel({ data }: { data: MonthlyReportData }) {
           {signals.map((signal) => (
             <li
               key={`${signal.kind}-${signal.message}`}
-              className="flex gap-2 text-[11px] text-[var(--text-secondary)]"
+              className="flex gap-2 text-xs text-[var(--text-secondary)]"
             >
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-primary)]" />
               {signal.message}
@@ -441,9 +441,9 @@ function AnalysisPanel({ data }: { data: MonthlyReportData }) {
         </ul>
       )}
       {compare.length > 0 && (
-        <table className="mt-3 w-full text-[10px]">
+        <table className="mt-3 w-full text-xs">
           <thead>
-            <tr className="border-b border-[var(--border-color)] text-left text-[8px] uppercase tracking-wider text-[var(--text-tertiary)]">
+            <tr className="border-b border-[var(--border-color)] text-left text-xs uppercase tracking-wider text-[var(--text-tertiary)]">
               <th className="pb-1">Categoría</th>
               <th className="pb-1 text-right">Este mes</th>
               <th className="pb-1 text-right">Promedio 3m</th>
@@ -467,12 +467,12 @@ function AnalysisPanel({ data }: { data: MonthlyReportData }) {
         </table>
       )}
       {analysis.concern && (
-        <p className="mt-3 rounded-lg bg-[var(--color-warning)]/10 p-2 text-[11px] text-[var(--color-warning-text)]">
+        <p className="mt-3 rounded-lg bg-[var(--color-warning)]/10 p-2 text-xs text-[var(--color-warning-text)]">
           <strong>Ojo:</strong> {analysis.concern}
         </p>
       )}
       {analysis.tip && (
-        <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
+        <p className="mt-2 text-xs text-[var(--text-secondary)]">
           <strong className="text-[var(--text-primary)]">Consejo:</strong> {analysis.tip}
         </p>
       )}
@@ -576,7 +576,7 @@ export default function ReportDetailPage() {
         </Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] px-2 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] px-2 py-1 text-xs font-semibold text-[var(--text-secondary)]">
               {label}
             </span>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
@@ -645,7 +645,7 @@ export default function ReportDetailPage() {
             }`}
           >
             Créditos
-            <span className="rounded-full bg-[var(--color-base-alt)] px-1.5 py-0.5 text-[9px]">
+            <span className="rounded-full bg-[var(--color-base-alt)] px-1.5 py-0.5 text-xs">
               {credits?.active_count}
             </span>
           </button>
@@ -661,7 +661,7 @@ export default function ReportDetailPage() {
               detail={
                 <span className="inline-flex items-center gap-1">
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${data.mom_change <= 0 ? "bg-[var(--color-success)]/10 text-[var(--color-success-text)]" : "bg-[var(--color-danger)]/10 text-[var(--color-danger-text)]"}`}
+                    className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${data.mom_change <= 0 ? "bg-[var(--color-success)]/10 text-[var(--color-success-text)]" : "bg-[var(--color-danger)]/10 text-[var(--color-danger-text)]"}`}
                   >
                     {data.mom_change > 0 ? "↑" : "↓"} {formatPercent(Math.abs(data.mom_change))}
                   </span>
@@ -700,7 +700,7 @@ export default function ReportDetailPage() {
               <button
                 type="button"
                 onClick={() => setAnalysisOpen((open) => !open)}
-                className="text-[11px] font-semibold text-[var(--color-primary-strong)]"
+                className="text-xs font-semibold text-[var(--color-primary-strong)]"
               >
                 {analysisOpen ? "Ocultar análisis" : "Ver análisis"}
               </button>
@@ -714,7 +714,7 @@ export default function ReportDetailPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">Cómo viene</h2>
-                  <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
+                  <p className="mt-1 text-xs text-[var(--text-tertiary)]">
                     Últimos 6 meses · gasto mensual
                   </p>
                 </div>
@@ -728,7 +728,7 @@ export default function ReportDetailPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">A dónde fue</h2>
-                  <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
+                  <p className="mt-1 text-xs text-[var(--text-tertiary)]">
                     Top 5 + otros · sobre {formatMoney(data.total_expenses, "ARS")}
                   </p>
                 </div>
@@ -742,13 +742,11 @@ export default function ReportDetailPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">Compromisos</h2>
-                  <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
-                    Cuotas + suscripciones
-                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-tertiary)]">Cuotas + suscripciones</p>
                 </div>
                 <Link
                   to="/installments"
-                  className="text-[10px] font-semibold text-[var(--color-primary-strong)]"
+                  className="text-xs font-semibold text-[var(--color-primary-strong)]"
                 >
                   Ver detalle
                 </Link>
@@ -756,13 +754,13 @@ export default function ReportDetailPage() {
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {futureByMonth.slice(0, 3).map((item) => (
                   <div key={item.month} className="rounded-lg bg-[var(--color-base-alt)] p-2.5">
-                    <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
                       {monthShort(item.month)}
                     </span>
                     <strong className="mt-1 block text-sm tabular-nums text-[var(--text-primary)]">
                       {formatMoney(item.total, "ARS")}
                     </strong>
-                    <span className="text-[9px] text-[var(--text-secondary)]">
+                    <span className="text-xs text-[var(--text-secondary)]">
                       {item.count} movimientos
                     </span>
                   </div>
@@ -772,7 +770,7 @@ export default function ReportDetailPage() {
                 {futureItems.slice(0, 3).map((item) => (
                   <li
                     key={`${item.date}-${item.description}`}
-                    className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] py-1.5 text-[10px] last:border-0"
+                    className="flex items-center justify-between gap-2 border-b border-[var(--border-color)] py-1.5 text-xs last:border-0"
                   >
                     <span className="truncate text-[var(--text-secondary)]">
                       {item.date} · {item.description}
@@ -789,11 +787,9 @@ export default function ReportDetailPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">Para decidir</h2>
-                  <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
-                    Acciones con impacto
-                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-tertiary)]">Acciones con impacto</p>
                 </div>
-                <span className="rounded-full bg-[var(--color-warning)]/15 px-2 py-1 text-[10px] font-semibold text-[var(--color-warning-text)]">
+                <span className="rounded-full bg-[var(--color-warning)]/15 px-2 py-1 text-xs font-semibold text-[var(--color-warning-text)]">
                   Revisar
                 </span>
               </div>
@@ -801,7 +797,7 @@ export default function ReportDetailPage() {
                 {decisionBudgets.map((budget) => (
                   <div
                     key={budget.category_name}
-                    className="flex items-start justify-between gap-2 text-[11px]"
+                    className="flex items-start justify-between gap-2 text-xs"
                   >
                     <div>
                       <strong className="block text-[var(--text-primary)]">
@@ -814,14 +810,14 @@ export default function ReportDetailPage() {
                     </div>
                     <Link
                       to="/budget"
-                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-[10px] font-semibold text-white"
+                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-xs font-semibold text-white"
                     >
                       Ajustar
                     </Link>
                   </div>
                 ))}
                 {nextInstallment && (
-                  <div className="flex items-start justify-between gap-2 border-t border-[var(--border-color)] pt-2 text-[11px]">
+                  <div className="flex items-start justify-between gap-2 border-t border-[var(--border-color)] pt-2 text-xs">
                     <div>
                       <strong className="block text-[var(--text-primary)]">
                         {nextInstallment.description}
@@ -832,14 +828,14 @@ export default function ReportDetailPage() {
                     </div>
                     <Link
                       to="/installments"
-                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-[10px] font-semibold text-white"
+                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-xs font-semibold text-white"
                     >
                       Recordar
                     </Link>
                   </div>
                 )}
                 {!decisionBudgets.length && !nextInstallment && (
-                  <p className="text-[11px] text-[var(--text-secondary)]">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {data.analysis?.next_month_suggestion || "Sin acciones urgentes este mes."}
                   </p>
                 )}
@@ -850,7 +846,7 @@ export default function ReportDetailPage() {
           <NextMonthCard data={data} />
 
           {hasCredits && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-color)] pt-3 text-[11px] text-[var(--text-tertiary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-color)] pt-3 text-xs text-[var(--text-tertiary)]">
               <span>
                 Tenés {credits?.active_count} créditos activos. El impacto del último adelanto está
                 en la pestaña Créditos.
@@ -903,11 +899,11 @@ export default function ReportDetailPage() {
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                     Avance del crédito
                   </h2>
-                  <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
+                  <p className="mt-1 text-xs text-[var(--text-tertiary)]">
                     {latestLoan.type} · {latestLoan.entity}
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-1 text-[10px] font-semibold text-[var(--color-success-text)]">
+                <span className="rounded-full bg-[var(--color-success)]/10 px-2 py-1 text-xs font-semibold text-[var(--color-success-text)]">
                   {latestLoan.term_total > 0
                     ? Math.round((latestLoan.paid_installments / latestLoan.term_total) * 100)
                     : 0}
@@ -926,20 +922,20 @@ export default function ReportDetailPage() {
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                   Créditos activos
                 </h2>
-                <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
+                <p className="mt-1 text-xs text-[var(--text-tertiary)]">
                   Saldo y próximos vencimientos
                 </p>
               </div>
               <Link
                 to="/loans"
-                className="text-[10px] font-semibold text-[var(--color-primary-strong)]"
+                className="text-xs font-semibold text-[var(--color-primary-strong)]"
               >
                 Ver todos
               </Link>
             </div>
-            <table className="mt-3 w-full min-w-[560px] text-[11px]">
+            <table className="mt-3 w-full min-w-[560px] text-xs">
               <thead>
-                <tr className="border-b border-[var(--border-color)] text-left text-[8px] uppercase tracking-wider text-[var(--text-tertiary)]">
+                <tr className="border-b border-[var(--border-color)] text-left text-xs uppercase tracking-wider text-[var(--text-tertiary)]">
                   <th className="pb-1">Crédito</th>
                   <th className="pb-1 text-right">Saldo</th>
                   <th className="pb-1 text-right">Cuota</th>
@@ -954,12 +950,10 @@ export default function ReportDetailPage() {
                     className="border-b border-[var(--border-color)] last:border-0"
                   >
                     <td className="py-2">
-                      <strong className="block text-[11px] text-[var(--text-primary)]">
+                      <strong className="block text-xs text-[var(--text-primary)]">
                         {loan.type}
                       </strong>
-                      <small className="text-[9px] text-[var(--text-tertiary)]">
-                        {loan.entity}
-                      </small>
+                      <small className="text-xs text-[var(--text-tertiary)]">{loan.entity}</small>
                     </td>
                     <td className="py-2 text-right tabular-nums">{loan.balance}</td>
                     <td className="py-2 text-right tabular-nums">{loan.payment}</td>
@@ -968,7 +962,7 @@ export default function ReportDetailPage() {
                       <span className="inline-flex items-center gap-1">
                         {loan.remaining_installments}
                         <InfoDot
-                          tip={`${loan.paid_installments} pagadas · ${loan.annulled_installments} anuladas · plazo original ${loan.term_total}`}
+                          tip={`${loan.paid_installments} pagadas · ${loan.annulled_installments} anuladas · plazo original ${loan.contract_term_total ?? loan.term_total}`}
                         />
                       </span>
                     </td>
@@ -978,7 +972,7 @@ export default function ReportDetailPage() {
             </table>
           </section>
 
-          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--color-base)] p-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+          <div className="rounded-xl border border-[var(--border-color)] bg-[var(--color-base)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
             <strong className="text-[var(--text-primary)]">Cómo se calcula:</strong> el adelanto se
             imputa a capital. Si anula al menos una cuota completa, el sistema reduce el plazo; si
             no, mantiene el plazo y baja la cuota. El impacto queda guardado y se incluye en el

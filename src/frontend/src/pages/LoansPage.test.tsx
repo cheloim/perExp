@@ -8,6 +8,8 @@ import { makeLoan, makeSchedule, makeUvaLoan } from "../components/loans/loanFix
 const h = vi.hoisted(() => ({
   getLoans: vi.fn(),
   getLoanSchedule: vi.fn(),
+  getLoanPrepayments: vi.fn(),
+  getLoanProjection: vi.fn(),
   createLoan: vi.fn(),
   createPrepayment: vi.fn(),
   payInstallment: vi.fn(),
@@ -36,6 +38,42 @@ beforeEach(() => {
   vi.clearAllMocks();
   const loan = makeLoan();
   h.getLoanSchedule.mockResolvedValue(makeSchedule(loan));
+  h.getLoanPrepayments.mockResolvedValue([]);
+  h.getLoanProjection.mockResolvedValue({
+    loan_id: loan.id,
+    unit: loan.unit,
+    uva_value: null,
+    uva_date: null,
+    monthly_extra: 0,
+    snapshot: {
+      kind: "contractual",
+      source: "creation",
+      confidence: "exact",
+      as_of: "2026-12-10",
+      warning: null,
+    },
+    contractual: {
+      points: [{ date: "2026-12-10", balance: 10_000_000, installment: 3 }],
+      end_date: "2026-12-10",
+      payment: 500_000,
+      total_interest: 0,
+      remaining_interest: 0,
+      remaining_installments: 0,
+      final_installment_amount: 500_000,
+    },
+    actual: {
+      history: [{ date: "2026-12-10", balance: 10_000_000, installment: 3 }],
+      future: [{ date: "2026-12-10", balance: 10_000_000 }],
+      end_date: "2026-12-10",
+      payment: 500_000,
+      total_interest: 0,
+      remaining_interest: 0,
+      remaining_installments: 0,
+      final_installment_amount: 500_000,
+      warning: null,
+    },
+    plan: null,
+  });
 });
 
 describe("LoansPage query states", () => {
@@ -77,7 +115,15 @@ describe("LoansPage query states", () => {
     expect(await screen.findByText("Deuda total")).toBeInTheDocument();
     expect(screen.getAllByText("Banco Galicia").length).toBeGreaterThan(0);
     expect(screen.getByRole("tab", { name: "Cronograma" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Adelantos de capital" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Adelanto de capital" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nuevo adelanto" })).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("$ 500.000,00");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Adelantos de capital" }));
+    expect(await screen.findByText("Sin adelantos registrados")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar adelanto" }));
+    expect(screen.getByLabelText(/Fecha del adelanto/)).toBeInTheDocument();
     expect(screen.getByText("4 / 24")).toBeInTheDocument();
     expect(screen.getByText("21 cuotas restantes")).toBeInTheDocument();
     expect(screen.queryByText("Cuotas restantes")).not.toBeInTheDocument();
@@ -118,12 +164,28 @@ describe("LoansPage query states", () => {
 
     renderPage();
     await screen.findByText("Deuda total");
-    fireEvent.click(screen.getByRole("tab", { name: "Simular prepago" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Adelantos de capital" }));
+    await screen.findByText("Sin adelantos registrados");
+    fireEvent.click(screen.getByRole("button", { name: "Registrar adelanto" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmar adelanto" }));
 
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent("12,50 UVA");
     expect(status).toHaveTextContent("25.000,00");
+  });
+
+  it("opens the projection tab with the contractual and real lines", async () => {
+    const loan = makeLoan();
+    h.getLoans.mockResolvedValue([loan]);
+    renderPage();
+
+    await screen.findByText("Deuda total");
+    fireEvent.click(screen.getByRole("tab", { name: "Proyección" }));
+
+    expect(await screen.findByRole("img", { name: /Evolución del saldo/ })).toBeInTheDocument();
+    await waitFor(() => expect(h.getLoanProjection).toHaveBeenCalledWith(loan.id, 0));
+    expect(screen.getByText("Contractual")).toBeInTheDocument();
+    expect(screen.getByText("Real")).toBeInTheDocument();
   });
 
   it("creates a loan, invalidates the list and closes the modal", async () => {

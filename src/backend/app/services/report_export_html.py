@@ -266,7 +266,7 @@ def _next_month_block(data: dict) -> str:
 
 
 def _progress_bar(loan: dict) -> str:
-    term = int(loan.get("term_total") or 0)
+    term = int(loan.get("contract_term_total") or loan.get("term_total") or 0)
     paid = int(loan.get("paid_installments") or 0)
     remaining = int(loan.get("remaining_installments") or 0)
     annulled = int(loan.get("annulled_installments") or 0)

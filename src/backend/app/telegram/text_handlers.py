@@ -8,18 +8,14 @@ import time
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes, ConversationHandler
 
-from app.models import Card, Category, Tag
+from app.models import Category, Tag
 from app.telegram.auth import _HELP_TEXT
 from app.telegram.edit_handlers import cmd_deshacer, cmd_editar
 from app.telegram.formatting import _cat_levels_from_categories, _saved_batch_text
 from app.telegram.parsing import (
-    _bank_matches,
     _extract_card_from_text,
     _is_bank_notification,
-    _match_account_from_text,
-    _match_card_from_text,
-    _match_cuenta_tag_from_text,
-    _normalize_card_type,
+    _resolve_payment_method,
 )
 from app.telegram.persistence import _installment_args
 from app.telegram.report_handlers import _chunk_message
@@ -119,80 +115,28 @@ async def _process_text_expense(
     user_id = context.user_data["user_id"]
     db = bot_module().SessionLocal()
     try:
-        cards = db.query(Card).filter(Card.user_id == user_id).all()
-
-        # Match card/account once from the message text (applies to all expenses)
-        card_id = None
-        account_id = None
-        matched_tag_ids = []
-        payment_tag_name = None
-        payment_label = ""
-
-        matched_card = _match_card_from_text(cards, text_card_name, text_bank, text_card_type)
-        if not matched_card and text_bank and not text_card_name:
-            target_type = _normalize_card_type(text_card_type)
-            bank_cards = [
-                card
-                for card in cards
-                if _bank_matches(card.bank, text_bank)
-                and (target_type is None or _normalize_card_type(card.card_type) == target_type)
-            ]
-            if len(bank_cards) == 1:
-                matched_card = bank_cards[0]
-
-        if matched_card:
-            card_id = matched_card.id
-            payment_label = " ".join(
-                str(part) for part in (matched_card.bank, matched_card.card_name) if part
-            ).strip()
-            if source == "text":
-                logger.info(
-                    "[CARD_DETECT] matched card: id=%d name=%r", card_id, matched_card.card_name
-                )
-        else:
-            # Fallback: match against 'cuenta' tags via HMAC (platform stores
-            # payment methods as tags, not in the cards/accounts tables)
-            matched_tag = _match_cuenta_tag_from_text(
-                text_card_name,
-                text_bank,
-                user_id,
-                db,
-                text=text,
-                card_type=text_card_type,
+        # Match card/account once from the message text (applies to all expenses).
+        resolution = _resolve_payment_method(
+            db,
+            user_id,
+            text=text,
+            card_name=text_card_name,
+            bank=text_bank,
+            card_type=text_card_type,
+        )
+        card_id = resolution.card_id
+        account_id = resolution.account_id
+        matched_tag_ids = list(resolution.tag_ids)
+        payment_tag_name = resolution.payment_tag_name
+        payment_label = resolution.label
+        if source == "text":
+            logger.info(
+                "[CARD_DETECT] card_id=%s account_id=%s tag_ids=%s payment_tag_name=%r",
+                card_id,
+                account_id,
+                matched_tag_ids,
+                payment_tag_name,
             )
-            if matched_tag:
-                card_id = matched_tag.card_id
-                account_id = matched_tag.account_id
-                matched_tag_ids = [matched_tag.id]
-                payment_label = str(matched_tag.name or "")
-                if source == "text":
-                    logger.info(
-                        "[CARD_DETECT] matched cuenta tag: id=%d card_id=%s account_id=%s",
-                        matched_tag.id,
-                        card_id,
-                        account_id,
-                    )
-            else:
-                matched_account = _match_account_from_text(text, user_id, db)
-                if matched_account:
-                    account_id = matched_account.id
-                    payment_label = str(matched_account.name or "")
-                    if source == "text":
-                        logger.info(
-                            "[CARD_DETECT] matched account: id=%d name=%r",
-                            account_id,
-                            matched_account.name,
-                        )
-                else:
-                    # Last fallback: create tag from extracted text
-                    if text_card_name or text_bank:
-                        payment_tag_name = f"{text_bank or ''} {text_card_name or ''}".strip()
-                        payment_label = payment_tag_name
-                    if source == "text":
-                        logger.info(
-                            "[CARD_DETECT] no card/account matched, payment_tag_name=%r",
-                            payment_tag_name,
-                        )
 
         saved_expenses = []
         saved_items = []

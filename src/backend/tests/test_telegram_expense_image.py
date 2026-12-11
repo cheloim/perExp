@@ -7,6 +7,7 @@ import pytest
 
 from app import telegram_bot
 from app.services.capture import ExpenseDraft, ExpenseImageResult
+from app.telegram.parsing import ResolvedPaymentMethod
 
 
 class FakeTelegramFile:
@@ -57,6 +58,15 @@ def fake_photo_update(monkeypatch):
 @pytest.fixture
 def fake_context():
     return SimpleNamespace(user_data={})
+
+
+@pytest.fixture(autouse=True)
+def _stub_payment_resolution(monkeypatch):
+    monkeypatch.setattr(
+        telegram_bot,
+        "_resolve_payment_method",
+        lambda *args, **kwargs: ResolvedPaymentMethod(),
+    )
 
 
 def test_valid_image_saves_directly_without_confirmation(
@@ -123,6 +133,169 @@ def test_valid_image_saves_directly_without_confirmation(
     assert "4521" not in fake_photo_update.message.replies[-1]
     assert "15200" not in caplog.text
     assert "Supermercado Coto" not in caplog.text
+
+
+def test_image_with_card_hint_assigns_the_resolved_payment_method(
+    monkeypatch, fake_photo_update, fake_context
+):
+    extract = Mock(
+        return_value=ExpenseImageResult(
+            status="ok",
+            drafts=[
+                ExpenseDraft(
+                    amount=15200,
+                    currency="ARS",
+                    description="Supermercado Coto",
+                    date=date(2026, 10, 29),
+                    confidence="high",
+                    source_type="bank_notification",
+                    card_hint="Visa Galicia",
+                ),
+            ],
+            reason=None,
+            message="Detecté un total.",
+        )
+    )
+    monkeypatch.setattr(telegram_bot, "extract_expense_from_image", extract)
+    monkeypatch.setattr(telegram_bot, "SessionLocal", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(
+        telegram_bot,
+        "_instant_categorize",
+        lambda *_: (7, [SimpleNamespace(id=7, name="Alimentos")]),
+    )
+    resolver = Mock(
+        return_value=ResolvedPaymentMethod(card_id=5, tag_ids=(9,), label="Galicia Visa")
+    )
+    monkeypatch.setattr(telegram_bot, "_resolve_payment_method", resolver)
+    saved = {}
+
+    def fake_save(parsed, **kwargs):
+        saved.update(parsed=parsed, kwargs=kwargs)
+        return SimpleNamespace(
+            id=99,
+            amount=15200,
+            currency="ARS",
+            description="Supermercado Coto",
+            category_id=7,
+        )
+
+    monkeypatch.setattr(telegram_bot, "_save_expense", fake_save)
+    monkeypatch.setattr(telegram_bot, "_quick_saved_text", lambda *_: "✅ Guardado")
+
+    asyncio.run(telegram_bot.handle_expense_image(fake_photo_update, fake_context))
+
+    assert saved["kwargs"]["card_id"] == 5
+    assert saved["kwargs"]["account_id"] is None
+    assert saved["kwargs"]["tag_ids"] == [9]
+    assert saved["kwargs"]["payment_tag_name"] is None
+    resolver.assert_called_once()
+    assert resolver.call_args.kwargs["text"] == "Visa Galicia"
+    assert resolver.call_args.kwargs["card_name"] == "Visa"
+    assert resolver.call_args.kwargs["bank"] == "Galicia"
+
+
+def test_image_card_hint_is_sanitized_before_resolution(
+    monkeypatch, fake_photo_update, fake_context
+):
+    extract = Mock(
+        return_value=ExpenseImageResult(
+            status="ok",
+            drafts=[
+                ExpenseDraft(
+                    amount=15200,
+                    currency="ARS",
+                    description="Supermercado Coto",
+                    date=date(2026, 10, 29),
+                    confidence="high",
+                    source_type="bank_notification",
+                    card_hint="Visa ****4521",
+                ),
+            ],
+            reason=None,
+            message="Detecté un total.",
+        )
+    )
+    monkeypatch.setattr(telegram_bot, "extract_expense_from_image", extract)
+    monkeypatch.setattr(telegram_bot, "SessionLocal", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(telegram_bot, "_instant_categorize", lambda *_: (None, []))
+    resolver = Mock(return_value=ResolvedPaymentMethod())
+    monkeypatch.setattr(telegram_bot, "_resolve_payment_method", resolver)
+
+    def fake_save(parsed, **_kwargs):
+        return SimpleNamespace(
+            id=99,
+            amount=15200,
+            currency="ARS",
+            description="Supermercado Coto",
+            category_id=None,
+        )
+
+    monkeypatch.setattr(telegram_bot, "_save_expense", fake_save)
+    monkeypatch.setattr(telegram_bot, "_quick_saved_text", lambda *_: "✅ Guardado")
+
+    asyncio.run(telegram_bot.handle_expense_image(fake_photo_update, fake_context))
+
+    resolver.assert_called_once()
+    assert resolver.call_args.kwargs["text"] == "Visa"
+    assert "4521" not in resolver.call_args.kwargs["text"]
+
+
+def test_image_batch_with_different_payment_methods_does_not_show_one_label(
+    monkeypatch, fake_photo_update, fake_context
+):
+    extract = Mock(
+        return_value=ExpenseImageResult(
+            status="ok",
+            drafts=[
+                ExpenseDraft(
+                    amount=100,
+                    description="Comercio A",
+                    date=date(2026, 10, 29),
+                    source_type="statement",
+                    card_hint="Visa Galicia",
+                ),
+                ExpenseDraft(
+                    amount=200,
+                    description="Comercio B",
+                    date=date(2026, 10, 29),
+                    source_type="statement",
+                    card_hint="Mastercard Santander",
+                ),
+            ],
+            message="Detecté 2 gastos.",
+        )
+    )
+    monkeypatch.setattr(telegram_bot, "extract_expense_from_image", extract)
+    monkeypatch.setattr(telegram_bot, "SessionLocal", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(telegram_bot, "_instant_categorize", lambda *_: (None, []))
+    resolver = Mock(
+        side_effect=[
+            ResolvedPaymentMethod(tag_ids=(9,), label="Galicia Visa"),
+            ResolvedPaymentMethod(tag_ids=(10,), label="Santander Mastercard"),
+        ]
+    )
+    monkeypatch.setattr(telegram_bot, "_resolve_payment_method", resolver)
+    saved_kwargs = []
+    ids = iter([201, 202])
+
+    def fake_save(parsed, **kwargs):
+        saved_kwargs.append(kwargs)
+        return SimpleNamespace(
+            id=next(ids),
+            amount=parsed["amount"],
+            currency=parsed["currency"],
+            description=parsed["description"],
+            date=date(2026, 10, 29),
+            installment_total=None,
+            installment_number=None,
+        )
+
+    monkeypatch.setattr(telegram_bot, "_save_expense", fake_save)
+
+    asyncio.run(telegram_bot.handle_expense_image(fake_photo_update, fake_context))
+
+    assert [kwargs["tag_ids"] for kwargs in saved_kwargs] == [[9], [10]]
+    assert "💳" not in fake_photo_update.message.replies[-1]
 
 
 def test_rejected_image_is_not_stored(monkeypatch, fake_photo_update, fake_context):

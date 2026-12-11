@@ -12,6 +12,7 @@ from app.telegram.parsing import (
     _match_card_from_notification,
     _match_card_from_text,
     _match_cuenta_tag_from_text,
+    _resolve_payment_method,
 )
 
 
@@ -293,3 +294,71 @@ def test_mercado_pago_keyword_matches_the_wallet_account(db, test_user):
     result = _match_account_from_text("pagué con mercado pago 5000", test_user.id, db)
 
     assert result is account
+
+
+def test_resolve_payment_method_matches_a_cuenta_tag_from_a_card_hint(db, test_user):
+    tag = _tag(db, test_user, "Galicia Visa Crédito")
+
+    result = _resolve_payment_method(
+        db,
+        test_user.id,
+        text="Visa Galicia",
+        card_name="Visa",
+        bank="Galicia",
+        card_type="credito",
+    )
+
+    assert result.card_id is None
+    assert result.account_id is None
+    assert result.tag_ids == (tag.id,)
+    assert result.label == "Galicia Visa Crédito"
+
+
+def test_resolve_payment_method_prefers_a_linked_card(db, test_user):
+    card = _card(db, test_user, name="Visa", bank="Galicia")
+
+    result = _resolve_payment_method(
+        db,
+        test_user.id,
+        text="Visa Galicia",
+        card_name="Visa",
+        bank="Galicia",
+        card_type="credito",
+    )
+
+    assert result.card_id == card.id
+    assert result.tag_ids == ()
+    assert result.label == "Galicia Visa"
+
+
+def test_resolve_payment_method_matches_an_account_from_the_hint(db, test_user):
+    account = _account(db, test_user, "Caja de Ahorro Galicia")
+
+    result = _resolve_payment_method(
+        db,
+        test_user.id,
+        text="Cuenta Galicia",
+        card_name=None,
+        bank="Galicia",
+    )
+
+    assert result.account_id == account.id
+    assert result.tag_ids == ()
+    assert result.label == "Caja de Ahorro Galicia"
+
+
+def test_resolve_payment_method_does_not_guess_between_two_tags(db, test_user):
+    _tag(db, test_user, "Galicia Visa")
+    _tag(db, test_user, "Santander Visa")
+
+    result = _resolve_payment_method(
+        db,
+        test_user.id,
+        text="Visa",
+        card_name="Visa",
+        bank=None,
+    )
+
+    assert result.card_id is None
+    assert result.tag_ids == ()
+    assert result.payment_tag_name == "Visa"

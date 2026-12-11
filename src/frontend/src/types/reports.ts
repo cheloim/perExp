@@ -96,6 +96,7 @@ export interface ReportLoan {
   next_due_date: string;
   next_due_iso: string | null;
   term_total: number;
+  contract_term_total?: number;
   paid_installments: number;
   remaining_installments: number;
   annulled_installments: number;

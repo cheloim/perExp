@@ -5,8 +5,8 @@ models, so a fresh database already has these columns. Nullable columns keep
 prepayments created before this revision working; the report only renders the
 impact when the snapshot exists.
 
-Revision ID: 000000000009
-Revises: 000000000008
+Revision ID: 000000000010
+Revises: 000000000009
 Create Date: 2026-12-11
 """
 
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "000000000009"
-down_revision: str | Sequence[str] | None = "000000000008"
+revision: str = "000000000010"
+down_revision: str | Sequence[str] | None = "000000000009"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

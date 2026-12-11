@@ -107,111 +107,364 @@ export function remainingInterest(balance: number, annualRatePct: number, period
   return total;
 }
 
-/** TNA expressed as an effective annual rate, as a percentage. */
-export function expectedTea(tna: number): number {
-  return (Math.pow(1 + tna / 100 / 12, 12) - 1) * 100;
+export interface PrepaymentSimulation {
+  strategy: LoanPrepaymentStrategy;
+  currentBalance: number;
+  newBalance: number;
+  canceled: boolean;
+  onOrAfterDueDate: boolean;
+  currentAmount: number;
+  currentInterest: number;
+  currentCapital: number;
+  newAmount: number;
+  newInterest: number;
+  newCapital: number;
+  newBalanceAfterNext: number;
+  currentTotalInterest: number;
+  newTotalInterest: number;
+  savings: number;
+  newRemainingInstallments: number;
+  newEndDate: string;
+  termReduction: number;
+  finalAmount: number;
+  affectedNumber: number | null;
+  affectedDate: string;
+  affectedCurrentInterest: number;
+  affectedNewInterest: number;
 }
 
-export interface FixedPaymentRow {
+interface RemainingCoupon {
+  date: string;
   amount: number;
   capital: number;
   interest: number;
-  balance: number;
 }
 
-export interface AutoPrepaymentSimulation {
-  strategy: LoanPrepaymentStrategy;
-  newPayment: number;
-  newInterest: number;
-  remainingAfter: number;
-  annulled: number;
-  rows: FixedPaymentRow[];
-}
-
-const roundCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-
-/**
- * Fixed-payment schedule, mirroring the backend's reduce_term plan. The client
- * only previews; the backend remains the source of truth.
- */
-export function fixedPaymentRows(
+/** Mirrors the backend reduce-term loop: fixed payment, adjusted final coupon. */
+function simulateRemainingCoupons(
   balance: number,
-  annualRatePct: number,
   payment: number,
-): FixedPaymentRow[] {
-  const rate = annualRatePct / 100 / 12;
-  let current = roundCents(balance);
-  const safePayment = roundCents(payment);
-  if (current <= 0 || safePayment <= 0) return [];
-
-  const rows: FixedPaymentRow[] = [];
-  while (current > 0 && rows.length < 1200) {
-    const interest = roundCents(current * rate);
-    // Absorb residual cents into the final row.
-    if (current <= safePayment + 0.05) {
-      const capital = roundCents(current);
+  annualRatePct: number,
+  firstDueDate: string,
+  maxPeriods: number,
+): RemainingCoupon[] {
+  const monthlyRate = annualRatePct / 100 / 12;
+  const rows: RemainingCoupon[] = [];
+  let current = roundMoney(balance);
+  for (let index = 0; index < maxPeriods && current > 0.01; index += 1) {
+    const date = addMonths(firstDueDate, index);
+    const interest = roundMoney(current * monthlyRate);
+    if (current + interest <= payment + 0.005) {
       rows.push({
-        amount: roundCents(capital + interest),
-        capital,
+        date,
+        amount: roundMoney(current + interest),
+        capital: roundMoney(current),
         interest,
-        balance: 0,
       });
+      current = 0;
       break;
     }
-    const capital = roundCents(safePayment - interest);
-    if (capital <= 0) return [];
-    const applied = Math.min(capital, current);
-    current = roundCents(current - applied);
-    rows.push({
-      amount: roundCents(applied + interest),
-      capital: applied,
-      interest,
-      balance: current,
-    });
+    let capital = roundMoney(payment - interest);
+    if (capital <= 0) {
+      capital = roundMoney(current / Math.max(1, maxPeriods - index));
+    }
+    capital = Math.min(capital, current);
+    current = roundMoney(current - capital);
+    rows.push({ date, amount: roundMoney(capital + interest), capital, interest });
+  }
+  if (current > 0.01 && rows.length > 0) {
+    const last = rows[rows.length - 1];
+    last.amount = roundMoney(last.amount + current);
+    last.capital = roundMoney(last.capital + current);
   }
   return rows;
 }
 
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function isoDayNumber(iso: string): number {
+  const [year, month, day] = iso.split("-").map(Number);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.max(0, isoDayNumber(to) - isoDayNumber(from));
+}
+
 /**
- * The system chooses reduce_term when the fixed payment clears the new balance
- * in fewer installments; otherwise it keeps the term and lowers the payment.
+ * Capital-advance simulation with a date-aware next coupon.
+ *
+ * reduce_installment keeps the term and recalculates the coupon. reduce_term
+ * keeps the current coupon as the anchor, prorates the next interest and
+ * rebuilds the remaining coupons until the lower balance is cleared. If the
+ * advance lands on or after the next due date, that coupon is left untouched.
  */
-export function simulateAutoPrepayment(
-  loan: Pick<Loan, "current_balance" | "tna" | "remaining_installments" | "payment">,
-  newBalance: number,
-): AutoPrepaymentSimulation {
-  const remaining = loan.remaining_installments;
-  if (newBalance <= 0.01 || remaining <= 0) {
+export function simulatePrepayment(
+  loan: Pick<
+    Loan,
+    "current_balance" | "tna" | "remaining_installments" | "next_due_date" | "payment"
+  >,
+  amountInLoanUnit: number,
+  prepaymentDate: string,
+  nextInstallment?: Pick<
+    LoanInstallment,
+    "number" | "amount" | "interest" | "capital" | "due_date"
+  >,
+  futureInterest?: number,
+  strategy: LoanPrepaymentStrategy = "reduce_term",
+  followingInstallment?: Pick<LoanInstallment, "number" | "interest" | "due_date">,
+): PrepaymentSimulation {
+  const currentBalance = loan.current_balance;
+  const newBalance = roundMoney(Math.max(0, currentBalance - amountInLoanUnit));
+  const remaining = Math.max(0, loan.remaining_installments);
+  const nextDueDate = nextInstallment?.due_date ?? loan.next_due_date;
+  const effectiveDate = prepaymentDate || nextDueDate;
+  const monthlyRate = loan.tna / 100 / 12;
+  const currentAmount = nextInstallment?.amount ?? loan.payment;
+  const currentInterest = nextInstallment?.interest ?? roundMoney(currentBalance * monthlyRate);
+  const currentCapital = nextInstallment?.capital ?? roundMoney(currentAmount - currentInterest);
+  const currentTotalInterest = roundMoney(
+    futureInterest ?? remainingInterest(currentBalance, loan.tna, remaining),
+  );
+  const canceled = newBalance <= 0.01;
+  const onOrAfterDueDate = effectiveDate >= nextDueDate;
+  const periodStart = addMonths(nextDueDate, -1);
+  const periodDays = daysBetween(periodStart, nextDueDate);
+
+  if (canceled) {
     return {
-      strategy: "reduce_term",
-      newPayment: 0,
+      strategy,
+      currentBalance,
+      newBalance: 0,
+      canceled: true,
+      onOrAfterDueDate,
+      currentAmount,
+      currentInterest,
+      currentCapital,
+      newAmount: 0,
       newInterest: 0,
-      remainingAfter: 0,
-      annulled: remaining,
-      rows: [],
+      newCapital: 0,
+      newBalanceAfterNext: 0,
+      currentTotalInterest,
+      newTotalInterest: 0,
+      savings: currentTotalInterest,
+      newRemainingInstallments: 0,
+      newEndDate: nextDueDate,
+      termReduction: 0,
+      finalAmount: 0,
+      affectedNumber: nextInstallment?.number ?? null,
+      affectedDate: nextDueDate,
+      affectedCurrentInterest: currentInterest,
+      affectedNewInterest: 0,
     };
   }
 
-  const rows = fixedPaymentRows(newBalance, loan.tna, loan.payment);
-  if (rows.length > 0 && rows.length < remaining) {
+  if (strategy === "reduce_installment") {
+    const newPayment = frenchPayment(newBalance, loan.tna, remaining);
+    let newInterest = currentInterest;
+    if (!onOrAfterDueDate && periodDays > 0) {
+      if (effectiveDate <= periodStart) {
+        newInterest = roundMoney(newBalance * monthlyRate);
+      } else {
+        const daysAfter = daysBetween(effectiveDate, nextDueDate);
+        const daysBefore = Math.max(0, periodDays - daysAfter);
+        newInterest = roundMoney(
+          (monthlyRate * (currentBalance * daysBefore + newBalance * daysAfter)) / periodDays,
+        );
+      }
+    }
+
+    let newAmount = onOrAfterDueDate ? currentAmount : Math.max(newPayment, newInterest);
+    let newCapital = roundMoney(Math.max(0, newAmount - newInterest));
+    if (newCapital > newBalance) {
+      newCapital = newBalance;
+      newAmount = roundMoney(newCapital + newInterest);
+    }
+    newAmount = roundMoney(newAmount);
+    const newBalanceAfterNext = roundMoney(Math.max(0, newBalance - newCapital));
+    const newFutureInterest =
+      remaining > 1 ? remainingInterest(newBalanceAfterNext, loan.tna, remaining - 1) : 0;
+    const newTotalInterest = roundMoney(
+      (onOrAfterDueDate ? currentInterest : newInterest) + newFutureInterest,
+    );
+    const affectedFollowing = onOrAfterDueDate ? followingInstallment : undefined;
+    const affectedCurrentInterest = affectedFollowing?.interest ?? currentInterest;
+    const affectedNewInterest = affectedFollowing
+      ? roundMoney(Math.max(0, newBalance - currentCapital) * monthlyRate)
+      : newInterest;
+
     return {
-      strategy: "reduce_term",
-      newPayment: roundCents(loan.payment),
-      newInterest: roundCents(rows.reduce((sum, row) => sum + row.interest, 0)),
-      remainingAfter: rows.length,
-      annulled: remaining - rows.length,
-      rows,
+      strategy,
+      currentBalance,
+      newBalance,
+      canceled: false,
+      onOrAfterDueDate,
+      currentAmount,
+      currentInterest,
+      currentCapital,
+      newAmount,
+      newInterest,
+      newCapital,
+      newBalanceAfterNext,
+      currentTotalInterest,
+      newTotalInterest,
+      savings: roundMoney(Math.max(0, currentTotalInterest - newTotalInterest)),
+      newRemainingInstallments: remaining,
+      newEndDate: addMonths(nextDueDate, Math.max(0, remaining - 1)),
+      termReduction: 0,
+      finalAmount: newAmount,
+      affectedNumber: affectedFollowing?.number ?? nextInstallment?.number ?? null,
+      affectedDate: affectedFollowing?.due_date ?? nextDueDate,
+      affectedCurrentInterest,
+      affectedNewInterest,
     };
   }
+
+  let newInterest = currentInterest;
+  let newCapital = currentCapital;
+  let newAmount = currentAmount;
+  let balanceAfterNext: number;
+  let futureRows: RemainingCoupon[] = [];
+
+  if (onOrAfterDueDate) {
+    if (newBalance <= currentCapital + 0.005) {
+      newCapital = roundMoney(newBalance);
+      newAmount = roundMoney(newCapital + currentInterest);
+      balanceAfterNext = 0;
+    } else {
+      balanceAfterNext = roundMoney(newBalance - currentCapital);
+      futureRows = simulateRemainingCoupons(
+        balanceAfterNext,
+        currentAmount,
+        loan.tna,
+        addMonths(nextDueDate, 1),
+        Math.max(0, remaining - 1),
+      );
+    }
+  } else {
+    if (effectiveDate <= periodStart) {
+      newInterest = roundMoney(newBalance * monthlyRate);
+    } else if (periodDays > 0) {
+      const daysAfter = daysBetween(effectiveDate, nextDueDate);
+      const daysBefore = Math.max(0, periodDays - daysAfter);
+      newInterest = roundMoney(
+        (monthlyRate * (currentBalance * daysBefore + newBalance * daysAfter)) / periodDays,
+      );
+    }
+    if (newBalance + newInterest <= currentAmount + 0.005) {
+      newCapital = roundMoney(newBalance);
+      newAmount = roundMoney(newCapital + newInterest);
+      balanceAfterNext = 0;
+    } else {
+      newCapital = roundMoney(Math.min(newBalance, currentAmount - newInterest));
+      newAmount = roundMoney(newCapital + newInterest);
+      balanceAfterNext = roundMoney(newBalance - newCapital);
+      futureRows = simulateRemainingCoupons(
+        balanceAfterNext,
+        currentAmount,
+        loan.tna,
+        addMonths(nextDueDate, 1),
+        Math.max(0, remaining - 1),
+      );
+    }
+  }
+
+  if (balanceAfterNext > 0.01 && futureRows.length === 0) {
+    // Same safety net as the backend: a lower balance cannot need more coupons,
+    // so the last active coupon absorbs the remainder.
+    newCapital = roundMoney(newCapital + balanceAfterNext);
+    newAmount = roundMoney(newAmount + balanceAfterNext);
+    balanceAfterNext = 0;
+  }
+  const newRemainingInstallments = balanceAfterNext <= 0.01 ? 1 : 1 + futureRows.length;
+  const newEndDate = futureRows.length > 0 ? futureRows[futureRows.length - 1].date : nextDueDate;
+  const futureInterestTotal = futureRows.reduce((total, row) => total + row.interest, 0);
+  const newTotalInterest = roundMoney(newInterest + futureInterestTotal);
+  const finalAmount = futureRows.length > 0 ? futureRows[futureRows.length - 1].amount : newAmount;
+  const affectedFollowing = onOrAfterDueDate ? followingInstallment : undefined;
+  const affectedCurrentInterest = affectedFollowing?.interest ?? currentInterest;
+  const affectedNewInterest = affectedFollowing
+    ? futureRows.length > 0
+      ? futureRows[0].interest
+      : balanceAfterNext <= 0.01
+        ? 0
+        : roundMoney(balanceAfterNext * monthlyRate)
+    : newInterest;
 
   return {
-    strategy: "reduce_installment",
-    newPayment: frenchPayment(newBalance, loan.tna, remaining),
-    newInterest: remainingInterest(newBalance, loan.tna, remaining),
-    remainingAfter: remaining,
-    annulled: 0,
-    rows: [],
+    strategy,
+    currentBalance,
+    newBalance,
+    canceled: false,
+    onOrAfterDueDate,
+    currentAmount,
+    currentInterest,
+    currentCapital,
+    newAmount,
+    newInterest,
+    newCapital,
+    newBalanceAfterNext: balanceAfterNext,
+    currentTotalInterest,
+    newTotalInterest,
+    savings: roundMoney(Math.max(0, currentTotalInterest - newTotalInterest)),
+    newRemainingInstallments,
+    newEndDate,
+    termReduction: Math.max(0, remaining - newRemainingInstallments),
+    finalAmount,
+    affectedNumber: affectedFollowing?.number ?? nextInstallment?.number ?? null,
+    affectedDate: affectedFollowing?.due_date ?? nextDueDate,
+    affectedCurrentInterest,
+    affectedNewInterest,
   };
+}
+
+/**
+ * Auto-select: reduce_term when it annuls at least one coupon, otherwise
+ * reduce_installment. The backend repeats this decision with Decimal math; the
+ * client only previews it.
+ */
+export function simulateAutoPrepayment(
+  loan: Pick<
+    Loan,
+    "current_balance" | "tna" | "remaining_installments" | "next_due_date" | "payment"
+  >,
+  amountInLoanUnit: number,
+  prepaymentDate: string,
+  nextInstallment?: Pick<
+    LoanInstallment,
+    "number" | "amount" | "interest" | "capital" | "due_date"
+  >,
+  futureInterest?: number,
+  followingInstallment?: Pick<LoanInstallment, "number" | "interest" | "due_date">,
+): PrepaymentSimulation {
+  const reduceTerm = simulatePrepayment(
+    loan,
+    amountInLoanUnit,
+    prepaymentDate,
+    nextInstallment,
+    futureInterest,
+    "reduce_term",
+    followingInstallment,
+  );
+  if (reduceTerm.canceled || reduceTerm.termReduction > 0) {
+    return reduceTerm;
+  }
+  return simulatePrepayment(
+    loan,
+    amountInLoanUnit,
+    prepaymentDate,
+    nextInstallment,
+    futureInterest,
+    "reduce_installment",
+    followingInstallment,
+  );
+}
+
+/** TNA expressed as an effective annual rate, as a percentage. */
+export function expectedTea(tna: number): number {
+  return (Math.pow(1 + tna / 100 / 12, 12) - 1) * 100;
 }
 
 export interface PrepaymentFeeInfo {
@@ -232,6 +485,7 @@ export function prepaymentFeeInfo(
   loan: {
     start_date: string;
     term_total: number;
+    contract_term_total?: number;
     fee_rate: number;
     unit: LoanUnit;
   },
@@ -239,7 +493,7 @@ export function prepaymentFeeInfo(
   uvaValue: number | null,
   todayISO: string = localTodayISO(),
 ): PrepaymentFeeInfo {
-  const thresholdInstallments = Math.ceil(loan.term_total * 0.25);
+  const thresholdInstallments = Math.ceil((loan.contract_term_total ?? loan.term_total) * 0.25);
   const threshold25 = addMonths(loan.start_date, thresholdInstallments);
   const threshold180 = addDays(loan.start_date, 180);
   const exemptDate = threshold25 >= threshold180 ? threshold25 : threshold180;
@@ -268,84 +522,6 @@ export function prepaymentFeeInfo(
     amountArs,
     fee,
   };
-}
-
-export interface ProjectionPoint {
-  /** Absolute installment number (1-based). */
-  month: number;
-  balance: number;
-}
-
-export interface ProjectionSimulation {
-  series: ProjectionPoint[];
-  months: number;
-  payoff: number;
-  totalInterest: number;
-  totalExtra: number;
-}
-
-/**
- * Fixed monthly extra, applied 100% to capital, keeping the original end date
- * as a ceiling. Rule B: the required installment is recalculated every month
- * on the remaining balance and remaining term.
- */
-export function simulateProjection(
-  loan: Pick<Loan, "current_balance" | "tna" | "remaining_installments" | "paid_installments">,
-  extra: number,
-): ProjectionSimulation {
-  const monthlyRate = loan.tna / 100 / 12;
-  const totalMonths = loan.remaining_installments;
-  let balance = loan.current_balance;
-  let months = 0;
-  let totalInterest = 0;
-  let totalExtra = 0;
-  const series: ProjectionPoint[] = [
-    { month: loan.paid_installments, balance: loan.current_balance },
-  ];
-  const safeExtra = Math.max(0, extra);
-
-  while (balance > 0.01 && months < totalMonths) {
-    const remaining = totalMonths - months;
-    const required = frenchPayment(balance, loan.tna, remaining);
-    const interest = balance * monthlyRate;
-    const requiredCapital = Math.max(0, required - interest);
-    const extraApplied = Math.min(safeExtra, Math.max(0, balance - requiredCapital));
-    const capital = Math.min(balance, requiredCapital + extraApplied);
-    if (capital <= 0.01 && safeExtra <= 0) break;
-
-    balance = Math.max(0, balance - capital);
-    totalInterest += interest;
-    totalExtra += extraApplied;
-    months += 1;
-    series.push({ month: loan.paid_installments + months, balance });
-  }
-
-  return {
-    series,
-    months,
-    payoff: loan.paid_installments + months,
-    totalInterest,
-    totalExtra,
-  };
-}
-
-export function baselineSeries(
-  loan: Pick<Loan, "current_balance" | "tna" | "remaining_installments" | "paid_installments">,
-  installments?: LoanInstallment[],
-): ProjectionPoint[] {
-  if (installments && installments.length > 0) {
-    return [
-      { month: loan.paid_installments, balance: loan.current_balance },
-      ...issuePoints(installments),
-    ];
-  }
-  return simulateProjection(loan, 0).series;
-}
-
-function issuePoints(installments: LoanInstallment[]): ProjectionPoint[] {
-  return [...installments]
-    .sort((a, b) => a.number - b.number)
-    .map((installment) => ({ month: installment.number, balance: installment.balance }));
 }
 
 export function toArs(loan: Loan, amount: number): number | null {
@@ -400,14 +576,4 @@ export function formatLoanAmountArs(loan: Loan, amount: number): string {
 
 export function formatMoneyArs(amount: number): string {
   return formatMoney(amount, "ARS");
-}
-
-/** Step used by sliders: UVA works in whole units, ARS in ten thousands. */
-export function sliderStep(unit: LoanUnit): number {
-  return unit === "UVA" ? 1 : 10_000;
-}
-
-export function roundToStep(value: number, step: number): number {
-  if (step <= 0) return value;
-  return Math.round(value / step) * step;
 }

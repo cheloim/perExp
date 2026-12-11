@@ -368,6 +368,7 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
     from sqlalchemy.orm import selectinload
 
     from app.models import Loan, LoanPrepayment
+    from app.services import loan_schedules
     from app.services import loans as loans_service
 
     loans = (
@@ -502,6 +503,7 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
                     next_installment.due_date.isoformat() if next_installment else None
                 ),
                 "term_total": loan.term_total,
+                "contract_term_total": loan_schedules.contract_term_total(loan, db),
                 "paid_installments": loan.paid_installments,
                 "remaining_installments": len(pending),
                 "annulled_installments": annulled_by_loan.get(loan.id, 0),

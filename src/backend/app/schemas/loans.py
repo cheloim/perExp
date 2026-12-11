@@ -176,6 +176,7 @@ class LoanResponse(BaseModel):
     tna: float
     tea: float
     term_total: int
+    contract_term_total: int
     paid_installments: int
     remaining_installments: int
     start_date: dt.date
@@ -195,6 +196,10 @@ class LoanScheduleResponse(BaseModel):
     uva_value: float | None
     uva_date: dt.date | None
     installments: list[LoanInstallmentResponse]
+
+
+class LoanNextInstallmentUpdate(BaseModel):
+    amount: Decimal = Field(gt=0)
 
 
 class LoanPrepaymentImpact(BaseModel):
@@ -218,7 +223,7 @@ class LoanPrepaymentItem(BaseModel):
     amount: float
     amount_ars: float | None
     fee: float
-    strategy: PrepaymentStrategy
+    strategy: str
     impact: LoanPrepaymentImpact | None = None
     notes: str | None
     created_at: dt.datetime | None
@@ -228,6 +233,74 @@ class LoanPrepaymentResponse(BaseModel):
     loan: LoanResponse
     prepayment: LoanPrepaymentItem
     installments: list[LoanInstallmentResponse] | None = None
+
+
+class LoanInstallmentUpdateResponse(BaseModel):
+    loan: LoanResponse
+    installments: list[LoanInstallmentResponse]
+
+
+class LoanPrepaymentPreviewResponse(BaseModel):
+    date: dt.date
+    amount: float
+    amount_ars: float | None
+    fee: float
+    unit: str
+    strategy: str
+    new_balance: float
+    new_term_total: int
+    remaining_installments: int
+    end_date: dt.date | None
+    term_reduction: int
+    installments: list[LoanInstallmentResponse]
+
+
+class LoanProjectionPoint(BaseModel):
+    date: dt.date
+    balance: float
+    installment: int | None = None
+
+
+class LoanProjectionSeries(BaseModel):
+    points: list[LoanProjectionPoint]
+    end_date: dt.date | None
+    payment: float
+    total_interest: float
+    remaining_interest: float
+    remaining_installments: int
+    final_installment_amount: float | None
+
+
+class LoanProjectionActual(BaseModel):
+    history: list[LoanProjectionPoint]
+    future: list[LoanProjectionPoint]
+    end_date: dt.date | None
+    payment: float
+    total_interest: float
+    remaining_interest: float
+    remaining_installments: int
+    final_installment_amount: float | None
+    warning: str | None = None
+
+
+class LoanProjectionSnapshotInfo(BaseModel):
+    kind: str
+    source: str
+    confidence: str
+    as_of: dt.date
+    warning: str | None = None
+
+
+class LoanProjectionResponse(BaseModel):
+    loan_id: int
+    unit: str
+    uva_value: float | None
+    uva_date: dt.date | None
+    monthly_extra: float
+    snapshot: LoanProjectionSnapshotInfo
+    contractual: LoanProjectionSeries
+    actual: LoanProjectionActual
+    plan: LoanProjectionSeries | None = None
 
 
 class UvaRateResponse(BaseModel):

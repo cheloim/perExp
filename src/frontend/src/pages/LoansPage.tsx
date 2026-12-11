@@ -8,6 +8,7 @@ import {
   getLoans,
   loanErrorMessage,
   payInstallment,
+  updateNextInstallment,
 } from "../api/loans";
 import type { LoanCreate, LoanPrepaymentCreate } from "../types/loans";
 import LoanDetail from "../components/loans/LoanDetail";
@@ -37,6 +38,7 @@ export default function LoansPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [prepayError, setPrepayError] = useState<string | null>(null);
+  const [editNextError, setEditNextError] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -62,6 +64,7 @@ export default function LoansPage() {
   useEffect(() => {
     setPayError(null);
     setPrepayError(null);
+    setEditNextError(null);
     setCancelError(null);
   }, [selectedLoanId]);
 
@@ -74,6 +77,8 @@ export default function LoansPage() {
   const invalidateLoans = () => {
     queryClient.invalidateQueries({ queryKey: ["loans"] });
     queryClient.invalidateQueries({ queryKey: ["loan-schedule"] });
+    queryClient.invalidateQueries({ queryKey: ["loan-projection"] });
+    queryClient.invalidateQueries({ queryKey: ["loan-prepayments"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
@@ -101,6 +106,20 @@ export default function LoansPage() {
       setPayError(loanErrorMessage(error, "No pudimos registrar el pago de la cuota.")),
   });
 
+  const editNextMutation = useMutation({
+    mutationFn: ({ id, amount }: { id: number; amount: number }) =>
+      updateNextInstallment(id, amount),
+    onMutate: () => setEditNextError(null),
+    onSuccess: () => {
+      invalidateLoans();
+      setSuccessMessage(
+        "Próxima cuota actualizada. Las cuotas siguientes se recalcularon sobre el nuevo saldo.",
+      );
+    },
+    onError: (error) =>
+      setEditNextError(loanErrorMessage(error, "No pudimos actualizar la próxima cuota.")),
+  });
+
   const prepayMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: LoanPrepaymentCreate }) =>
       createPrepayment(id, data),
@@ -108,22 +127,21 @@ export default function LoansPage() {
     onSuccess: (result) => {
       invalidateLoans();
       const impact = result.prepayment.impact;
-      const annulled = impact
-        ? impact.remaining_installments_before - impact.remaining_installments_after
-        : 0;
-      const savedValue = impact?.interest_saved_next_period ?? 0;
-      const savedInUnit = selectedLoan
-        ? formatLoanAmount(selectedLoan, savedValue)
-        : formatMoneyArs(savedValue);
+      if (!impact) {
+        setSuccessMessage("Adelanto registrado.");
+        return;
+      }
+      const annulled = impact.remaining_installments_before - impact.remaining_installments_after;
+      const savedValue = impact.interest_saved_next_period;
+      const saved = formatLoanAmount(result.loan, savedValue);
       const savedArs =
-        selectedLoan?.unit === "UVA" && impact?.uva_value
-          ? formatMoneyArs(savedValue * impact.uva_value)
-          : null;
-      const saved = savedArs ? `${savedInUnit} (${savedArs})` : savedInUnit;
+        result.loan.unit === "UVA" && impact.uva_value
+          ? ` (${formatMoneyArs(savedValue * impact.uva_value)})`
+          : "";
       setSuccessMessage(
         result.prepayment.strategy === "reduce_term"
-          ? `Adelanto registrado. Se anularon ${annulled} cuota${annulled === 1 ? "" : "s"} y el interés del próximo período baja ${saved}.`
-          : `Adelanto registrado. La cuota baja y el interés del próximo período baja ${saved}.`,
+          ? `Adelanto registrado. Se anularon ${annulled} cuota${annulled === 1 ? "" : "s"}; el interés del próximo período baja ${saved}${savedArs}.`
+          : `Adelanto registrado. La cuota baja; el interés del próximo período baja ${saved}${savedArs}.`,
       );
     },
     onError: (error) =>
@@ -321,6 +339,11 @@ export default function LoansPage() {
                   }
                   isPrepayPending={prepayMutation.isPending}
                   prepayError={prepayError}
+                  onEditNextInstallment={(amount) =>
+                    editNextMutation.mutateAsync({ id: selectedLoan.id, amount })
+                  }
+                  isEditNextPending={editNextMutation.isPending}
+                  editNextError={editNextError}
                   onCancel={() => cancelMutation.mutateAsync(selectedLoan.id)}
                   isCancelPending={cancelMutation.isPending}
                   cancelError={cancelError}

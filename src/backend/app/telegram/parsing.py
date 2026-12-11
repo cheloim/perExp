@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from dataclasses import dataclass
 from datetime import datetime
 
 from app.models import Account, Card, Tag
@@ -574,6 +575,81 @@ def _match_account_from_text(
             ]
             return token_filtered[0] if len(token_filtered) == 1 else None
     return None
+
+
+@dataclass(frozen=True)
+class ResolvedPaymentMethod:
+    """Payment method resolved from a message or a receipt hint."""
+
+    card_id: int | None = None
+    account_id: int | None = None
+    tag_ids: tuple[int, ...] = ()
+    payment_tag_name: str | None = None
+    label: str = ""
+
+
+def _resolve_payment_method(
+    db,
+    user_id: int,
+    *,
+    text: str | None = None,
+    card_name: str | None = None,
+    bank: str | None = None,
+    card_type: str | None = None,
+) -> ResolvedPaymentMethod:
+    """Resolve the user's payment method with the text-flow precedence.
+
+    A linked card wins, then a ``cuenta`` tag, then an account, and finally
+    the extracted name is returned so the caller can create a tag. Ambiguous
+    matches return an empty resolution instead of guessing.
+    """
+    cards = db.query(Card).filter(Card.user_id == user_id).all()
+    matched_card = _match_card_from_text(cards, card_name, bank, card_type)
+    if not matched_card and bank and not card_name:
+        target_type = _normalize_card_type(card_type)
+        bank_cards = [
+            card
+            for card in cards
+            if _bank_matches(card.bank, bank)
+            and (target_type is None or _normalize_card_type(card.card_type) == target_type)
+        ]
+        if len(bank_cards) == 1:
+            matched_card = bank_cards[0]
+
+    if matched_card:
+        label = " ".join(
+            str(part) for part in (matched_card.bank, matched_card.card_name) if part
+        ).strip()
+        return ResolvedPaymentMethod(card_id=matched_card.id, label=label)
+
+    matched_tag = _match_cuenta_tag_from_text(
+        card_name,
+        bank,
+        user_id,
+        db,
+        text=text,
+        card_type=card_type,
+    )
+    if matched_tag:
+        return ResolvedPaymentMethod(
+            card_id=matched_tag.card_id,
+            account_id=matched_tag.account_id,
+            tag_ids=(matched_tag.id,),
+            label=str(matched_tag.name or ""),
+        )
+
+    matched_account = _match_account_from_text(text or "", user_id, db)
+    if matched_account:
+        return ResolvedPaymentMethod(
+            account_id=matched_account.id,
+            label=str(matched_account.name or ""),
+        )
+
+    payment_tag_name = f"{bank or ''} {card_name or ''}".strip()
+    return ResolvedPaymentMethod(
+        payment_tag_name=payment_tag_name or None,
+        label=payment_tag_name,
+    )
 
 
 def _parse_bank_notification(text: str, *, log_content: bool = True) -> dict | None:

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { extractExpenseFromImage, getCategories } from "../api/client";
+import { extractExpenseFromImage, getCategories, getTags } from "../api/client";
 import type { Expense } from "../types";
 import { ExpenseModal } from "./ExpenseModals";
 
@@ -69,6 +69,79 @@ describe("ExpenseModal comprobante scan", () => {
     );
   });
 
+  it("preselecciona la cuenta que coincide con el comprobante", async () => {
+    vi.mocked(getTags).mockResolvedValue([
+      { id: 7, name: "Galicia Visa Crédito", color: "#123", group_name: "cuenta" },
+      { id: 8, name: "Trabajo", color: "#456", group_name: "otros" },
+    ]);
+    vi.mocked(extractExpenseFromImage).mockResolvedValue({
+      ...accepted,
+      drafts: [{ ...accepted.drafts[0], card_hint: "Visa Galicia" }],
+    });
+    const onSave = vi.fn();
+    renderExpenseModal({ onSave });
+
+    fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
+      target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
+    });
+
+    const account = await screen.findByRole("button", { name: /Galicia Visa Crédito/ });
+    await waitFor(() => expect(account).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      amount: 15200,
+      card_id: null,
+      account_id: null,
+      tag_ids: [7],
+    });
+  });
+
+  it("no preselecciona nada cuando hay dos cuentas compatibles", async () => {
+    vi.mocked(getTags).mockResolvedValue([
+      { id: 7, name: "Galicia Visa", color: "#123", group_name: "cuenta" },
+      { id: 9, name: "Santander Visa", color: "#789", group_name: "cuenta" },
+    ]);
+    vi.mocked(extractExpenseFromImage).mockResolvedValue({
+      ...accepted,
+      drafts: [{ ...accepted.drafts[0], card_hint: "Visa" }],
+    });
+    const onSave = vi.fn();
+    renderExpenseModal({ onSave });
+
+    fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
+      target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
+    });
+
+    const galicia = await screen.findByRole("button", { name: /Galicia Visa/ });
+    const santander = screen.getByRole("button", { name: /Santander Visa/ });
+    expect(galicia).toHaveAttribute("aria-pressed", "false");
+    expect(santander).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({ tag_ids: [] });
+  });
+
+  it("no preselecciona una cuenta que no coincide con el comprobante", async () => {
+    vi.mocked(getTags).mockResolvedValue([
+      { id: 9, name: "Santander Mastercard", color: "#789", group_name: "cuenta" },
+    ]);
+    vi.mocked(extractExpenseFromImage).mockResolvedValue({
+      ...accepted,
+      drafts: [{ ...accepted.drafts[0], card_hint: "Visa Galicia" }],
+    });
+    renderExpenseModal();
+
+    fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
+      target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
+    });
+
+    const account = await screen.findByRole("button", { name: /Santander Mastercard/ });
+    expect(account).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("does not touch the form when the image is rejected", async () => {
     vi.mocked(extractExpenseFromImage).mockResolvedValue({
       status: "rejected",
@@ -102,6 +175,37 @@ describe("ExpenseModal comprobante scan", () => {
     expect(screen.getByLabelText(/^Monto/)).toHaveValue(1800);
     fireEvent.click(screen.getByRole("button", { name: "Reemplazar" }));
     await waitFor(() => expect(screen.getByLabelText(/^Monto/)).toHaveValue(15200));
+  });
+
+  it("no preselecciona el medio de pago hasta confirmar el reemplazo", async () => {
+    vi.mocked(getTags).mockResolvedValue([
+      { id: 7, name: "Galicia Visa", color: "#123", group_name: "cuenta" },
+    ]);
+    vi.mocked(extractExpenseFromImage).mockResolvedValue({
+      ...accepted,
+      drafts: [{ ...accepted.drafts[0], card_hint: "Visa Galicia" }],
+    });
+    renderExpenseModal();
+    fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
+      target: { value: "Taxi" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Monto/), { target: { value: "1800" } });
+    fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
+      target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
+    });
+
+    expect(
+      await screen.findByRole("dialog", { name: "¿Reemplazar los datos actuales?" }),
+    ).toBeVisible();
+    const account = screen.getByRole("button", { name: /Galicia Visa/ });
+    expect(account).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Mantener datos" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "¿Reemplazar los datos actuales?" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(account).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows low-confidence warning and only exposes scanning on create mode", async () => {

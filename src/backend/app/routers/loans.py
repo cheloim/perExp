@@ -4,7 +4,9 @@ Reads are scoped to the user's accepted family group; every mutation goes
 through an owner-only query and returns 404 (not 403) for foreign loans.
 """
 
-from fastapi import APIRouter, Depends
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,15 +14,21 @@ from app.models import User
 from app.schemas.loans import (
     LoanCancelRequest,
     LoanCreate,
+    LoanInstallmentUpdateResponse,
+    LoanNextInstallmentUpdate,
     LoanPayRequest,
     LoanPrepaymentCreate,
+    LoanPrepaymentItem,
+    LoanPrepaymentPreviewResponse,
     LoanPrepaymentResponse,
+    LoanProjectionResponse,
     LoanResponse,
     LoanScheduleResponse,
     LoanStatus,
     LoanUpdate,
     UvaRateResponse,
 )
+from app.services import loan_projection
 from app.services import loans as loans_service
 from app.services.auth import get_current_user
 
@@ -120,6 +128,25 @@ def get_schedule(
     return loans_service.get_schedule(db, current_user, loan_id)
 
 
+@router.get(
+    "/{loan_id}/projection",
+    response_model=LoanProjectionResponse,
+    summary="Project the contractual and actual loan schedule",
+    description=(
+        "Compares the contractual snapshot from the loan load date with the real "
+        "history plus an optional monthly extra capital advance. The plan is a "
+        "simulation and never mutates the loan."
+    ),
+)
+def get_projection(
+    loan_id: int,
+    monthly_extra: Decimal = Query(default=Decimal("0"), ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loan_projection.get_projection(db, current_user, loan_id, monthly_extra)
+
+
 @router.post(
     "/{loan_id}/installments/{number}/pay",
     response_model=LoanResponse,
@@ -141,6 +168,69 @@ def pay_installment(
         uva=uva,
         user_name=current_user.full_name or current_user.email,
     )
+
+
+@router.patch(
+    "/{loan_id}/installments/next",
+    response_model=LoanInstallmentUpdateResponse,
+    summary="Update the next pending installment",
+    description=(
+        "Only the next pending coupon can be edited. The interest stays as "
+        "scheduled, the amount difference is imputed to capital and the following "
+        "coupons are recalculated with the same dates and count."
+    ),
+)
+def update_next_installment(
+    loan_id: int,
+    payload: LoanNextInstallmentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan, installments = loans_service.update_next_installment(
+        db, current_user, loan_id, payload.amount
+    )
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return {
+        "loan": loans_service.loan_to_response(
+            db,
+            loan,
+            uva=uva,
+            user_name=current_user.full_name or current_user.email,
+        ),
+        "installments": installments,
+    }
+
+
+@router.get(
+    "/{loan_id}/prepayments",
+    response_model=list[LoanPrepaymentItem],
+    summary="List capital advances",
+    description="Capital advances for a loan visible to the user's family group.",
+)
+def list_prepayments(
+    loan_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.list_prepayments(db, current_user, loan_id)
+
+
+@router.post(
+    "/{loan_id}/prepayments/preview",
+    response_model=LoanPrepaymentPreviewResponse,
+    summary="Preview a capital advance",
+    description=(
+        "Calculates the rule-B schedule after a capital advance without persisting it. "
+        "Used by the projection to compare the real schedule with a scenario."
+    ),
+)
+def preview_prepayment(
+    loan_id: int,
+    payload: LoanPrepaymentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.preview_prepayment(db, current_user, loan_id, payload)
 
 
 @router.post(

@@ -5,8 +5,12 @@ import type {
   LoanCancel,
   LoanCreate,
   LoanPayment,
+  LoanInstallmentUpdateResult,
+  LoanPrepayment,
   LoanPrepaymentCreate,
+  LoanPrepaymentPreview,
   LoanPrepaymentResult,
+  LoanProjection,
   LoanSchedule,
   LoanUpdate,
   UvaRate,
@@ -33,11 +37,29 @@ export const updateLoan = (id: number, data: LoanUpdate) =>
 export const getLoanSchedule = (id: number) =>
   api.get<LoanSchedule>(`/loans/${id}/schedule`).then((r) => r.data);
 
+export const getLoanProjection = (id: number, monthlyExtra = 0) =>
+  api
+    .get<LoanProjection>(`/loans/${id}/projection`, {
+      params: monthlyExtra > 0 ? { monthly_extra: monthlyExtra } : undefined,
+    })
+    .then((r) => r.data);
+
 export const payInstallment = (id: number, number: number, data: LoanPayment = {}) =>
   api.post<Loan>(`/loans/${id}/installments/${number}/pay`, data).then((r) => r.data);
 
+export const updateNextInstallment = (id: number, amount: number) =>
+  api
+    .patch<LoanInstallmentUpdateResult>(`/loans/${id}/installments/next`, { amount })
+    .then((r) => r.data);
+
+export const getLoanPrepayments = (id: number) =>
+  api.get<LoanPrepayment[]>(`/loans/${id}/prepayments`).then((r) => r.data);
+
 export const createPrepayment = (id: number, data: LoanPrepaymentCreate) =>
   api.post<LoanPrepaymentResult>(`/loans/${id}/prepayments`, data).then((r) => r.data);
+
+export const previewPrepayment = (id: number, data: LoanPrepaymentCreate) =>
+  api.post<LoanPrepaymentPreview>(`/loans/${id}/prepayments/preview`, data).then((r) => r.data);
 
 export const cancelLoan = (id: number, data: LoanCancel = {}) =>
   api.post<Loan>(`/loans/${id}/cancel`, data).then((r) => r.data);

@@ -61,7 +61,10 @@ export interface LoanResponse {
   payment_ars: number | null;
   tna: number;
   tea: number;
+  /** Current term after reduce-term advances. */
   term_total: number;
+  /** Original contractual term, used for the fee exemption threshold. */
+  contract_term_total: number;
   paid_installments: number;
   remaining_installments: number;
   start_date: string;

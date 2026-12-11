@@ -53,4 +53,9 @@ export interface LoanInstallmentResponse {
   paid_at: string | null;
   /** @nullable */
   paid_amount: number | null;
+  /**
+   * ARS amount recorded for a paid UVA installment.
+   * @nullable
+   */
+  paid_amount_ars: number | null;
 }

@@ -189,6 +189,19 @@
                                   │ created_at               │
                                   └──────────────────────────┘
 
+┌──────────────────────────┐
+│   LoanScheduleSnapshot   │   1 loan -> * snapshots; v1 stores one contractual
+│──────────────────────────│
+│ id                       │
+│ loan_id              FK  │
+│ kind                     │
+│ source / confidence      │
+│ as_of                    │
+│ payload (JSON)           │
+│ warning                  │
+│ created_at               │
+└──────────────────────────┘
+
 ┌──────────────────────┐
 │       UvaRate        │   global cache, no user_id
 │──────────────────────│
@@ -552,7 +565,7 @@
 | `current_balance` | Numeric(16,2) | NOT NULL | Current capital balance in `unit` |
 | `tna` | Numeric(7,4) | NOT NULL | Annual nominal rate as a percentage |
 | `tea` | Numeric(7,4) | NOT NULL | Annual effective rate as a percentage |
-| `term_total` | Integer | NOT NULL | Paid plus remaining installments |
+| `term_total` | Integer | NOT NULL | Current term after reduce_term advances (paid plus remaining installments) |
 | `paid_installments` | Integer | NOT NULL, default `0` | Installments already paid |
 | `start_date` | Date | NOT NULL | Loan origination date: first due date minus one month |
 | `next_due_date` | Date | NOT NULL, indexed | Next pending due date |
@@ -595,9 +608,27 @@
 | `amount` | Numeric(16,2) | NOT NULL | Amount imputed to capital in the loan unit |
 | `amount_ars` | Numeric(16,2) | nullable | ARS equivalent for UVA loans |
 | `fee` | Numeric(16,2) | NOT NULL, default `0` | Fee in ARS; zero when exempt |
-| `strategy` | String(20) | NOT NULL, default `reduce_installment` | Strategy B keeps the term and lowers the installment |
+| `strategy` | String(20) | NOT NULL, default `reduce_term` | `reduce_term` shortens the term; historical `reduce_installment` keeps it and lowers the installment |
 | `notes` | EncryptedType | default `""` | AES-encrypted |
 | `created_at` | DateTime | default `utcnow` | |
+
+**Indexes:** (`loan_id`)
+
+### LoanScheduleSnapshot
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `loan_id` | Integer | FK → loans.id, NOT NULL, indexed, CASCADE | Parent loan |
+| `kind` | String(20) | NOT NULL, default `contractual` | v1 stores the contractual schedule |
+| `source` | String(20) | NOT NULL | `creation` / `reconstruction` / `migration` |
+| `confidence` | String(20) | NOT NULL | `exact` / `reconstructed` / `fallback` |
+| `as_of` | Date | NOT NULL | Load date, or migration date for fallbacks |
+| `payload` | JSON | NOT NULL | Balance, TNA, term, dates and rows with string decimals |
+| `warning` | Text | nullable | User-facing fallback warning |
+| `created_at` | DateTime | default `utcnow` | |
+
+**Constraints:** UNIQUE(`loan_id`, `kind`)
 
 **Indexes:** (`loan_id`)
 
