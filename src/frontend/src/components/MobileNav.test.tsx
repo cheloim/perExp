@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import MobileNav from "./MobileNav";
+import { UploadProgressProvider } from "../context/UploadProgressContext";
 import type { SidebarTab } from "./Sidebar";
 
 const TABS: SidebarTab[] = [
@@ -24,7 +25,9 @@ function renderNav({
 } = {}) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
-      <MobileNav tabs={TABS} showMore={showMore} onToggleMore={onToggleMore} />
+      <UploadProgressProvider>
+        <MobileNav tabs={TABS} showMore={showMore} onToggleMore={onToggleMore} />
+      </UploadProgressProvider>
     </MemoryRouter>,
   );
 }
@@ -42,6 +45,8 @@ describe("MobileNav", () => {
 
     const menu = screen.getByRole("menu", { name: "Menú de navegación adicional" });
     expect(menu).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Importar archivos" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Guía" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Créditos" }));
     expect(onToggleMore).toHaveBeenCalledWith(false);

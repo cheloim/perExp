@@ -75,7 +75,7 @@ import { WHATS_NEW_LOCAL_KEY, shouldShowWhatsNew } from "./utils/whatsNew";
 const TABS: SidebarTab[] = [
   { path: "/", label: "Dashboard", icon: "home", exact: true, tour: "sidebar-home" },
   { path: "/expenses", label: "Gastos", icon: "expenses", exact: false, tour: "sidebar-expenses" },
-  { path: "/cat-dashboard", label: "Categorías", icon: "catDashboard", exact: false },
+  { path: "/cat-dashboard", label: "Análisis", icon: "catDashboard", exact: false },
   { path: "/budget", label: "Presupuesto", icon: "chartBar", exact: false, tour: "sidebar-budget" },
   {
     path: "/installments",
@@ -88,7 +88,7 @@ const TABS: SidebarTab[] = [
   { path: "/loans", label: "Créditos", icon: "bank", exact: false },
   {
     path: "/clasificacion",
-    label: "Clasificación",
+    label: "Etiquetas y cuentas",
     icon: "tags",
     exact: false,
     tour: "sidebar-clasificacion",
