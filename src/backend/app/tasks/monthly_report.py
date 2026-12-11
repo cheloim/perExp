@@ -968,7 +968,7 @@ Fecha: {today.isoformat()}"""
 
             prompt = """Sos un analista financiero personal. Devolve UNICAMENTE JSON valido:
 {
-  "resume": "<resumen completo y detallado de 5-6 lineas que cubra: comparativa con mes anterior, distribucion de categorias, estado de cuentas/tarjetas, cuotas futuras, y tendencias. Usar numeros concretos.>",
+  "resume": "<lectura del mes en 2 o 3 párrafos cortos, 70-110 palabras en total. Contá qué pasó, qué cambió frente al mes anterior y qué mirar. Priorizá 2 o 3 hechos; no enumeres todas las categorías, medios de pago, cuentas ni cuotas.>",
   "highlights": ["<highlight 1>", "<highlight 2>", "<highlight 3>"],
   "concern": "<preocupacion o null>",
   "alerts": ["<alerta critica o null, ej: gasto excesivo en X>"],
@@ -981,7 +981,7 @@ Fecha: {today.isoformat()}"""
   "cuotas_notes": "<nota breve sobre impacto de cuotas futuras, 1 linea>"
 }
 Sé especifico con numeros. Español, claro, amigable. Sin emojis.
-El resume debe ser un texto corrido y detallado, no solo oraciones sueltas.
+El resume debe ser una lectura breve y humana: 2-3 párrafos de 2-3 oraciones. No uses listas dentro del resume ni repitas los highlights; el detalle ya está en las otras secciones.
 Usa alerts para gastos criticos o inusuales.
 Usa flags para tendencias preocupantes a monitorear.
 No repitas recomendaciones genéricas: priorizá las novedades de 3 meses.

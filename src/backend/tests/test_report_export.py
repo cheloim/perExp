@@ -142,8 +142,50 @@ def test_html_export_is_an_attachment_and_has_no_credits_page(db, test_user):
     html = response.text
     assert "Oikonomia" in html
     assert "La lectura del mes" in html
+    assert "Qué cambió vs 3 meses" in html
     assert "Próximo mes" in html
     assert "Página 2 de 2" not in html
+
+
+def test_html_export_splits_a_long_reading_into_paragraphs(db, test_user):
+    resume = (
+        "En noviembre gastaste $2.783.300,72 en 71 transacciones, un 11,6% menos que octubre. "
+        "El gasto total bajó $366.919,57 frente a octubre. "
+        "No se registraron ingresos, por lo que la tasa de ahorro fue 0%. "
+        "Entre las subcategorías con al menos 3 transacciones, destacaron Suscripciones y Delivery. "
+        "No hay saldos de cuentas informados; los medios de pago detallados suman $598.276,89. "
+        "Hay $1.763.592,47 en 20 cuotas futuras y una cuota hipotecaria de $849.686,10. "
+        "En la serie disponible, el gasto bajó desde el pico de agosto durante septiembre, octubre y noviembre. "
+        "Delivery subió 169,5% frente a octubre y Restaurantes bajó 39,8%."
+    )
+    _row(
+        db,
+        test_user,
+        _report_data(
+            analysis={
+                "resume": resume,
+                "highlights": ["Delivery subió", "Restaurantes bajó"],
+                "concern": "No hubo ingresos este mes.",
+                "tip": "Reservá la cuota hipotecaria antes de fin de mes.",
+                "next_month_suggestion": "Limitá Delivery a $150.000.",
+            }
+        ),
+    )
+
+    html = _client(db, test_user).get("/dashboard/monthly-reports/2026-11/export").text
+
+    assert html.count('class="reading-paragraph"') >= 3
+    assert "Restaurantes bajó 39,8%." in html
+    assert 'class="reading-notes"' in html
+    assert 'class="reading-note is-tip"' in html
+
+
+def test_html_export_omits_the_three_month_card_when_it_has_no_content(db, test_user):
+    _row(db, test_user, _report_data(signals=[], compare_3m=[], novelty={}))
+
+    html = _client(db, test_user).get("/dashboard/monthly-reports/2026-11/export").text
+
+    assert "Qué cambió vs 3 meses" not in html
 
 
 def test_html_export_adds_the_credits_page_when_needed(db, test_user):

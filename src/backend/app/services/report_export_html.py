@@ -6,6 +6,7 @@ light/dark theme, CSS hover tips and print CSS for saving a PDF.
 
 from __future__ import annotations
 
+import re
 from html import escape
 
 from app.services.date_utils import MONTHS_ES
@@ -70,6 +71,33 @@ def _summary(data: dict) -> str:
     </section>"""
 
 
+def _reading_paragraphs(text: object, max_chars: int = 320) -> list[str]:
+    """Split a generated reading into short, readable paragraphs.
+
+    The LLM often returns one dense paragraph with several sentences. The HTML
+    export has no markdown renderer, so this keeps the complete text but groups
+    sentences into paragraphs that fit comfortably in print.
+    """
+    normalized = " ".join(str(text or "").split())
+    if not normalized:
+        return []
+    sentences = re.split(r"(?<=[.!?])\s+", normalized)
+    paragraphs: list[str] = []
+    current = ""
+    for sentence in sentences:
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if current and len(current) + len(sentence) + 1 > max_chars:
+            paragraphs.append(current)
+            current = sentence
+        else:
+            current = f"{current} {sentence}".strip()
+    if current:
+        paragraphs.append(current)
+    return paragraphs
+
+
 def _analysis_block(data: dict) -> str:
     analysis = data.get("analysis") or {}
     resume = analysis.get("resume") or analysis.get("summary") or ""
@@ -77,22 +105,37 @@ def _analysis_block(data: dict) -> str:
     concern = analysis.get("concern")
     tip = analysis.get("tip")
     next_month = analysis.get("next_month_suggestion")
+    paragraphs = _reading_paragraphs(resume)
+    reading = (
+        "".join(f'<p class="reading-paragraph">{_e(item)}</p>' for item in paragraphs)
+        or '<p class="muted">Sin análisis narrativo disponible.</p>'
+    )
     bullets = "".join(f"<li>{_e(item)}</li>" for item in highlights[:3])
+    notes = []
+    if concern:
+        notes.append(("Ojo", concern, "is-warn"))
+    if tip:
+        notes.append(("Consejo", tip, "is-tip"))
+    if next_month:
+        notes.append(("Próximo mes", next_month, "is-next"))
+    notes_html = "".join(
+        f'<div class="reading-note {kind}"><span>{label}</span><p>{_e(value)}</p></div>'
+        for label, value, kind in notes
+    )
     return f"""
-    <section class="card">
-      <h2>La lectura del mes</h2>
-      <p class="lead">{_e(resume) or "Sin análisis narrativo disponible."}</p>
-      {f'<ul class="clean">{bullets}</ul>' if bullets else ""}
-      {f'<p class="warn-text"><strong>Ojo:</strong> {_e(concern)}</p>' if concern else ""}
-      {f"<p><strong>Consejo:</strong> {_e(tip)}</p>" if tip else ""}
-      {f"<p><strong>Próximo mes:</strong> {_e(next_month)}</p>" if next_month else ""}
+    <section class="card analysis-card">
+      <div class="card-head"><h2>La lectura del mes</h2><span class="muted">Qué pasó y qué mirar</span></div>
+      <div class="reading">
+        {reading}
+        {f'<ul class="clean reading-points">{bullets}</ul>' if bullets else ""}
+      </div>
+      {f'<div class="reading-notes">{notes_html}</div>' if notes_html else ""}
     </section>"""
 
 
 def _signals_block(data: dict) -> str:
     signals = data.get("signals") or []
     compare = data.get("compare_3m") or []
-    novelty = data.get("novelty") or {}
     signal_rows = "".join(
         f'<li><span class="signal-dot"></span>{_e(signal.get("message", ""))}</li>'
         for signal in signals[:3]
@@ -107,24 +150,22 @@ def _signals_block(data: dict) -> str:
         </tr>"""
         for item in compare[:6]
     )
-    return f"""
-    <section class="card">
-      <h2>Qué cambió vs 3 meses</h2>
-      {f'<p class="novelty-copy">{_e(novelty.get("message", ""))}</p>' if novelty else ""}
-      {
-        f'<ul class="signals">{signal_rows}</ul>'
-        if signal_rows
-        else '<p class="muted">Sin novedades grandes este mes.</p>'
-    }
-      {
-        f'''
+    if not signal_rows and not compare_rows:
+        return ""
+    signals_html = f'<ul class="signals">{signal_rows}</ul>' if signal_rows else ""
+    compare_html = (
+        f"""
       <table class="table compact">
         <thead><tr><th>Categoría</th><th class="num">Este mes</th><th class="num">Promedio 3m</th><th class="num">Diferencia</th></tr></thead>
         <tbody>{compare_rows}</tbody>
-      </table>'''
+      </table>"""
         if compare_rows
         else ""
-    }
+    )
+    return f"""
+    <section class="card">
+      <h2>Qué cambió vs 3 meses</h2>
+      <div class="signals-layout">{signals_html}{compare_html}</div>
     </section>"""
 
 
@@ -372,17 +413,29 @@ p { margin:0 0 9px; }
 .summary strong { font-size:19px; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
 .summary small { font-size:10px; color:var(--text-2); }
 .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:15px 16px; margin:12px 0; break-inside:avoid; }
-.split { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
-.split .card { margin:0; }
+.analysis-card { padding:18px 20px; }
 .card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
 .muted { color:var(--text-3); font-size:10px; }
 .clean { margin:8px 0; padding-left:18px; color:var(--text-2); }
 .clean li { margin-bottom:3px; }
-.warn-text { color:var(--warn); }
+.reading { max-width:760px; }
+.reading-paragraph { margin:0 0 9px; color:var(--text-2); font-size:13px; line-height:1.65; }
+.reading-paragraph:last-child { margin-bottom:0; }
+.reading-points { margin:10px 0 0; }
+.reading-notes { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; margin-top:13px; }
+.reading-note { padding:9px 11px; border-radius:9px; background:var(--soft); border-left:3px solid var(--text-3); }
+.reading-note span { display:block; margin-bottom:3px; color:var(--text-3); font-size:8px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.reading-note p { margin:0; color:var(--text-2); font-size:11.5px; line-height:1.5; }
+.reading-note.is-warn { background:color-mix(in srgb,var(--warn) 8%,var(--surface)); border-left-color:var(--warn); }
+.reading-note.is-warn span { color:var(--warn); }
+.reading-note.is-tip { background:color-mix(in srgb,var(--accent) 6%,var(--surface)); border-left-color:var(--accent); }
+.reading-note.is-tip span { color:var(--accent); }
+.reading-note.is-next { background:var(--soft); border-left-color:var(--good); }
+.reading-note.is-next span { color:var(--good); }
+.signals-layout { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; align-items:start; }
 .signals { list-style:none; margin:8px 0; padding:0; display:flex; flex-direction:column; gap:5px; color:var(--text-2); }
 .signals li { display:flex; gap:7px; align-items:flex-start; }
 .signal-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); margin-top:5px; flex-shrink:0; }
-.novelty-copy { color:var(--text-2); font-size:11px; }
 .chart { width:100%; height:auto; display:block; margin-top:4px; }
 .table { width:100%; border-collapse:collapse; font-size:10.5px; }
 .table th { text-align:left; font-size:8px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-3); padding:0 8px 5px 0; border-bottom:1px solid var(--border); }
@@ -426,6 +479,7 @@ p { margin:0 0 9px; }
   body { background:#fff; }
   .report { max-width:none; margin:0; padding:0; background:#fff; }
   .card,.summary { break-inside:avoid; }
+  .analysis-card { break-inside:auto; }
   .credits-page { page-break-before:always; }
   .tip::after { display:none; }
   @page { margin:16mm; }
@@ -435,7 +489,6 @@ p { margin:0 0 9px; }
   .summary,.month-grid { grid-template-columns:1fr 1fr; }
   .summary > div:nth-child(2) { border-right:0; }
   .summary > div:nth-child(3),.summary > div:nth-child(4) { border-top:1px solid var(--border); }
-  .split { grid-template-columns:1fr; }
   .table { font-size:9.5px; }
 }
 """
@@ -471,10 +524,8 @@ def build_report_export_html(data: dict, user_name: str) -> str:
   <p class="lead">Hecho para {_e(user_name)} · snapshot del {_e(data.get("generated_at", "último cierre"))}. Las acciones y el detalle vivo están en la app.</p>
   {f'<div class="novelty"><strong>Novedad:</strong> {_e((data.get("novelty") or {}).get("message", ""))}</div>' if data.get("novelty") else ""}
   {_summary(data)}
-  <div class="split">
-    {_analysis_block(data)}
-    {_signals_block(data)}
-  </div>
+  {_analysis_block(data)}
+  {_signals_block(data)}
   <section class="card">
     <div class="card-head"><h2>Cómo viene</h2><span class="muted">Últimos 6 meses</span></div>
     {_trend_svg(data)}
