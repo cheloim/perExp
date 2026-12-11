@@ -50,10 +50,6 @@ def report_generation(monkeypatch):
         return {"month": month_str, "total_expenses": 123.0}
 
     monkeypatch.setattr(monthly_report, "_generate_report_data", _generate)
-    monkeypatch.setattr(
-        "app.services.pdf_report.generate_report_image",
-        lambda report_data, user_name: b"generated-png",
-    )
     return calls
 
 
@@ -85,7 +81,8 @@ def test_monthly_task_retries_failed_report_in_place(task_db, report_generation)
     assert report.status == "READY"
     assert report.error_message is None
     assert report.generated_at is not None
-    assert report.png_data == b"generated-png"
+    assert report.png_data is None
+    assert report.pdf_data is None
     assert json.loads(report.report_data)["total_expenses"] == 123.0
     assert report_generation == [(user.id, month)]
 
@@ -198,7 +195,7 @@ def test_on_demand_requeues_failed_report_and_regenerates_it(
     assert report.status == "READY"
     assert report.error_message is None
     assert report.generated_at is not None
-    assert report.png_data == b"generated-png"
+    assert report.png_data is None
     assert report_generation == [(user.id, month)]
 
 

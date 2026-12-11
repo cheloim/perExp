@@ -55,6 +55,7 @@ const InstallmentsPage = lazy(() => import("./pages/InstallmentsPage"));
 const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
 const LoansPage = lazy(() => import("./pages/LoansPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
+const ReportDetailPage = lazy(() => import("./pages/ReportDetailPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const OAuthCallbackPage = lazy(() => import("./pages/OAuthCallbackPage"));
 const TelegramCallbackPage = lazy(() => import("./pages/TelegramCallbackPage"));
@@ -626,6 +627,14 @@ function MainLayout() {
                       element={
                         <RequireAuth>
                           <ReportsPage />
+                        </RequireAuth>
+                      }
+                    />
+                    <Route
+                      path="/reports/:month"
+                      element={
+                        <RequireAuth>
+                          <ReportDetailPage />
                         </RequireAuth>
                       }
                     />

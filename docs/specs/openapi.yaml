@@ -3011,6 +3011,52 @@ paths:
       responses:
         '200':
           description: List monthly reports
+  /dashboard/monthly-reports/{month}:
+    get:
+      tags:
+        - dashboard
+      summary: Get monthly report detail
+      description: Return the stored report data for the inline report page.
+      operationId: get_monthly_report_detail_dashboard_monthly_reports__month__get
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            title: Month
+      responses:
+        '200':
+          description: Stored monthly report data
+        '404':
+          description: Report not found
+        '409':
+          description: Report not ready or invalid
+  /dashboard/monthly-reports/{month}/export:
+    get:
+      tags:
+        - dashboard
+      summary: Export monthly report as HTML
+      description: Download a self-contained HTML snapshot with print CSS and an optional credits page.
+      operationId: export_monthly_report_dashboard_monthly_reports__month__export_get
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            title: Month
+      responses:
+        '200':
+          description: Self-contained HTML report
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Report not found
+        '409':
+          description: Report not ready or invalid
   /dashboard/monthly-reports/generate:
     post:
       tags:

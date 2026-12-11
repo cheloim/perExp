@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { deleteImportJob, downloadReportPdf, rejectGroupInvitation } from "../api/client";
+import { deleteImportJob, downloadMonthlyReportHtml, rejectGroupInvitation } from "../api/client";
 import { useNotifications } from "../context/NotificationsContext";
 import type { Notification } from "../types";
 import { resolveNotificationTarget, timeAgo } from "../utils/notifications";
@@ -81,7 +81,7 @@ export default function NotificationsList({
 
     void markRead(n.id);
     if (target.kind === "download") {
-      downloadReportPdf(target.month);
+      void downloadMonthlyReportHtml(target.month);
     } else {
       navigate(target.path);
     }

@@ -22,6 +22,7 @@ from app.services.dashboard_report_html import build_report_html
 from app.services.date_utils import MONTHS_ES, add_months
 from app.services.llm import LLMMessage, get_client, is_configured
 from app.services.money import format_money
+from app.services.report_export_html import build_report_export_html
 
 
 class ReportRequestError(Exception):
@@ -317,6 +318,42 @@ def monthly_report_download(month: str | None, db: Session, current_user: User) 
     return build_report_html(report_data, user_name)
 
 
+def _normalize_month(month: str | None) -> str:
+    if not month:
+        return date.today().replace(day=1).strftime("%Y-%m")
+    try:
+        year, month_number = int(month[:4]), int(month[5:7])
+        if month_number < 1 or month_number > 12:
+            raise ValueError
+        return f"{year}-{month_number:02d}"
+    except (ValueError, IndexError):
+        raise ReportRequestError(400, "Invalid month format. Use YYYY-MM.")
+
+
+def get_monthly_report_detail(month: str | None, db: Session, current_user: User) -> dict:
+    month_str = _normalize_month(month)
+    report = (
+        db.query(MonthlyReport)
+        .filter(MonthlyReport.user_id == current_user.id, MonthlyReport.month == month_str)
+        .first()
+    )
+    if not report:
+        raise ReportRequestError(404, "Report not found.")
+    if report.status != "READY" or not report.report_data:
+        raise ReportRequestError(409, "Report not ready.")
+    data = json.loads(report.report_data)
+    if not isinstance(data, dict):
+        raise ReportRequestError(409, "Report data is invalid.")
+    data["generated_at"] = report.generated_at.isoformat() if report.generated_at else None
+    return data
+
+
+def monthly_report_export(month: str | None, db: Session, current_user: User) -> str:
+    data = get_monthly_report_detail(month, db, current_user)
+    user_name = current_user.full_name or current_user.email
+    return build_report_export_html(data, user_name)
+
+
 def list_monthly_reports(db: Session, current_user: User) -> dict:
     """List generated monthly reports for the current user."""
     reports = (
@@ -337,6 +374,8 @@ def list_monthly_reports(db: Session, current_user: User) -> dict:
                 if r.status == "READY"
                 else None,
                 "generated_at": r.generated_at.isoformat() if r.generated_at else None,
+                "error_message": r.error_message,
+                "version": report_data.get("version"),
             }
         )
 

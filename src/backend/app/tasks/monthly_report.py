@@ -594,10 +594,10 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
             ScheduledExpense.scheduled_date > target_end,
         )
         .order_by(ScheduledExpense.scheduled_date)
-        .limit(20)
         .all()
     )
-    future_installments = []
+    future_installments_all = []
+    future_by_month_map = defaultdict(lambda: {"month": "", "total": 0.0, "count": 0})
 
     def _scheduled_ars(s) -> float:
         if (s.currency or "ARS") == "ARS":
@@ -606,14 +606,23 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
         return abs(float(s.amount)) * float(rate) if rate else 0.0
 
     for s in scheduled:
-        future_installments.append(
+        amount = _scheduled_ars(s)
+        future_installments_all.append(
             {
                 "date": s.scheduled_date.strftime("%d/%m/%Y"),
                 "description": (s.description or "")[:40],
-                "amount": _scheduled_ars(s),
+                "amount": amount,
                 "currency": "ARS",
             }
         )
+        month_key = s.scheduled_date.strftime("%Y-%m")
+        entry = future_by_month_map[month_key]
+        entry["month"] = month_key
+        entry["total"] += amount
+        entry["count"] += 1
+
+    future_installments = future_installments_all[:20]
+    future_by_month = sorted(future_by_month_map.values(), key=lambda item: item["month"])
 
     # Daily spending pattern (which days of week have most spending)
     from collections import Counter
@@ -1280,8 +1289,9 @@ No inventes fechas, feriados ni montos; usá solo el contexto provisto."""
         "tags_summary": tags_summary,
         "cuenta_summary": [t for t in tags_summary if t.get("group") in ("cuenta", "tarjeta")],
         "future_installments": future_installments,
-        "future_installments_count": len(future_installments),
-        "future_installments_total": round(sum(fi["amount"] for fi in future_installments), 2),
+        "future_by_month": future_by_month,
+        "future_installments_count": len(future_installments_all),
+        "future_installments_total": round(sum(fi["amount"] for fi in future_installments_all), 2),
         "daily_pattern": daily_pattern,
         "category_trends": category_trends,
         "payment_methods": payment_list,
@@ -1325,8 +1335,6 @@ def generate_single_report(self, user_id: int, month_str: str):
     """
     db = SessionLocal()
     try:
-        from app.services.pdf_report import generate_report_image
-
         # Pick up PENDING rows and FAILED rows from previous attempts. READY
         # rows are final: a duplicate or late task must not overwrite them.
         report = (
@@ -1348,29 +1356,12 @@ def generate_single_report(self, user_id: int, month_str: str):
         mark_report_pending(report)
         db.commit()
 
-        # Generate report data
+        # Generate report data. The HTML export is rendered on demand from
+        # report_data; new reports do not store a PNG/PDF.
         report_data = _generate_report_data(user_id, month_str, db)
-
-        # Generate PNG image
-        user = db.query(User).filter(User.id == user_id).first()
-        user_name = (
-            user.full_name if user and user.full_name else (user.email if user else "Usuario")
-        )
-        try:
-            png_bytes = generate_report_image(report_data, user_name)
-        except Exception as e:
-            # Mark as failed on final attempt
-            if self.request.retries >= self.max_retries:
-                raise
-            # Retry on transient errors
-            if isinstance(e, (TimeoutError, OSError, ConnectionError)):
-                raise
-            # Non-retryable error — fail immediately
-            raise
-
-        # Update report
         report.report_data = json.dumps(report_data)
-        report.png_data = png_bytes
+        report.png_data = None
+        report.pdf_data = None
         report.status = "READY"
         report.error_message = None
         report.generated_at = datetime.utcnow()
@@ -1482,14 +1473,11 @@ def generate_monthly_reports():
             try:
                 report_data = _generate_report_data(user.id, month_str, db)
 
-                # Generate PNG image
-                from app.services.pdf_report import generate_report_image
-
-                user_name = user.full_name if user.full_name else user.email
-                png_bytes = generate_report_image(report_data, user_name)
-
+                # The HTML export is rendered on demand from report_data;
+                # new reports do not store a PNG/PDF.
                 report.report_data = json.dumps(report_data)
-                report.png_data = png_bytes
+                report.png_data = None
+                report.pdf_data = None
                 report.status = "READY"
                 report.error_message = None
                 report.generated_at = datetime.utcnow()

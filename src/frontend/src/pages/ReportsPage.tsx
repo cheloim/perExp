@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { downloadReportPdf, generateMonthlyReport, getMonthlyReports } from "../api/client";
+import { useNavigate } from "react-router-dom";
+import { downloadMonthlyReportHtml, generateMonthlyReport, getMonthlyReports } from "../api/client";
 import Dialog from "../components/ui/Dialog";
 import EmptyState from "../components/ui/EmptyState";
 import { QueryErrorBanner } from "../components/ui/QueryState";
@@ -60,6 +61,7 @@ function generatedLabel(value: string | null) {
  */
 export default function ReportsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [retryingMonth, setRetryingMonth] = useState<string | null>(null);
 
@@ -254,13 +256,22 @@ export default function ReportsPage() {
                 </div>
 
                 {isReady ? (
-                  <button
-                    type="button"
-                    onClick={() => downloadReportPdf(report.month)}
-                    className="gnome-btn-primary-strong w-full text-sm sm:w-auto"
-                  >
-                    Descargar
-                  </button>
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/reports/${report.month}`)}
+                      className="gnome-btn-primary-strong text-sm"
+                    >
+                      Ver reporte
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void downloadMonthlyReportHtml(report.month)}
+                      className="gnome-btn-secondary text-sm"
+                    >
+                      Descargar HTML
+                    </button>
+                  </div>
                 ) : isPending ? (
                   <span className="flex items-center gap-2 self-start text-xs text-[var(--text-tertiary)] sm:self-auto">
                     <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent" />

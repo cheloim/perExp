@@ -39,7 +39,7 @@ vi.mock("../api/client", () => ({
   putSetting: vi.fn(),
   getMonthlyReports: vi.fn(),
   generateMonthlyReport: vi.fn(),
-  downloadReportPdf: vi.fn(),
+  downloadMonthlyReportHtml: vi.fn(),
   getMfaStatus: vi.fn(),
   setupMfa: vi.fn(),
   verifyMfa: vi.fn(),
