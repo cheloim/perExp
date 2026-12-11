@@ -4,6 +4,7 @@ import re
 from calendar import monthrange
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from typing import TypedDict
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
@@ -22,6 +23,12 @@ logger = logging.getLogger(__name__)
 # A PENDING row younger than this already has a worker on it. Older rows lost
 # their worker (deploy, crash, Redis flush) and are safe to retry.
 PENDING_REPORT_STALE_AFTER = timedelta(hours=1)
+
+
+class FutureMonthEntry(TypedDict):
+    month: str
+    total: float
+    count: int
 
 
 def report_needs_generation(report: MonthlyReport | None) -> bool:
@@ -599,7 +606,9 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
         .all()
     )
     future_installments_all = []
-    future_by_month_map = defaultdict(lambda: {"month": "", "total": 0.0, "count": 0})
+    future_by_month_map: defaultdict[str, FutureMonthEntry] = defaultdict(
+        lambda: FutureMonthEntry(month="", total=0.0, count=0)
+    )
 
     def _scheduled_ars(s) -> float:
         if (s.currency or "ARS") == "ARS":
