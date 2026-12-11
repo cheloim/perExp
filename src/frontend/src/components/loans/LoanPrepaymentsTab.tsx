@@ -12,6 +12,7 @@ interface LoanPrepaymentsTabProps {
   isError: boolean;
   onRetry: () => void;
   onRegister: () => void;
+  canRegister?: boolean;
 }
 
 const STRATEGY_LABEL: Record<string, string> = {
@@ -26,6 +27,7 @@ export default function LoanPrepaymentsTab({
   isError,
   onRetry,
   onRegister,
+  canRegister = true,
 }: LoanPrepaymentsTabProps) {
   const [selected, setSelected] = useState<LoanPrepayment | null>(null);
   const isUva = loan.unit === "UVA";
@@ -39,7 +41,12 @@ export default function LoanPrepaymentsTab({
             Historial de los adelantos registrados en este crédito.
           </p>
         </div>
-        <button type="button" onClick={onRegister} className="gnome-btn-primary-strong text-sm">
+        <button
+          type="button"
+          onClick={onRegister}
+          disabled={!canRegister}
+          className="gnome-btn-primary-strong text-sm disabled:opacity-50"
+        >
           Nuevo adelanto
         </button>
       </div>
@@ -54,7 +61,7 @@ export default function LoanPrepaymentsTab({
         isEmpty={prepayments.length === 0}
         emptyTitle="Sin adelantos registrados"
         emptyDescription="Cuando registres un adelanto de capital, vas a poder verlo acá con su fecha, monto y comisión."
-        emptyAction={{ label: "Registrar adelanto", onClick: onRegister }}
+        emptyAction={canRegister ? { label: "Registrar adelanto", onClick: onRegister } : undefined}
       >
         <div className="overflow-x-auto rounded-lg border border-[var(--border-color)]">
           <table className="w-full min-w-[680px] border-collapse text-sm">

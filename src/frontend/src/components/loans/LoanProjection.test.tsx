@@ -64,7 +64,7 @@ function baseProjection(loan: Loan, overrides: Partial<LoanProjection> = {}): Lo
     },
     actual: {
       history: [contractualPoints[0]],
-      plan: contractualPoints,
+      future: contractualPoints,
       end_date: "2027-06-10",
       payment: 100_000,
       total_interest: 180_000,
@@ -73,6 +73,7 @@ function baseProjection(loan: Loan, overrides: Partial<LoanProjection> = {}): Lo
       final_installment_amount: 200_000,
       warning: null,
     },
+    plan: null,
     ...overrides,
   };
 }
@@ -82,15 +83,16 @@ function plannedProjection(loan: Loan): LoanProjection {
   return {
     ...base,
     monthly_extra: 100_000,
-    actual: {
-      ...base.actual,
-      plan: [
+    plan: {
+      points: [
         point("2026-12-10", 1_000_000),
         point("2027-01-10", 540_000),
         point("2027-02-10", 260_000, 2),
         point("2027-03-10", 0, 3),
       ],
       end_date: "2027-03-10",
+      payment: 100_000,
+      total_interest: 100_000,
       remaining_interest: 40_000,
       remaining_installments: 3,
       final_installment_amount: 80_000,
@@ -99,7 +101,7 @@ function plannedProjection(loan: Loan): LoanProjection {
 }
 
 describe("LoanProjection", () => {
-  it("draws the contractual and real lines with the same points when there are no advances", async () => {
+  it("draws contractual and real as the two fixed lines and hides the plan by default", async () => {
     const loan = makeLoan();
     h.getLoanProjection.mockResolvedValue(baseProjection(loan));
 
@@ -108,37 +110,36 @@ describe("LoanProjection", () => {
     expect(await screen.findByRole("img", { name: /Evolución del saldo/ })).toBeInTheDocument();
     expect(screen.getByText("Contractual")).toBeInTheDocument();
     expect(screen.getByText("Real")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Adelanto mensual extra/)).not.toBeInTheDocument();
     expect(screen.getByText("Sin reducción de plazo")).toBeInTheDocument();
     await waitFor(() => expect(h.getLoanProjection).toHaveBeenCalledWith(1, 0));
     const contractual = container.querySelector('[data-series="contractual"]');
-    const history = container.querySelector('[data-series="actual-history"]');
-    const plan = container.querySelector('[data-series="actual-plan"]');
+    const actual = container.querySelector('[data-series="actual"]');
     expect(contractual?.getAttribute("d")).toBeTruthy();
-    expect(history?.getAttribute("d")).toBeTruthy();
-    expect(plan?.getAttribute("d")).toBeTruthy();
-    const historyParts = history?.getAttribute("d")?.split(" L ") ?? [];
-    const historyEnd = historyParts[historyParts.length - 1]?.replace(/^M/, "");
-    const planStart = plan?.getAttribute("d")?.split(" ")[0].replace(/^M/, "");
-    expect(planStart).toBe(historyEnd);
+    expect(actual?.getAttribute("d")).toBeTruthy();
+    expect(contractual?.getAttribute("d")).toBe(actual?.getAttribute("d"));
+    expect(container.querySelector('[data-series="plan"]')).toBeNull();
   });
 
-  it("applies a separate monthly extra and shows the earlier end date", async () => {
+  it("expands the plan, draws a third line and keeps the real line unchanged", async () => {
     const loan = makeLoan();
     h.getLoanProjection.mockImplementation((_id: number, extra: number) =>
       Promise.resolve(extra > 0 ? plannedProjection(loan) : baseProjection(loan)),
     );
 
     const { container } = renderProjection(<LoanProjectionView loan={loan} />);
-    await screen.findByText("Sin reducción de plazo");
+    await screen.findByRole("img", { name: /Evolución del saldo/ });
+    const actualBefore = container.querySelector('[data-series="actual"]')?.getAttribute("d");
 
+    fireEvent.click(screen.getByRole("button", { name: /Plan mensual/ }));
     fireEvent.click(screen.getByRole("button", { name: "Igual a la cuota" }));
     fireEvent.click(screen.getByRole("button", { name: "Aplicar plan" }));
 
     await waitFor(() => expect(h.getLoanProjection).toHaveBeenCalledWith(1, loan.payment));
-    await screen.findByText("Plan mensual");
-    expect(screen.getByText("3 cuotas menos")).toBeInTheDocument();
-    expect(screen.getByText(/El plan es una simulación/)).toBeInTheDocument();
-    expect(container.querySelector('[data-series="actual-plan"]')).not.toBeNull();
+    expect(await screen.findByText("Fin del plan")).toBeInTheDocument();
+    expect(screen.getByText("Cuotas menos")).toBeInTheDocument();
+    expect(container.querySelector('[data-series="plan"]')).not.toBeNull();
+    expect(container.querySelector('[data-series="actual"]')?.getAttribute("d")).toBe(actualBefore);
   });
 
   it("shows the fallback warning", async () => {
@@ -170,6 +171,7 @@ describe("LoanProjection", () => {
 
     await screen.findByText("Contractual");
     expect(screen.getByText("Saldo (UVA)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Plan mensual/ }));
     expect(screen.getByLabelText(/Adelanto mensual extra \(UVA\)/)).toBeInTheDocument();
   });
 

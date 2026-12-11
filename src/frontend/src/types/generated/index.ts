@@ -179,6 +179,8 @@ export * from "./loanCreateUnit.ts";
 export * from "./loanInstallmentPayRequest.ts";
 export * from "./loanInstallmentResponse.ts";
 export * from "./loanInstallmentResponseStatus.ts";
+export * from "./loanInstallmentUpdateResponse.ts";
+export * from "./loanNextInstallmentUpdate.ts";
 export * from "./loanPrepayment.ts";
 export * from "./loanPrepaymentCreate.ts";
 export * from "./loanPrepaymentCreateStrategy.ts";

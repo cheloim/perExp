@@ -1,9 +1,40 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import LoanSchedule from "./LoanSchedule";
 import { makeLoan, makeSchedule, makeUvaLoan } from "./loanFixtures";
 
 describe("LoanSchedule", () => {
+  it("only offers editing for the next pending installment", async () => {
+    const loan = makeLoan();
+    const schedule = makeSchedule(loan);
+    const onEditNext = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <LoanSchedule
+        loan={loan}
+        schedule={schedule}
+        isLoading={false}
+        isError={false}
+        onRetry={vi.fn()}
+        onEditNext={onEditNext}
+      />,
+    );
+
+    const editButtons = screen.getAllByRole("button", { name: /Editar la cuota/ });
+    expect(editButtons).toHaveLength(1);
+    fireEvent.click(editButtons[0]);
+
+    const dialog = screen.getByRole("dialog", {
+      name: `Editar cuota ${loan.paid_installments + 1}`,
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Monto de la cuota/), {
+      target: { value: "900000" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar cuota" }));
+
+    await waitFor(() => expect(onEditNext).toHaveBeenCalledWith(900_000));
+  });
+
   it("shows UVA columns and only values the next five installments in ARS", () => {
     const loan = makeUvaLoan();
     const schedule = makeSchedule(loan, 10);

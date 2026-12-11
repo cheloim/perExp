@@ -658,6 +658,78 @@ def pay_installment(
     return loan
 
 
+def update_next_installment(
+    db: Session, user: User, loan_id: int, amount: Decimal
+) -> tuple[Loan, list[dict]]:
+    """Edit only the next pending coupon and rebuild the following ones.
+
+    The interest stays the one already scheduled for that coupon; the total
+    amount is split into interest plus capital, and the remaining coupons are
+    recalculated over the same dates and count using the new balance.
+    """
+    loan = _owned_loan(db, user, loan_id)
+    if loan.status != "active":
+        raise HTTPException(status_code=400, detail="El crédito no está activo")
+
+    pending = _pending(loan)
+    if not pending:
+        raise HTTPException(status_code=400, detail="El crédito no tiene cuotas pendientes")
+
+    first = pending[0]
+    balance = _dec(loan.current_balance)
+    interest = _money(first.interest)
+    new_amount = _money(amount)
+    max_amount = _money(balance + interest)
+    if new_amount <= interest:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"El monto debe ser mayor que el interés de la próxima cuota ({_money(interest)})"
+            ),
+        )
+    if new_amount > max_amount + TWO_PLACES:
+        raise HTTPException(
+            status_code=422,
+            detail="El monto no puede superar el saldo de capital más el interés",
+        )
+    if new_amount > max_amount:
+        new_amount = max_amount
+
+    capital = _money(new_amount - interest)
+    capital = min(capital, balance)
+    new_amount = _money(capital + interest)
+    remaining = pending[1:]
+    if not remaining and capital < balance:
+        raise HTTPException(
+            status_code=422,
+            detail="La última cuota debe cancelar el saldo de capital pendiente",
+        )
+
+    first.amount = new_amount
+    first.capital = capital
+    first.interest = interest
+    first.balance = _money(balance - capital)
+
+    if first.balance == 0:
+        # The edited coupon now clears the debt; future projections are no
+        # longer part of the schedule. Paid rows and the contractual snapshot
+        # keep the history.
+        for item in remaining:
+            db.delete(item)
+        loan.term_total = first.number
+    else:
+        _apply_rows(remaining, amortization_rows(first.balance, loan.tna, len(remaining)))
+
+    db.commit()
+    db.refresh(loan)
+    uva = get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    installments = [
+        _installment_response(item, loan.unit, uva)
+        for item in sorted(loan.installments, key=lambda row: row.number)
+    ]
+    return loan, installments
+
+
 def _prepayment_uva(db: Session, loan: Loan, data: LoanPrepaymentCreate) -> UvaRate | None:
     if loan.unit == "ARS" and data.unit == "UVA":
         raise HTTPException(

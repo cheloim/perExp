@@ -1,7 +1,7 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.2.0"
+version: "1.3.0"
 status: implemented
 owner: full-stack
 created: 2026-12-07
@@ -17,9 +17,13 @@ description: |
   can mutate them. A dashboard KPI surfaces total debt.
 
   The projection compares the contractual schedule captured at the loan load
-  date with the real history plus an optional monthly capital plan. The default
-  new advance rule reduces the term (``reduce_term``); advances registered with
-  the old ``reduce_installment`` rule remain historical and keep their term.
+  date with the real history. An optional monthly capital plan is a separate
+  third line behind a collapsed panel. Capital advances are registered from a
+  single "Adelantos de capital" tab and a minimal modal; the default new advance
+  rule reduces the term (``reduce_term``), while historical
+  ``reduce_installment`` advances keep their term. The next pending coupon can
+  be edited without changing the rest of the schedule manually: the difference
+  is imputed to capital and future coupons are recalculated.
 
   The first version assumes a loan that already exists, either brand new or
   already started: for started loans the user enters the current balance, the
@@ -60,7 +64,7 @@ requirements:
       requirement: Mark an installment as paid without allowing a double payment.
       priority: must
     - id: FR-7
-      requirement: Record a partial prepayment with reduce_term (default, shorten the term) or reduce_installment (historical, keep the term and lower the installment).
+      requirement: Record a capital advance from the unified "Adelantos de capital" tab and a minimal modal; new advances use reduce_term, while historical reduce_installment advances keep their behavior.
       priority: must
     - id: FR-8
       requirement: Calculate the prepayment fee with the per-loan fee_rate and exempt it after the greater of 25% of the term and 180 days.
@@ -75,13 +79,16 @@ requirements:
       requirement: Expose a dashboard KPI with total loan debt and a link to the loans page.
       priority: should
     - id: FR-12
-      requirement: Provide a projection view comparing the contractual schedule from the loan load date with the real history plus an optional monthly capital plan, without inventing cancellations.
+      requirement: Provide a projection view with contractual and real as fixed lines, and an optional monthly capital plan as a third collapsible line, without inventing cancellations.
       priority: must
     - id: FR-13
       requirement: Admins can force a manual BCRA UVA refresh from the Admin Panel; regular users cannot.
       priority: should
     - id: FR-14
       requirement: Monthly reports include active loans, total ARS debt, next installment total and payments made during the report month.
+      priority: must
+    - id: FR-15
+      requirement: Allow editing the total amount of the next pending installment only; the scheduled interest stays and the following coupons are recalculated over the new balance.
       priority: must
 
   non_functional:
@@ -182,6 +189,7 @@ pre_evaluation:
     - "PUT /loans/{loan_id} - owner update, recalculating only future installments when needed."
     - "GET /loans/{loan_id}/schedule - full installment schedule with UVA/ARS estimates."
     - "GET /loans/{loan_id}/projection - contractual vs real/planned curves and metrics."
+    - "PATCH /loans/{loan_id}/installments/next - edit only the next pending coupon amount."
     - "POST /loans/{loan_id}/installments/{number}/pay - mark one installment paid."
     - "GET /loans/{loan_id}/prepayments - list capital advances visible to the family group."
     - "POST /loans/{loan_id}/prepayments - partial prepayment with reduce_term or reduce_installment."
@@ -191,7 +199,7 @@ pre_evaluation:
   ui_changes:
     - "New LoansPage at /loans with KPI strip, loan sidebar and master-detail."
     - "LoanFormModal with type/unit cards, searchable entity combobox and started-loan mode."
-    - "LoanScheduleTab, LoanProjectionTab (contractual vs real/plan), LoanPrepaymentTab (reduce_term default), LoanPrepaymentsTab and LoanDataTab."
+    - "LoanScheduleTab (edit next coupon), LoanProjectionTab (contractual and real fixed, optional plan third line), LoanPrepaymentsTab (history + minimal modal) and LoanDataTab. The separate prepayment tab is removed."
     - "Dashboard loans KPI card."
   migration_needed: true
   rebuild_required:
@@ -920,14 +928,19 @@ business_rules:
     rationale: "The user keeps paying the same coupon and the debt ends earlier, which is the behavior the projection must show for a monthly double payment."
 
   - id: BR-18
-    rule: "The contractual line comes from the immutable snapshot taken at the loan load date. The actual line starts at the same load balance, replays registered paid capital and advances, and then follows the current schedule. The optional monthly plan adds a separate capital advance at every future due date, starting at the next pending installment; it never merges the coupon and the advance and never persists a prepayment. UVA loans keep the whole chart in UVAs."
+    rule: "The contractual line comes from the immutable snapshot taken at the loan load date. The real line starts at the same load balance, replays registered paid capital and advances, and then follows the current schedule. The monthly plan is a separate third line, hidden behind a collapsed panel, computed from the current balance with a capital advance at every future due date; it never mixes into the real line and never persists a prepayment. UVA loans keep the whole chart in UVAs."
     enforced_in: service + frontend
-    rationale: "Shows a real contract-to-actual comparison without fabricated cancellations; term reductions appear only when reduce_term actually removes installments."
+    rationale: "Shows a real contract-to-actual comparison without fabricated cancellations; the optional plan does not distort the real line."
 
   - id: BR-19
     rule: "New loans store an exact contractual snapshot at creation. Existing loans are reconstructed from the load date using current_balance + paid capital after load + registered advances, and are validated against principal (when load-paid = 0) and the row count. An inconsistent loan gets a fallback snapshot at the migration date with confidence=fallback and a warning."
     enforced_in: service + migration
     rationale: "The app may not have enough history for every old loan; fallback is explicit instead of an approximation presented as fact."
+
+  - id: BR-20
+    rule: "Only the first pending coupon can be edited. Its scheduled interest is kept, the difference between the edited total and the interest is imputed to capital, and the following coupons are recalculated with the same dates and count. If the edited coupon clears the balance, the remaining coupons are canceled and term_total becomes its number. The last coupon must clear the balance. UVA loans keep the amount in UVAs."
+    enforced_in: service + frontend
+    rationale: "Lets the user match the bank's next coupon without manually editing every future installment, while only the next coupon is user-editable."
 
 # === UI ===
 frontend:
@@ -941,7 +954,7 @@ frontend:
         - LoanDetailHeader
         - LoanScheduleTab
         - LoanProjectionTab
-        - LoanPrepaymentTab
+        - LoanPrepaymentModal
         - LoanPrepaymentsTab
         - LoanDataTab
         - LoanFormModal
@@ -956,13 +969,13 @@ frontend:
     - name: LoansSidebar
       description: "List of loans with type, entity, unit, progress bar (paid/term) and status badge; selecting one updates the detail."
     - name: LoanScheduleTab
-      description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states. The range label uses the actual first and last visible installment numbers. Each existing row has a detail dialog with the coupon breakdown and, for paid rows, the payment date, paid amount and ARS equivalent."
+      description: "Table of installments with number, due date, UVA amount, UVA reference, ARS estimate only for the next 5 pending installments, and paid/next/projected states. The next pending row has an Editar action that opens a small modal to change only that coupon amount; the dialog shows the interest and warns that the following coupons are recalculated. The range label uses the actual first and last visible installment numbers."
     - name: LoanProjectionTab
-      description: "Date-based SVG chart with the contractual schedule from the loan load date, the real history, and a dashed future plan. A separate monthly extra capital input starts at the next pending installment and uses reduce_term; cards show the contractual/real end dates, installments saved, remaining interest and any fallback warning."
-    - name: LoanPrepaymentTab
-      description: "Adelanto de capital simulator in ARS or UVA, with an explicit advance date, reduce_term (default) or reduce_installment strategy, fee or exemption, current/new next-coupon total, interest and capital, resulting term or installment, total to disburse and confirmation."
+      description: "Date-based SVG chart with the contractual and real lines fixed. The monthly capital plan is a separate third line behind a collapsed Plan mensual panel; it never changes the real line. The panel shows the plan end date, installments saved and interest saved. Cards show the contractual/real end dates and real interest saved, plus any snapshot fallback warning."
+    - name: LoanPrepaymentModal
+      description: "Minimal capital-advance modal opened from the unified Adelantos de capital tab or the header shortcut. It asks only amount, date and, for UVA, the unit; keeps the fee/exemption tooltip, shows the next affected coupon interest and total to disburse, and always uses reduce_term."
     - name: LoanPrepaymentsTab
-      description: "History of capital advances for the selected loan, with effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy and a detail dialog."
+      description: "Unified history of capital advances with the Nuevo adelanto action, effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy and a detail dialog."
     - name: LoanDataTab
       description: "Read-only loan data plus owner edit and cancel actions."
     - name: LoansKpiCard
@@ -982,16 +995,18 @@ frontend:
       result: "Filtering works by keyboard with ArrowUp/ArrowDown, Enter selects and Escape closes the listbox."
     - action: "User opens the schedule of a UVA loan."
       result: "Amounts are shown in UVAs; the UVA reference is visible; ARS estimates appear only for the next 5 pending installments and a missing UVA shows an explicit empty state."
-    - action: "User opens the Adelantos tab."
-      result: "The tab lists the registered capital advances or shows an empty state with a register action; selecting one opens its date, amount, ARS equivalent, fee, total and notes."
+    - action: "User opens the Adelantos de capital tab."
+      result: "The tab lists the registered capital advances or shows an empty state with a register action. Nuevo adelanto opens a minimal modal; selecting an existing advance opens its date, amount, ARS equivalent, fee, total and notes."
     - action: "User opens the Proyección tab."
-      result: "The chart shows the contractual line and the real line from the loan load date. With no advances and no plan, both lines overlap. The plan control is separate from the coupon and starts at the next pending installment."
-    - action: "User sets the monthly extra equal to the coupon."
-      result: "The chart adds a separate monthly capital advance, shortens the dashed plan line, and shows the earlier end date and installments saved. The plan is not persisted."
+      result: "The chart shows contractual and real as the two fixed lines from the loan load date. With no advances, both lines overlap. The monthly plan is collapsed by default."
+    - action: "User expands the monthly plan and sets the extra equal to the coupon."
+      result: "The chart adds a separate third dashed plan line, while the real line stays unchanged. The panel shows the plan end date, installments saved and interest saved. The plan is not persisted."
     - action: "User opens a loan with a fallback snapshot."
       result: "A warning explains that the contractual line starts at the migration date because the previous history could not be reconstructed."
-    - action: "User simulates an adelanto de capital."
-      result: "The simulator accepts a dd/mm/yyyy advance date, defaults to reduce_term, shows the resulting term or lower installment, the fee or its exemption, the current and new next-coupon total/interest/capital with the prorated interest, and the total to disburse before confirmation."
+    - action: "User registers a capital advance."
+      result: "The modal asks only amount, date and UVA unit when applicable. It keeps the fee/exemption tooltip, shows the interest of the next affected coupon (including the following coupon when the advance lands on or after the next due date) and the total to disburse. There is no strategy selector."
+    - action: "User edits the next coupon."
+      result: "The schedule's next row opens a small modal with the amount. Saving keeps the interest, imputes the difference to capital and recalculates the following coupons with the same dates. Other rows have no edit action."
     - action: "User opens the detail of an existing paid coupon."
       result: "A dialog shows the coupon breakdown and the payment date, paid amount and ARS equivalent for UVA. Coupons paid before loading the loan are represented only by the paid count."
     - action: "User confirms a payment, prepayment or cancellation."
@@ -1219,11 +1234,11 @@ tests:
     then: "The first coupon interest uses the old balance for 21 days and the reduced balance for 10 days; the coupon date and count are unchanged."
     priority: high
   - id: T-26
-    scenario: Frontend adelanto de capital accepts a date and shows the new next-coupon interest.
+    scenario: Frontend capital-advance modal accepts a date and shows the new next-coupon interest.
     type: unit
-    given: The Adelanto de capital tab is open with the amount loaded.
+    given: The Adelantos de capital tab has opened the Nuevo adelanto modal with the amount loaded.
     when: "The user changes the advance date from 07/12/2026 to 30/11/2026."
-    then: "The simulator updates the prorated new interest and sends the selected ISO date on confirmation."
+    then: "The modal updates the prorated new interest and sends the selected ISO date on confirmation with reduce_term."
     priority: high
   - id: T-27
     scenario: Frontend shows the detail of an existing paid coupon.
@@ -1310,11 +1325,46 @@ tests:
     then: "The group member gets 200 with balances in UVAs; the unrelated user gets 404."
     priority: high
   - id: T-39
-    scenario: Frontend projection draws contractual, real and plan segments.
+    scenario: Frontend projection keeps two fixed lines and draws the plan as a third.
     type: unit
     given: A projection response with no advances and another with a monthly extra.
     when: "The Proyección tab renders."
-    then: "The no-advance case shows overlapping contractual and real lines; applying a monthly extra calls the endpoint with monthly_extra, renders a dashed plan and shows an earlier end date and installments saved. A fallback snapshot shows its warning."
+    then: "The no-advance case shows overlapping contractual and real lines with the plan collapsed. Expanding the plan and applying a monthly extra calls the endpoint with monthly_extra, draws a separate third dashed line and leaves the real line unchanged. A fallback snapshot shows its warning."
+    priority: high
+  - id: T-40
+    scenario: Backend edits only the next pending coupon and recalculates the following ones.
+    type: integration
+    given: An active loan with a pending schedule.
+    when: "PATCH /loans/{loan_id}/installments/next with a new total amount."
+    then: "The first pending coupon keeps its interest, its capital absorbs the difference, the following coupons are recalculated with the same dates and count, and the loan balance is unchanged."
+    priority: high
+  - id: T-41
+    scenario: Next-coupon edit rejects amounts that do not fit.
+    type: integration
+    given: A pending coupon with interest and a remaining balance.
+    when: "The amount is not greater than the interest or exceeds balance + interest."
+    then: "The API returns 422 and the schedule is unchanged."
+    priority: high
+  - id: T-42
+    scenario: Next-coupon edit can clear the loan.
+    type: integration
+    given: A pending coupon with a remaining balance.
+    when: "The edited amount equals balance + interest."
+    then: "The coupon clears the balance, the remaining coupons are canceled and the loan closes when that coupon is paid."
+    priority: medium
+  - id: T-43
+    scenario: Frontend only offers editing on the next pending coupon.
+    type: unit
+    given: A schedule with several pending coupons.
+    when: "The Cronograma tab renders."
+    then: "Only the next row has the Editar action; opening it shows the amount modal and saving calls the edit endpoint with the new amount."
+    priority: high
+  - id: T-44
+    scenario: Frontend capital-advance modal shows the affected coupon interest.
+    type: unit
+    given: A loan whose next coupon is already due.
+    when: "The user opens the advance modal and enters an amount."
+    then: "The modal explains that the due coupon does not change and shows the lower interest of the following coupon."
     priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
@@ -1358,3 +1408,6 @@ changelog:
   - date: 2026-12-10
     version: "1.2.0"
     change: "Add contractual snapshot storage and migration backfill, reduce_term as the default advance strategy, and a two-line projection comparing the contract with real history plus a separate monthly capital plan. Historical reduce_installment advances keep their behavior; inconsistent old loans fall back to the migration date with a warning."
+  - date: 2026-12-10
+    version: "1.3.0"
+    change: "Unify the capital-advance entry into the Adelantos de capital tab with a minimal modal, remove the strategy selector from new advances, surface the next affected coupon interest, keep contractual and real as fixed projection lines with the monthly plan as a collapsible third line, and allow editing only the next pending coupon."

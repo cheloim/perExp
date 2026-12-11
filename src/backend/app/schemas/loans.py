@@ -199,6 +199,10 @@ class LoanScheduleResponse(BaseModel):
     installments: list[LoanInstallmentResponse]
 
 
+class LoanNextInstallmentUpdate(BaseModel):
+    amount: Decimal = Field(gt=0)
+
+
 class LoanPrepaymentItem(BaseModel):
     id: int
     loan_id: int
@@ -215,6 +219,11 @@ class LoanPrepaymentResponse(BaseModel):
     loan: LoanResponse
     prepayment: LoanPrepaymentItem
     installments: list[LoanInstallmentResponse] | None = None
+
+
+class LoanInstallmentUpdateResponse(BaseModel):
+    loan: LoanResponse
+    installments: list[LoanInstallmentResponse]
 
 
 class LoanPrepaymentPreviewResponse(BaseModel):
@@ -250,7 +259,7 @@ class LoanProjectionSeries(BaseModel):
 
 class LoanProjectionActual(BaseModel):
     history: list[LoanProjectionPoint]
-    plan: list[LoanProjectionPoint]
+    future: list[LoanProjectionPoint]
     end_date: dt.date | None
     payment: float
     total_interest: float
@@ -277,6 +286,7 @@ class LoanProjectionResponse(BaseModel):
     snapshot: LoanProjectionSnapshotInfo
     contractual: LoanProjectionSeries
     actual: LoanProjectionActual
+    plan: LoanProjectionSeries | None = None
 
 
 class UvaRateResponse(BaseModel):

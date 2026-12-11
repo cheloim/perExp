@@ -63,7 +63,7 @@ beforeEach(() => {
     },
     actual: {
       history: [{ date: "2026-12-10", balance: 10_000_000, installment: 3 }],
-      plan: [{ date: "2026-12-10", balance: 10_000_000 }],
+      future: [{ date: "2026-12-10", balance: 10_000_000 }],
       end_date: "2026-12-10",
       payment: 500_000,
       total_interest: 0,
@@ -72,6 +72,7 @@ beforeEach(() => {
       final_installment_amount: 500_000,
       warning: null,
     },
+    plan: null,
   });
 });
 
@@ -114,11 +115,12 @@ describe("LoansPage query states", () => {
     expect(await screen.findByText("Deuda total")).toBeInTheDocument();
     expect(screen.getAllByText("Banco Galicia").length).toBeGreaterThan(0);
     expect(screen.getByRole("tab", { name: "Cronograma" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Adelanto de capital" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Adelanto de capital" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Adelantos de capital" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Adelanto de capital" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nuevo adelanto" })).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("$ 500.000,00");
 
-    fireEvent.click(screen.getByRole("tab", { name: "Adelantos" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Adelantos de capital" }));
     expect(await screen.findByText("Sin adelantos registrados")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Registrar adelanto" }));
     expect(screen.getByLabelText(/Fecha del adelanto/)).toBeInTheDocument();

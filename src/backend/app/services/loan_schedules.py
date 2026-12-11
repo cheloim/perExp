@@ -207,7 +207,12 @@ def _reconstruct_payload(db: Session, loan: Loan) -> tuple[dict | None, str | No
             }
         )
 
-    as_of = loan.created_at.date() if loan.created_at is not None else date.today()
+    # ``created_at`` is stored in UTC while business dates use local time; near
+    # midnight the timestamp can be one day ahead. The load date cannot be in
+    # the future, so clamp it to today.
+    as_of = (
+        min(loan.created_at.date(), date.today()) if loan.created_at is not None else date.today()
+    )
     payload = build_payload(
         as_of=as_of,
         balance=load_balance,

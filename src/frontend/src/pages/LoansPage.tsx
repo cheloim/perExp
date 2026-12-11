@@ -8,6 +8,7 @@ import {
   getLoans,
   loanErrorMessage,
   payInstallment,
+  updateNextInstallment,
 } from "../api/loans";
 import type { LoanCreate, LoanPrepaymentCreate } from "../types/loans";
 import LoanDetail from "../components/loans/LoanDetail";
@@ -36,6 +37,7 @@ export default function LoansPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [prepayError, setPrepayError] = useState<string | null>(null);
+  const [editNextError, setEditNextError] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -61,6 +63,7 @@ export default function LoansPage() {
   useEffect(() => {
     setPayError(null);
     setPrepayError(null);
+    setEditNextError(null);
     setCancelError(null);
   }, [selectedLoanId]);
 
@@ -100,6 +103,20 @@ export default function LoansPage() {
     },
     onError: (error) =>
       setPayError(loanErrorMessage(error, "No pudimos registrar el pago de la cuota.")),
+  });
+
+  const editNextMutation = useMutation({
+    mutationFn: ({ id, amount }: { id: number; amount: number }) =>
+      updateNextInstallment(id, amount),
+    onMutate: () => setEditNextError(null),
+    onSuccess: () => {
+      invalidateLoans();
+      setSuccessMessage(
+        "Próxima cuota actualizada. Las cuotas siguientes se recalcularon sobre el nuevo saldo.",
+      );
+    },
+    onError: (error) =>
+      setEditNextError(loanErrorMessage(error, "No pudimos actualizar la próxima cuota.")),
   });
 
   const prepayMutation = useMutation({
@@ -309,6 +326,11 @@ export default function LoansPage() {
                   }
                   isPrepayPending={prepayMutation.isPending}
                   prepayError={prepayError}
+                  onEditNextInstallment={(amount) =>
+                    editNextMutation.mutateAsync({ id: selectedLoan.id, amount })
+                  }
+                  isEditNextPending={editNextMutation.isPending}
+                  editNextError={editNextError}
                   onCancel={() => cancelMutation.mutateAsync(selectedLoan.id)}
                   isCancelPending={cancelMutation.isPending}
                   cancelError={cancelError}

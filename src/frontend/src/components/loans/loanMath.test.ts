@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeInstallments, makeLoan } from "./loanFixtures";
-import { frenchPayment, simulatePrepayment } from "./loanMath";
+import { addMonths, frenchPayment, simulatePrepayment } from "./loanMath";
 
 function nextCoupon() {
   const loan = makeLoan();
@@ -20,8 +20,13 @@ function amortizingLoan() {
     remaining_installments: 36,
     next_due_date: "2027-01-10",
   });
-  const next = { ...makeInstallments(loan, 1)[0], due_date: loan.next_due_date };
-  return { loan, next };
+  const installments = makeInstallments(loan, 2);
+  const next = { ...installments[0], due_date: loan.next_due_date };
+  const following = {
+    ...installments[1],
+    due_date: addMonths(loan.next_due_date, 1),
+  };
+  return { loan, next, following };
 }
 
 describe("simulatePrepayment", () => {
@@ -141,5 +146,57 @@ describe("simulatePrepayment reduce_term", () => {
     expect(result.newRemainingInstallments).toBe(loan.remaining_installments);
     expect(result.termReduction).toBe(0);
     expect(result.newAmount).toBeLessThan(result.currentAmount);
+  });
+});
+
+describe("simulatePrepayment affected coupon", () => {
+  it("points to the next coupon when the advance happens before its due date", () => {
+    const { loan, next, following } = amortizingLoan();
+
+    const result = simulatePrepayment(
+      loan,
+      300_000,
+      "2026-12-20",
+      next,
+      undefined,
+      "reduce_term",
+      following,
+    );
+
+    expect(result.affectedNumber).toBe(next.number);
+    expect(result.affectedDate).toBe(next.due_date);
+    expect(result.affectedCurrentInterest).toBe(result.currentInterest);
+    expect(result.affectedNewInterest).toBe(result.newInterest);
+    expect(result.affectedNewInterest).toBeLessThan(result.affectedCurrentInterest);
+  });
+
+  it("points to the following coupon when the next one is already due", () => {
+    const { loan, next, following } = amortizingLoan();
+
+    const term = simulatePrepayment(
+      loan,
+      300_000,
+      loan.next_due_date,
+      next,
+      undefined,
+      "reduce_term",
+      following,
+    );
+    const installment = simulatePrepayment(
+      loan,
+      300_000,
+      loan.next_due_date,
+      next,
+      undefined,
+      "reduce_installment",
+      following,
+    );
+
+    expect(term.affectedNumber).toBe(following.number);
+    expect(term.affectedDate).toBe(following.due_date);
+    expect(term.affectedCurrentInterest).toBe(following.interest);
+    expect(term.affectedNewInterest).toBeLessThan(term.affectedCurrentInterest);
+    expect(installment.affectedNumber).toBe(following.number);
+    expect(installment.affectedNewInterest).toBeLessThan(installment.affectedCurrentInterest);
   });
 });

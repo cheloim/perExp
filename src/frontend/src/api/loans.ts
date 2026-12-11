@@ -5,6 +5,7 @@ import type {
   LoanCancel,
   LoanCreate,
   LoanPayment,
+  LoanInstallmentUpdateResult,
   LoanPrepayment,
   LoanPrepaymentCreate,
   LoanPrepaymentPreview,
@@ -45,6 +46,11 @@ export const getLoanProjection = (id: number, monthlyExtra = 0) =>
 
 export const payInstallment = (id: number, number: number, data: LoanPayment = {}) =>
   api.post<Loan>(`/loans/${id}/installments/${number}/pay`, data).then((r) => r.data);
+
+export const updateNextInstallment = (id: number, amount: number) =>
+  api
+    .patch<LoanInstallmentUpdateResult>(`/loans/${id}/installments/next`, { amount })
+    .then((r) => r.data);
 
 export const getLoanPrepayments = (id: number) =>
   api.get<LoanPrepayment[]>(`/loans/${id}/prepayments`).then((r) => r.data);
