@@ -37,8 +37,8 @@ import type { LoanProjectionPoint } from "./loanProjectionPoint.ts";
 export interface LoanProjectionActual {
   /** Points from the load date to today. */
   history: LoanProjectionPoint[];
-  /** Points from today forward, including the optional monthly extra. */
-  plan: LoanProjectionPoint[];
+  /** Points from today forward using the current schedule, without the optional monthly plan. */
+  future: LoanProjectionPoint[];
   /** @nullable */
   end_date: string | null;
   payment: number;

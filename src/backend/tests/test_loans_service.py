@@ -711,7 +711,7 @@ def test_projection_without_advances_has_identical_lines(db):
 
     projection = loan_projection.get_projection(db, user, loan.id)
 
-    actual_points = projection["actual"]["history"] + projection["actual"]["plan"][1:]
+    actual_points = projection["actual"]["history"] + projection["actual"]["future"][1:]
     assert [(point["date"], point["balance"]) for point in projection["contractual"]["points"]] == [
         (point["date"], point["balance"]) for point in actual_points
     ]
@@ -733,15 +733,16 @@ def test_projection_monthly_double_payment_reduces_the_term(db):
 
     projection = loan_projection.get_projection(db, user, loan.id, monthly_extra)
 
-    assert projection["actual"]["end_date"] < projection["contractual"]["end_date"]
+    assert projection["actual"]["end_date"] == projection["contractual"]["end_date"]
+    assert projection["plan"]["end_date"] < projection["contractual"]["end_date"]
     assert (
-        projection["actual"]["remaining_installments"]
+        projection["plan"]["remaining_installments"]
         < projection["contractual"]["remaining_installments"]
     )
     assert (
-        projection["actual"]["remaining_interest"] < projection["contractual"]["remaining_interest"]
+        projection["plan"]["remaining_interest"] < projection["contractual"]["remaining_interest"]
     )
-    assert projection["actual"]["plan"][-1]["balance"] == 0
+    assert projection["plan"]["points"][-1]["balance"] == 0
     assert projection["actual"]["warning"] is None
 
 
@@ -813,7 +814,7 @@ def test_projection_reconstructs_the_snapshot_from_the_load_date(db):
 
     assert snapshot.source == "reconstruction"
     assert snapshot.confidence == "reconstructed"
-    assert snapshot.as_of == loan.created_at.date()
+    assert snapshot.as_of == min(loan.created_at.date(), date.today())
     assert snapshot.payload["balance"] == "1000000.00"
     assert snapshot.payload["paid_installments"] == 0
     assert len(snapshot.payload["installments"]) == 12
@@ -852,7 +853,7 @@ def test_projection_keeps_uva_balances_in_uva(db):
     assert projection["unit"] == "UVA"
     assert projection["uva_value"] == 2000.0
     assert projection["contractual"]["points"][0]["balance"] == 35000.0
-    assert max(point["balance"] for point in projection["actual"]["plan"]) <= 35000.0
+    assert max(point["balance"] for point in projection["actual"]["future"]) <= 35000.0
 
 
 def test_contract_term_total_survives_a_reduce_term_advance(db):
@@ -869,3 +870,96 @@ def test_contract_term_total_survives_a_reduce_term_advance(db):
 
     assert response["term_total"] < 36
     assert response["contract_term_total"] == 36
+
+
+def test_update_next_installment_recalculates_following_coupons(db):
+    user = _user(db)
+    loan = _create_loan(
+        db,
+        user,
+        tna="36",
+        term=12,
+        first_due=add_months(date.today(), 1),
+    )
+    first = loan.installments[0]
+    original_balance = loan.current_balance
+    original_term = loan.term_total
+    new_amount = first.amount + Decimal("50000")
+
+    loan, installments = loans.update_next_installment(db, user, loan.id, new_amount)
+
+    active = sorted(
+        (item for item in loan.installments if item.status == "pending"),
+        key=lambda item: item.number,
+    )
+    assert active[0].amount == new_amount
+    assert active[0].interest == first.interest
+    assert active[0].capital == new_amount - first.interest
+    assert active[0].balance == original_balance - active[0].capital
+    assert loan.current_balance == original_balance
+    assert loan.term_total == original_term
+    assert loan.next_due_date == first.due_date
+    assert sum(item.capital for item in active) == original_balance
+    assert installments[0]["amount"] == float(new_amount)
+
+
+def test_update_next_installment_rejects_amounts_that_do_not_fit(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36", term=12, first_due=add_months(date.today(), 1))
+    first = loan.installments[0]
+
+    with pytest.raises(HTTPException) as below_interest:
+        loans.update_next_installment(db, user, loan.id, first.interest)
+    assert below_interest.value.status_code == 422
+
+    with pytest.raises(HTTPException) as above_balance:
+        loans.update_next_installment(
+            db, user, loan.id, loan.current_balance + first.interest + Decimal("1")
+        )
+    assert above_balance.value.status_code == 422
+
+
+def test_update_next_installment_can_pay_off_the_loan_when_the_coupon_is_paid(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36", term=12, first_due=add_months(date.today(), 1))
+    first = loan.installments[0]
+    payoff = loan.current_balance + first.interest
+
+    loan, _ = loans.update_next_installment(db, user, loan.id, payoff)
+
+    active = sorted(
+        (item for item in loan.installments if item.status == "pending"),
+        key=lambda item: item.number,
+    )
+    assert len(active) == 1
+    assert active[0].number == first.number
+    assert active[0].balance == 0
+    assert loan.term_total == first.number
+    assert loan.status == "active"
+
+    loan = loans.pay_installment(db, user, loan.id, first.number, None)
+    assert loan.status == "paid_off"
+    assert loan.current_balance == 0
+
+
+def test_update_next_installment_last_coupon_must_clear_the_balance(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="0", term=1, first_due=add_months(date.today(), 1))
+    first = loan.installments[0]
+
+    with pytest.raises(HTTPException) as exc:
+        loans.update_next_installment(db, user, loan.id, first.amount - Decimal("1"))
+    assert exc.value.status_code == 422
+
+    loan, _ = loans.update_next_installment(db, user, loan.id, loan.current_balance)
+    assert loan.installments[0].balance == 0
+
+
+def test_update_next_installment_requires_an_active_loan(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="0", term=1, first_due=add_months(date.today(), 1))
+    loans.cancel_loan(db, user, loan.id, None)
+
+    with pytest.raises(HTTPException) as exc:
+        loans.update_next_installment(db, user, loan.id, Decimal("1"))
+    assert exc.value.status_code == 400

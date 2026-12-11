@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Loan, LoanInstallment, LoanSchedule as LoanScheduleData } from "../../types/loans";
 import Dialog from "../ui/Dialog";
 import EmptyState from "../ui/EmptyState";
+import Field from "../ui/Field";
 import QueryState from "../ui/QueryState";
 import { SkeletonCard } from "../ui/Skeleton";
 import { formatDateNumeric, formatLoanAmount, formatMoneyArs, formatUvaNumber } from "./loanMath";
@@ -12,6 +13,9 @@ interface LoanScheduleProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  onEditNext?: (amount: number) => Promise<unknown>;
+  isEditNextPending?: boolean;
+  editNextError?: string | null;
 }
 
 /**
@@ -27,13 +31,19 @@ export default function LoanSchedule({
   isLoading,
   isError,
   onRetry,
+  onEditNext,
+  isEditNextPending = false,
+  editNextError = null,
 }: LoanScheduleProps) {
   const [showAll, setShowAll] = useState(false);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editAmount, setEditAmount] = useState(0);
 
   useEffect(() => {
     setShowAll(false);
     setSelectedNumber(null);
+    setEditOpen(false);
   }, [loan.id]);
 
   if (isLoading && !schedule) {
@@ -69,8 +79,14 @@ export default function LoanSchedule({
 
   const isUva = loan.unit === "UVA";
   const nextNumber = loan.paid_installments + 1;
-  const firstPending =
-    installments.find((installment) => installment.status !== "paid")?.number ?? nextNumber;
+  const pendingInstallments = installments
+    .filter((installment) => installment.status === "pending")
+    .sort((a, b) => a.number - b.number);
+  const nextPending = pendingInstallments[0];
+  const firstPending = nextPending?.number ?? nextNumber;
+  const editMax = loan.current_balance + (nextPending?.interest ?? 0);
+  const editInvalid =
+    nextPending != null && (editAmount <= nextPending.interest || editAmount > editMax + 0.01);
   const windowStart = Math.max(1, loan.paid_installments - 2);
   const windowEnd = loan.paid_installments + 13;
   const rows = showAll
@@ -154,6 +170,14 @@ export default function LoanSchedule({
                 referenceUva={referenceUva}
                 nextNumber={nextNumber}
                 onOpenDetail={() => setSelectedNumber(installment.number)}
+                onEdit={
+                  onEditNext && installment.number === nextPending?.number
+                    ? () => {
+                        setEditAmount(installment.amount);
+                        setEditOpen(true);
+                      }
+                    : undefined
+                }
               />
             ))}
           </tbody>
@@ -207,6 +231,87 @@ export default function LoanSchedule({
           </p>
         </div>
       )}
+
+      <Dialog
+        isOpen={editOpen && nextPending != null}
+        onClose={() => {
+          if (!isEditNextPending) setEditOpen(false);
+        }}
+        title={`Editar cuota ${nextPending?.number ?? ""}`}
+        description="Sólo se edita la próxima cuota; las siguientes se recalculan."
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setEditOpen(false)}
+              disabled={isEditNextPending}
+              className="gnome-btn-secondary text-sm disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!onEditNext) return;
+                void onEditNext(editAmount)
+                  .then(() => setEditOpen(false))
+                  .catch(() => {
+                    /* The page renders the request error inside this dialog. */
+                  });
+              }}
+              disabled={editInvalid || isEditNextPending || !onEditNext}
+              aria-busy={isEditNextPending || undefined}
+              className="gnome-btn-primary-strong text-sm disabled:opacity-50"
+            >
+              {isEditNextPending ? "Guardando…" : "Guardar cuota"}
+            </button>
+          </div>
+        }
+      >
+        {nextPending && (
+          <div className="space-y-3">
+            <Field
+              label={`Monto de la cuota (${loan.unit})`}
+              help={`Máximo: ${formatLoanAmount(loan, editMax)} · Interés: ${formatLoanAmount(
+                loan,
+                nextPending.interest,
+              )}.`}
+              error={
+                editInvalid
+                  ? `El monto debe ser mayor que el interés y no superar el saldo más el interés.`
+                  : undefined
+              }
+              required
+            >
+              <input
+                type="number"
+                min={0}
+                max={editMax}
+                step="0.01"
+                inputMode="decimal"
+                value={editAmount || ""}
+                onChange={(event) => setEditAmount(Math.max(0, Number(event.target.value) || 0))}
+                className="input text-right tabular-nums"
+              />
+            </Field>
+            <p className="text-xs text-[var(--text-secondary)]">
+              El interés de esta cuota no cambia. La diferencia se imputa a capital y las cuotas
+              siguientes se recalculan con las mismas fechas.
+            </p>
+            {pendingInstallments.length === 1 && (
+              <p className="text-xs text-[var(--text-tertiary)]">
+                Es la última cuota: el monto debe cancelar el saldo de capital pendiente.
+              </p>
+            )}
+            {editNextError && (
+              <p role="alert" className="text-xs text-[var(--color-danger-text)]">
+                {editNextError}
+              </p>
+            )}
+          </div>
+        )}
+      </Dialog>
 
       <Dialog
         isOpen={selectedInstallment != null}
@@ -291,6 +396,7 @@ function ScheduleRow({
   referenceUva,
   nextNumber,
   onOpenDetail,
+  onEdit,
 }: {
   installment: LoanInstallment;
   isUva: boolean;
@@ -298,6 +404,7 @@ function ScheduleRow({
   referenceUva: number | null;
   nextNumber: number;
   onOpenDetail: () => void;
+  onEdit?: () => void;
 }) {
   const paid = installment.status === "paid";
   const estimated =
@@ -348,14 +455,26 @@ function ScheduleRow({
         <StatusBadge paid={paid} next={isNext && !paid} />
       </td>
       <td className="whitespace-nowrap px-3 py-2 text-right">
-        <button
-          type="button"
-          onClick={onOpenDetail}
-          aria-label={`Ver detalle de la cuota ${installment.number}`}
-          className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
-        >
-          Ver detalle
-        </button>
+        <div className="flex items-center justify-end gap-2">
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={`Editar la cuota ${installment.number}`}
+              className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
+            >
+              Editar
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenDetail}
+            aria-label={`Ver detalle de la cuota ${installment.number}`}
+            className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
+          >
+            Ver detalle
+          </button>
+        </div>
       </td>
     </tr>
   );

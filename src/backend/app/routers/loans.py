@@ -14,6 +14,8 @@ from app.models import User
 from app.schemas.loans import (
     LoanCancelRequest,
     LoanCreate,
+    LoanInstallmentUpdateResponse,
+    LoanNextInstallmentUpdate,
     LoanPayRequest,
     LoanPrepaymentCreate,
     LoanPrepaymentItem,
@@ -166,6 +168,37 @@ def pay_installment(
         uva=uva,
         user_name=current_user.full_name or current_user.email,
     )
+
+
+@router.patch(
+    "/{loan_id}/installments/next",
+    response_model=LoanInstallmentUpdateResponse,
+    summary="Update the next pending installment",
+    description=(
+        "Only the next pending coupon can be edited. The interest stays as "
+        "scheduled, the amount difference is imputed to capital and the following "
+        "coupons are recalculated with the same dates and count."
+    ),
+)
+def update_next_installment(
+    loan_id: int,
+    payload: LoanNextInstallmentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan, installments = loans_service.update_next_installment(
+        db, current_user, loan_id, payload.amount
+    )
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return {
+        "loan": loans_service.loan_to_response(
+            db,
+            loan,
+            uva=uva,
+            user_name=current_user.full_name or current_user.email,
+        ),
+        "installments": installments,
+    }
 
 
 @router.get(

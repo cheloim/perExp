@@ -151,7 +151,7 @@ export interface LoanProjectionSeries {
 
 export interface LoanProjectionActual {
   history: LoanProjectionPoint[];
-  plan: LoanProjectionPoint[];
+  future: LoanProjectionPoint[];
   end_date: string | null;
   payment: number;
   total_interest: number;
@@ -181,6 +181,12 @@ export interface LoanProjection {
   snapshot: LoanProjectionSnapshotInfo;
   contractual: LoanProjectionSeries;
   actual: LoanProjectionActual;
+  plan: LoanProjectionSeries | null;
+}
+
+export interface LoanInstallmentUpdateResult {
+  loan: Loan;
+  installments: LoanInstallment[];
 }
 
 export interface LoanPrepaymentResult {

@@ -4822,9 +4822,10 @@ paths:
       description: |
         Returns the contractual schedule captured at the loan load date and the
         real line from registered payments and advances. The optional
-        monthly_extra adds a separate capital advance at every future due date
-        using the reduce-term rule; it is a simulation and never mutates the
-        loan. UVA loans keep every balance in UVAs.
+        monthly_extra adds a separate third line that applies a capital advance
+        at every future due date using the reduce-term rule; it is a simulation,
+        never changes the real line and never mutates the loan. UVA loans keep
+        every balance in UVAs.
       operationId: getLoanProjection
       parameters:
         - name: monthly_extra
@@ -4846,6 +4847,44 @@ paths:
           description: Authentication required
         '404':
           description: Loan not found or not visible to the user
+
+  /loans/{loan_id}/installments/next:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    patch:
+      tags: [loans]
+      summary: Edit the next pending installment
+      description: |
+        Only the next pending coupon can be edited. The interest stays as
+        scheduled, the difference is imputed to capital and the following
+        coupons are recalculated with the same dates and count. If the edited
+        coupon clears the balance, the remaining coupons are canceled.
+      operationId: updateNextLoanInstallment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanNextInstallmentUpdate'
+      responses:
+        '200':
+          description: Updated loan and schedule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanInstallmentUpdateResponse'
+        '400':
+          description: The loan is not active or has no pending installments
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not owned by the user
+        '422':
+          description: The amount does not fit the coupon interest or the remaining balance
 
   /loans/{loan_id}/installments/{number}/pay:
     parameters:
@@ -6550,7 +6589,7 @@ components:
       type: object
       required:
         - history
-        - plan
+        - future
         - end_date
         - payment
         - total_interest
@@ -6564,9 +6603,9 @@ components:
           description: Points from the load date to today.
           items:
             $ref: '#/components/schemas/LoanProjectionPoint'
-        plan:
+        future:
           type: array
-          description: Points from today forward, including the optional monthly extra.
+          description: Points from today forward using the current schedule, without the optional monthly plan.
           items:
             $ref: '#/components/schemas/LoanProjectionPoint'
         end_date:
@@ -6619,6 +6658,7 @@ components:
         - snapshot
         - contractual
         - actual
+        - plan
       properties:
         loan_id:
           type: integer
@@ -6641,6 +6681,32 @@ components:
           $ref: '#/components/schemas/LoanProjectionSeries'
         actual:
           $ref: '#/components/schemas/LoanProjectionActual'
+        plan:
+          allOf:
+            - $ref: '#/components/schemas/LoanProjectionSeries'
+          nullable: true
+          description: Optional third line when monthly_extra is greater than zero.
+
+    LoanNextInstallmentUpdate:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: Total amount of the next coupon in the loan unit.
+
+    LoanInstallmentUpdateResponse:
+      type: object
+      required: [loan, installments]
+      properties:
+        loan:
+          $ref: '#/components/schemas/LoanResponse'
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanInstallmentResponse'
 
     LoanInstallmentPayRequest:
       type: object

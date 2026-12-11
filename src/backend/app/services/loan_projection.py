@@ -53,7 +53,9 @@ def _collapse_points(points: list[dict]) -> list[dict]:
 
 def _contractual_series(payload: dict, today: date) -> dict:
     rows = loan_schedules.payload_rows(payload)
-    as_of = loan_schedules.payload_as_of(payload)
+    # ``created_at`` is UTC while business dates are local; near midnight a
+    # snapshot can carry tomorrow's date. Never start a line in the future.
+    as_of = min(loan_schedules.payload_as_of(payload), today)
     start_balance = _dec(payload["balance"])
     points = [_point(as_of, start_balance, int(payload["paid_installments"]))]
     for row in rows:
@@ -79,7 +81,7 @@ def _contractual_series(payload: dict, today: date) -> dict:
 def _actual_history(
     loan: Loan, payload: dict, today: date
 ) -> tuple[list[dict], Decimal, str | None]:
-    as_of = loan_schedules.payload_as_of(payload)
+    as_of = min(loan_schedules.payload_as_of(payload), today)
     balance = _dec(payload["balance"])
     events: list[tuple[date, int, int, str, Decimal, Decimal]] = []
 
@@ -221,9 +223,23 @@ def get_projection(
     payload = snapshot.payload
     contractual = _contractual_series(payload, today)
     history, history_interest, actual_warning = _actual_history(loan, payload, today)
-    plan, plan_interest, remaining, end_date, payment, final_amount = _plan_series(
-        loan, monthly_extra, today
+    future, future_interest, remaining, end_date, payment, final_amount = _plan_series(
+        loan, ZERO, today
     )
+    plan = None
+    if monthly_extra > 0:
+        plan_points, plan_interest, plan_remaining, plan_end, plan_payment, plan_final = (
+            _plan_series(loan, monthly_extra, today)
+        )
+        plan = {
+            "points": plan_points,
+            "end_date": plan_end,
+            "payment": plan_payment,
+            "total_interest": float(_money(history_interest + plan_interest)),
+            "remaining_interest": float(plan_interest),
+            "remaining_installments": plan_remaining,
+            "final_installment_amount": plan_final,
+        }
     uva = get_cached_uva_rate(db) if loan.unit == "UVA" else None
 
     return {
@@ -242,13 +258,14 @@ def get_projection(
         "contractual": contractual,
         "actual": {
             "history": history,
-            "plan": plan,
+            "future": future,
             "end_date": end_date,
             "payment": payment,
-            "total_interest": float(_money(history_interest + plan_interest)),
-            "remaining_interest": float(plan_interest),
+            "total_interest": float(_money(history_interest + future_interest)),
+            "remaining_interest": float(future_interest),
             "remaining_installments": remaining,
             "final_installment_amount": final_amount,
             "warning": actual_warning,
         },
+        "plan": plan,
     }

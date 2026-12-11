@@ -68,6 +68,7 @@ def test_endpoints_require_authentication(db):
 
     assert client.get("/loans").status_code == 401
     assert client.get("/loans/1/projection").status_code == 401
+    assert client.patch("/loans/1/installments/next", json={"amount": "1000"}).status_code == 401
     assert client.get("/uva/rate").status_code == 401
 
 
@@ -305,6 +306,12 @@ def test_foreign_loan_is_hidden_and_mutations_return_404(db):
     assert other_client.get(f"/loans/{loan_id}").status_code == 404
     assert other_client.get(f"/loans/{loan_id}/schedule").status_code == 404
     assert other_client.get(f"/loans/{loan_id}/projection").status_code == 404
+    assert (
+        other_client.patch(
+            f"/loans/{loan_id}/installments/next", json={"amount": "1000"}
+        ).status_code
+        == 404
+    )
     assert other_client.get(f"/loans/{loan_id}/prepayments").status_code == 404
     assert (
         other_client.post(
@@ -358,6 +365,12 @@ def test_accepted_group_member_can_read_but_not_write(db):
     assert member_client.get(f"/loans/{loan_id}/schedule").status_code == 200
     assert member_client.get(f"/loans/{loan_id}/projection").status_code == 200
     assert member_client.get(f"/loans/{loan_id}/prepayments").status_code == 200
+    assert (
+        member_client.patch(
+            f"/loans/{loan_id}/installments/next", json={"amount": "1000"}
+        ).status_code
+        == 404
+    )
     assert (
         member_client.post(
             f"/loans/{loan_id}/prepayments/preview",
@@ -472,7 +485,7 @@ def test_projection_endpoint_returns_contractual_and_actual_series(db, test_user
     assert body["snapshot"]["confidence"] == "exact"
     assert body["contractual"]["points"]
     assert body["actual"]["history"]
-    assert body["actual"]["plan"]
+    assert body["actual"]["future"]
     assert body["contractual"]["end_date"] == body["actual"]["end_date"]
 
     payment = body["contractual"]["payment"]
@@ -480,9 +493,10 @@ def test_projection_endpoint_returns_contractual_and_actual_series(db, test_user
     assert planned.status_code == 200, planned.text
     planned_body = planned.json()
     assert planned_body["monthly_extra"] == pytest.approx(payment)
-    assert planned_body["actual"]["end_date"] < body["contractual"]["end_date"]
+    assert planned_body["actual"]["end_date"] == body["contractual"]["end_date"]
+    assert planned_body["plan"]["end_date"] < body["contractual"]["end_date"]
     assert (
-        planned_body["actual"]["remaining_installments"]
+        planned_body["plan"]["remaining_installments"]
         < body["contractual"]["remaining_installments"]
     )
 
@@ -524,3 +538,38 @@ def test_prepayments_default_to_reduce_term_and_report_the_new_term(db, test_use
     assert body["loan"]["term_total"] < 36
     assert body["loan"]["contract_term_total"] == 36
     assert body["loan"]["current_balance"] == pytest.approx(700000.0)
+
+
+def test_update_next_installment_recalculates_following_coupons(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(
+        client.post(
+            "/loans",
+            json=_payload(
+                principal="1000000",
+                term_total=12,
+                first_due_date=str(add_months(date.today(), 1)),
+                tna="36",
+                tea=str(expected_tea(Decimal("36"))),
+            ),
+        )
+    )
+    schedule = client.get(f"/loans/{loan_id}/schedule").json()["installments"]
+    first = schedule[0]
+    second_before = schedule[1]
+    new_amount = first["amount"] + 50_000
+
+    response = client.patch(f"/loans/{loan_id}/installments/next", json={"amount": str(new_amount)})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["loan"]["current_balance"] == pytest.approx(first["balance"] + first["capital"])
+    assert body["loan"]["term_total"] == 12
+    assert body["installments"][0]["amount"] == pytest.approx(new_amount)
+    assert body["installments"][0]["interest"] == pytest.approx(first["interest"])
+    assert body["installments"][1]["amount"] != pytest.approx(second_before["amount"])
+
+    rejected = client.patch(
+        f"/loans/{loan_id}/installments/next", json={"amount": str(first["interest"])}
+    )
+    assert rejected.status_code == 422

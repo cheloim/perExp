@@ -49,4 +49,6 @@ export interface LoanProjectionResponse {
   snapshot: LoanProjectionSnapshotInfo;
   contractual: LoanProjectionSeries;
   actual: LoanProjectionActual;
+  /** Optional third line when monthly_extra is greater than zero. */
+  plan: LoanProjectionSeries | null;
 }

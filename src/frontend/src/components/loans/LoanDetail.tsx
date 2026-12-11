@@ -4,7 +4,7 @@ import type { Loan, LoanPrepaymentCreate, LoanSchedule } from "../../types/loans
 import { getLoanPrepayments } from "../../api/loans";
 import { ConfirmDialog } from "../ConfirmDialog";
 import SymbolicIcon from "../SymbolicIcon";
-import LoanPrepayment from "./LoanPrepayment";
+import LoanPrepaymentModal from "./LoanPrepaymentModal";
 import LoanPrepaymentsTab from "./LoanPrepaymentsTab";
 import LoanProjection from "./LoanProjection";
 import LoanScheduleView from "./LoanSchedule";
@@ -18,13 +18,12 @@ import {
   typeLabel,
 } from "./loanMath";
 
-type TabKey = "schedule" | "projection" | "prepay" | "prepayments" | "data";
+type TabKey = "schedule" | "projection" | "prepayments" | "data";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "schedule", label: "Cronograma" },
   { key: "projection", label: "Proyección" },
-  { key: "prepay", label: "Adelanto de capital" },
-  { key: "prepayments", label: "Adelantos" },
+  { key: "prepayments", label: "Adelantos de capital" },
   { key: "data", label: "Datos del crédito" },
 ];
 
@@ -40,6 +39,9 @@ interface LoanDetailProps {
   onConfirmPrepayment: (data: LoanPrepaymentCreate) => Promise<unknown>;
   isPrepayPending: boolean;
   prepayError?: string | null;
+  onEditNextInstallment: (amount: number) => Promise<unknown>;
+  isEditNextPending: boolean;
+  editNextError?: string | null;
   onCancel: () => Promise<unknown>;
   isCancelPending: boolean;
   cancelError?: string | null;
@@ -60,12 +62,16 @@ export default function LoanDetail({
   onConfirmPrepayment,
   isPrepayPending,
   prepayError = null,
+  onEditNextInstallment,
+  isEditNextPending,
+  editNextError = null,
   onCancel,
   isCancelPending,
   cancelError = null,
 }: LoanDetailProps) {
   const [tab, setTab] = useState<TabKey>("schedule");
   const [payOpen, setPayOpen] = useState(false);
+  const [prepayOpen, setPrepayOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const prepaymentsQuery = useQuery({
@@ -76,14 +82,20 @@ export default function LoanDetail({
   useEffect(() => {
     setTab("schedule");
     setPayOpen(false);
+    setPrepayOpen(false);
     setCancelOpen(false);
   }, [loan.id]);
 
   const active = loan.status === "active";
-  const nextInstallment = useMemo(
-    () => schedule?.installments.find((installment) => installment.status === "pending"),
+  const pendingInstallments = useMemo(
+    () =>
+      (schedule?.installments ?? [])
+        .filter((installment) => installment.status === "pending")
+        .sort((a, b) => a.number - b.number),
     [schedule],
   );
+  const nextInstallment = pendingInstallments[0];
+  const followingInstallment = pendingInstallments[1];
   const nextNumber = nextInstallment?.number ?? loan.paid_installments + 1;
   const currentNumber = loan.term_total > 0 ? Math.min(nextNumber, loan.term_total) : nextNumber;
   const paidPct =
@@ -171,12 +183,12 @@ export default function LoanDetail({
             </button>
             <button
               type="button"
-              onClick={() => selectTab("prepay")}
+              onClick={() => setPrepayOpen(true)}
               disabled={!active}
               className={`gnome-btn-primary-strong text-sm disabled:opacity-50 ${FOCUS_RING}`}
             >
               <SymbolicIcon name="arrow-up-right" size={14} />
-              Adelanto de capital
+              Nuevo adelanto
             </button>
           </div>
         </div>
@@ -301,26 +313,12 @@ export default function LoanDetail({
             isLoading={isScheduleLoading}
             isError={isScheduleError}
             onRetry={onRetrySchedule}
+            onEditNext={onEditNextInstallment}
+            isEditNextPending={isEditNextPending}
+            editNextError={editNextError}
           />
         )}
         {tab === "projection" && <LoanProjection loan={loan} />}
-        {tab === "prepay" && (
-          <>
-            {prepayError && (
-              <p role="alert" className="mb-3 text-sm text-[var(--color-danger-text)]">
-                {prepayError}
-              </p>
-            )}
-            <LoanPrepayment
-              loan={loan}
-              futureInterest={futureInterest}
-              nextInstallment={nextInstallment}
-              onConfirm={onConfirmPrepayment}
-              isPending={isPrepayPending}
-              onBack={() => selectTab("schedule")}
-            />
-          </>
-        )}
         {tab === "prepayments" && (
           <LoanPrepaymentsTab
             loan={loan}
@@ -328,7 +326,8 @@ export default function LoanDetail({
             isLoading={prepaymentsQuery.isLoading}
             isError={prepaymentsQuery.isError}
             onRetry={() => void prepaymentsQuery.refetch()}
-            onRegister={() => selectTab("prepay")}
+            onRegister={() => setPrepayOpen(true)}
+            canRegister={active}
           />
         )}
         {tab === "data" && (
@@ -377,6 +376,18 @@ export default function LoanDetail({
               /* The page renders the error above. */
             });
         }}
+      />
+
+      <LoanPrepaymentModal
+        isOpen={prepayOpen}
+        onClose={() => setPrepayOpen(false)}
+        loan={loan}
+        futureInterest={futureInterest}
+        nextInstallment={nextInstallment}
+        followingInstallment={followingInstallment}
+        onConfirm={onConfirmPrepayment}
+        isPending={isPrepayPending}
+        error={prepayError}
       />
     </section>
   );

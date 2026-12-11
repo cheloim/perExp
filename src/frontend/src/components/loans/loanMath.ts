@@ -127,6 +127,10 @@ export interface PrepaymentSimulation {
   newEndDate: string;
   termReduction: number;
   finalAmount: number;
+  affectedNumber: number | null;
+  affectedDate: string;
+  affectedCurrentInterest: number;
+  affectedNewInterest: number;
 }
 
 interface RemainingCoupon {
@@ -204,9 +208,13 @@ export function simulatePrepayment(
   >,
   amountInLoanUnit: number,
   prepaymentDate: string,
-  nextInstallment?: Pick<LoanInstallment, "amount" | "interest" | "capital" | "due_date">,
+  nextInstallment?: Pick<
+    LoanInstallment,
+    "number" | "amount" | "interest" | "capital" | "due_date"
+  >,
   futureInterest?: number,
   strategy: LoanPrepaymentStrategy = "reduce_term",
+  followingInstallment?: Pick<LoanInstallment, "number" | "interest" | "due_date">,
 ): PrepaymentSimulation {
   const currentBalance = loan.current_balance;
   const newBalance = roundMoney(Math.max(0, currentBalance - amountInLoanUnit));
@@ -246,6 +254,10 @@ export function simulatePrepayment(
       newEndDate: nextDueDate,
       termReduction: 0,
       finalAmount: 0,
+      affectedNumber: nextInstallment?.number ?? null,
+      affectedDate: nextDueDate,
+      affectedCurrentInterest: currentInterest,
+      affectedNewInterest: 0,
     };
   }
 
@@ -277,6 +289,11 @@ export function simulatePrepayment(
     const newTotalInterest = roundMoney(
       (onOrAfterDueDate ? currentInterest : newInterest) + newFutureInterest,
     );
+    const affectedFollowing = onOrAfterDueDate ? followingInstallment : undefined;
+    const affectedCurrentInterest = affectedFollowing?.interest ?? currentInterest;
+    const affectedNewInterest = affectedFollowing
+      ? roundMoney(Math.max(0, newBalance - currentCapital) * monthlyRate)
+      : newInterest;
 
     return {
       strategy,
@@ -298,6 +315,10 @@ export function simulatePrepayment(
       newEndDate: addMonths(nextDueDate, Math.max(0, remaining - 1)),
       termReduction: 0,
       finalAmount: newAmount,
+      affectedNumber: affectedFollowing?.number ?? nextInstallment?.number ?? null,
+      affectedDate: affectedFollowing?.due_date ?? nextDueDate,
+      affectedCurrentInterest,
+      affectedNewInterest,
     };
   }
 
@@ -362,6 +383,15 @@ export function simulatePrepayment(
   const futureInterestTotal = futureRows.reduce((total, row) => total + row.interest, 0);
   const newTotalInterest = roundMoney(newInterest + futureInterestTotal);
   const finalAmount = futureRows.length > 0 ? futureRows[futureRows.length - 1].amount : newAmount;
+  const affectedFollowing = onOrAfterDueDate ? followingInstallment : undefined;
+  const affectedCurrentInterest = affectedFollowing?.interest ?? currentInterest;
+  const affectedNewInterest = affectedFollowing
+    ? futureRows.length > 0
+      ? futureRows[0].interest
+      : balanceAfterNext <= 0.01
+        ? 0
+        : roundMoney(balanceAfterNext * monthlyRate)
+    : newInterest;
 
   return {
     strategy,
@@ -383,6 +413,10 @@ export function simulatePrepayment(
     newEndDate,
     termReduction: Math.max(0, remaining - newRemainingInstallments),
     finalAmount,
+    affectedNumber: affectedFollowing?.number ?? nextInstallment?.number ?? null,
+    affectedDate: affectedFollowing?.due_date ?? nextDueDate,
+    affectedCurrentInterest,
+    affectedNewInterest,
   };
 }
 
