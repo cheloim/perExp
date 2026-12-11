@@ -1,32 +1,22 @@
-import { useEffect, useId, useMemo, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useEffect, useId, useState } from "react";
+import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type {
   Loan,
-  LoanPrepaymentCreate,
-  LoanPrepaymentPreview,
-  LoanSchedule,
+  LoanProjection as LoanProjectionData,
+  LoanProjectionPoint,
 } from "../../types/loans";
-import { loanErrorMessage, previewPrepayment } from "../../api/loans";
-import DateInput from "../ui/DateInput";
-import Field from "../ui/Field";
+import { getLoanProjection, loanErrorMessage } from "../../api/loans";
 import {
   formatDateNumeric,
   formatDateShort,
   formatLoanAmount,
   formatMoneyArs,
-  formatUva,
   localTodayISO,
 } from "./loanMath";
 
 interface LoanProjectionProps {
   loan: Loan;
-  schedule?: LoanSchedule;
-}
-
-interface DatePoint {
-  date: string;
-  balance: number;
-  installment?: number;
 }
 
 const CHART_WIDTH = 860;
@@ -37,264 +27,195 @@ const CHART_TOP = 24;
 const CHART_BOTTOM = 44;
 
 /**
- * Real-flow projection with an optional single capital advance.
+ * Contractual vs real/planned balance.
  *
- * The baseline comes from the stored schedule available from the loan load
- * date. The scenario is calculated by the backend preview endpoint with the
- * same rule B and date proration as a real advance; it never persists anything.
+ * The contractual line comes from the snapshot captured at the loan load date.
+ * The solid real line replays registered payments and advances; the dashed
+ * plan line adds a separate extra capital advance at every future due date.
+ * The query never persists the plan.
  */
-export default function LoanProjection({ loan, schedule }: LoanProjectionProps) {
-  const today = localTodayISO();
-  const [amount, setAmount] = useState(0);
-  const [unit, setUnit] = useState<Loan["unit"]>(loan.unit);
-  const [date, setDate] = useState(today);
-  const [scenario, setScenario] = useState<LoanPrepaymentPreview | null>(null);
+export default function LoanProjection({ loan }: LoanProjectionProps) {
+  const [draftExtra, setDraftExtra] = useState(0);
+  const [appliedExtra, setAppliedExtra] = useState(0);
   const titleId = useId().replace(/:/g, "");
   const descId = useId().replace(/:/g, "");
 
-  const previewMutation = useMutation({
-    mutationFn: (data: LoanPrepaymentCreate) => previewPrepayment(loan.id, data),
-    onSuccess: (data) => setScenario(data),
-  });
-
   useEffect(() => {
-    setAmount(0);
-    setUnit(loan.unit);
-    setDate(today);
-    setScenario(null);
-    previewMutation.reset();
-  }, [loan.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    setDraftExtra(0);
+    setAppliedExtra(0);
+  }, [loan.id]);
 
-  const pending = useMemo(
-    () =>
-      (schedule?.installments ?? [])
-        .filter((installment) => installment.status === "pending")
-        .sort((a, b) => a.number - b.number),
-    [schedule],
-  );
-  const startDate = (loan.created_at ?? "").slice(0, 10) || loan.next_due_date;
-  const baselinePoints = useMemo<DatePoint[]>(() => {
-    if (pending.length === 0) return [];
-    const points: DatePoint[] = [
-      { date: startDate, balance: loan.current_balance, installment: loan.paid_installments },
-    ];
-    for (const installment of pending) {
-      if (installment.due_date >= startDate) {
-        points.push({
-          date: installment.due_date,
-          balance: installment.balance,
-          installment: installment.number,
-        });
-      }
-    }
-    return points;
-  }, [loan.current_balance, loan.paid_installments, pending, startDate]);
+  const projectionQuery = useQuery({
+    queryKey: ["loan-projection", loan.id, appliedExtra],
+    queryFn: () => getLoanProjection(loan.id, appliedExtra),
+  });
+  const projection = projectionQuery.data;
 
-  const scenarioPending = useMemo(
-    () =>
-      (scenario?.installments ?? [])
-        .filter((installment) => installment.status === "pending")
-        .sort((a, b) => a.number - b.number),
-    [scenario],
-  );
-  const scenarioPoints = useMemo<DatePoint[]>(() => {
-    if (!scenario) return [];
-    const advanceDate = scenario.date < startDate ? startDate : scenario.date;
-    const points: DatePoint[] = [
-      { date: startDate, balance: loan.current_balance, installment: loan.paid_installments },
-      { date: advanceDate, balance: scenario.new_balance },
-    ];
-    for (const installment of scenarioPending) {
-      if (installment.due_date >= startDate) {
-        points.push({
-          date: installment.due_date,
-          balance: installment.balance,
-          installment: installment.number,
-        });
-      }
-    }
-    return points;
-  }, [loan.current_balance, loan.paid_installments, scenario, scenarioPending, startDate]);
-
-  const baselineInterest = pending.reduce((sum, installment) => sum + installment.interest, 0);
-  const scenarioInterest = scenarioPending.reduce(
-    (sum, installment) => sum + installment.interest,
-    0,
-  );
-  const baselinePayment = pending[0]?.amount ?? loan.payment;
-  const scenarioPayment = scenarioPending[0]?.amount ?? 0;
-  const savings = scenario ? Math.max(0, baselineInterest - scenarioInterest) : 0;
-  const baselineEnd = pending[pending.length - 1]?.due_date ?? startDate;
-  const scenarioEnd = scenario
-    ? (scenarioPending[scenarioPending.length - 1]?.due_date ?? scenario.date)
-    : baselineEnd;
-  const uvaValue = loan.uva_value;
-  const maxAmount = useMemo(() => {
-    if (unit === loan.unit) return loan.current_balance;
-    if (unit === "ARS") {
-      return loan.current_balance_ars ?? loan.current_balance * (loan.uva_value ?? 1);
-    }
-    return loan.current_balance;
-  }, [loan, unit]);
-  const invalidAmount =
-    amount <= 0 ||
-    amount > maxAmount + 0.01 ||
-    (uvaValue == null && unit === "ARS" && loan.unit === "UVA");
-  const canCalculate =
-    Boolean(schedule) &&
-    pending.length > 0 &&
-    !invalidAmount &&
-    Boolean(date) &&
-    !previewMutation.isPending;
-
-  const resetScenario = () => {
-    setScenario(null);
-    previewMutation.reset();
+  const applyPlan = () => {
+    setAppliedExtra(Math.max(0, draftExtra));
+  };
+  const clearPlan = () => {
+    setDraftExtra(0);
+    setAppliedExtra(0);
   };
 
-  const changeUnit = (next: Loan["unit"]) => {
-    if (next === unit) return;
-    setUnit(next);
-    setAmount(0);
-    resetScenario();
-  };
-
-  if (!schedule || pending.length === 0 || baselinePoints.length === 0) {
+  if (projectionQuery.isLoading && !projection) {
     return (
-      <div className="card p-5">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-          Flujo normal vs adelanto de capital
-        </h3>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          Necesitamos el cronograma real del crédito para proyectar. Cuando esté disponible, vas a
-          poder comparar el flujo normal con un adelanto puntual.
-        </p>
-      </div>
+      <ProjectionShell>
+        <p className="text-sm text-[var(--text-secondary)]">Cargando la proyección…</p>
+      </ProjectionShell>
     );
   }
 
-  const scenarioChartDate = scenario
-    ? scenario.date < startDate
-      ? startDate
-      : scenario.date
-    : undefined;
-  const chart = buildChart(loan, baselinePoints, scenarioPoints, scenarioChartDate);
+  if (projectionQuery.isError && !projection) {
+    return (
+      <ProjectionShell>
+        <p role="alert" className="text-sm text-[var(--color-danger-text)]">
+          {loanErrorMessage(projectionQuery.error, "No pudimos calcular la proyección.")}
+        </p>
+        <button
+          type="button"
+          onClick={() => void projectionQuery.refetch()}
+          className="gnome-btn-secondary mt-3 text-sm"
+        >
+          Reintentar
+        </button>
+      </ProjectionShell>
+    );
+  }
+
+  if (!projection) {
+    return (
+      <ProjectionShell>
+        <p className="text-sm text-[var(--text-secondary)]">
+          No hay una proyección disponible para este crédito.
+        </p>
+      </ProjectionShell>
+    );
+  }
+
+  const chart = buildChart(projection);
+  const installmentsSaved = Math.max(
+    0,
+    projection.contractual.remaining_installments - projection.actual.remaining_installments,
+  );
+  const interestSaved = Math.max(
+    0,
+    projection.contractual.remaining_interest - projection.actual.remaining_interest,
+  );
+  const isUva = loan.unit === "UVA";
+  const planActive = appliedExtra > 0;
 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Flujo normal vs adelanto de capital
-          </h3>
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Contractual vs. real</h3>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            La línea base usa el cronograma real desde la fecha de carga (
-            {formatDateNumeric(startDate)}). El escenario calcula un adelanto puntual con la misma
-            lógica del backend, sin modificar el crédito.
+            La línea contractual es el plan original desde la fecha de carga (
+            {formatDateNumeric(projection.snapshot.as_of)}). La línea real usa tus pagos y
+            adelantos; el plan mensual suma un adelanto extra desde la próxima cuota, sin modificar
+            el crédito.
           </p>
         </div>
-        <div className="w-full max-w-md space-y-3">
-          {loan.unit === "UVA" && (
-            <div
-              role="group"
-              aria-label="Unidad del adelanto"
-              className="inline-flex rounded-lg border border-[var(--border-color)] bg-[var(--color-base-alt)] p-0.5"
+
+        <div className="w-full max-w-md space-y-3 rounded-xl border border-[var(--border-color)] p-3">
+          <div>
+            <label
+              htmlFor="loan-projection-extra"
+              className="mb-1 block text-sm font-medium text-[var(--text-primary)]"
             >
-              {(["ARS", "UVA"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={unit === option}
-                  onClick={() => changeUnit(option)}
-                  className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                    unit === option
-                      ? "bg-[var(--color-surface)] text-[var(--text-primary)] shadow-sm"
-                      : "text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field
-              label={`Monto del adelanto (${unit})`}
-              help={`Máximo disponible: ${formatScenarioAmount(unit, maxAmount)}.`}
-            >
+              Adelanto mensual extra ({loan.unit})
+            </label>
+            <div className="flex items-center gap-2">
               <input
+                id="loan-projection-extra"
                 type="number"
                 min={0}
-                max={maxAmount}
-                step={unit === "UVA" ? 1 : 10_000}
+                step={isUva ? 1 : 10_000}
                 inputMode="decimal"
-                value={amount || ""}
-                onChange={(event) => {
-                  setAmount(Math.max(0, Number(event.target.value) || 0));
-                  resetScenario();
-                }}
-                className="input text-right tabular-nums"
+                value={draftExtra || ""}
                 placeholder="0"
+                onChange={(event) => setDraftExtra(Math.max(0, Number(event.target.value) || 0))}
+                className="input text-right tabular-nums"
               />
-            </Field>
-            <Field label="Fecha del adelanto" help="Formato dd/mm/yyyy.">
-              <DateInput
-                value={date}
-                onChange={(value) => {
-                  setDate(value);
-                  resetScenario();
-                }}
-              />
-            </Field>
+              <button
+                type="button"
+                onClick={() => setDraftExtra(Math.round(loan.payment * 100) / 100)}
+                className="shrink-0 text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
+              >
+                Igual a la cuota
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-[var(--text-tertiary)]">
+              Se aplica después de cada cuota y se imputa a capital. Es una simulación: no registra
+              adelantos.
+            </p>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-[var(--text-tertiary)]">
-              {scenario
-                ? `Escenario para ${formatScenarioAmount(unit, scenario.amount)} el ${formatDateNumeric(
-                    scenario.date,
-                  )}.`
-                : "Ingresá un monto y una fecha para comparar."}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-[var(--text-secondary)]">
+              {planActive
+                ? `Plan: ${formatLoanAmount(loan, appliedExtra)} extra por cuota.`
+                : "Sin adelanto mensual: la línea real sigue el cronograma actual."}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                previewMutation.mutate({
-                  amount,
-                  unit,
-                  date,
-                  strategy: "reduce_installment",
-                });
-              }}
-              disabled={!canCalculate}
-              aria-busy={previewMutation.isPending || undefined}
-              className="gnome-btn-primary-strong shrink-0 text-sm disabled:opacity-50"
-            >
-              {previewMutation.isPending ? "Calculando…" : "Calcular escenario"}
-            </button>
+            <div className="flex items-center gap-2">
+              {planActive && (
+                <button
+                  type="button"
+                  onClick={clearPlan}
+                  className="text-xs font-medium text-[var(--text-secondary)] hover:underline"
+                >
+                  Quitar plan
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={applyPlan}
+                disabled={draftExtra === appliedExtra}
+                className="gnome-btn-primary-strong text-sm disabled:opacity-50"
+              >
+                Aplicar plan
+              </button>
+            </div>
           </div>
-          {invalidAmount && amount > 0 && (
-            <p role="alert" className="text-xs text-[var(--color-danger-text)]">
-              El monto no puede superar el saldo disponible.
-            </p>
-          )}
-          {previewMutation.error && (
-            <p role="alert" className="text-xs text-[var(--color-danger-text)]">
-              {loanErrorMessage(previewMutation.error, "No pudimos calcular el escenario.")}
-            </p>
-          )}
         </div>
       </div>
 
+      {projection.snapshot.confidence === "fallback" && (
+        <div
+          role="status"
+          className="mb-3 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning)]/10 px-3 py-2 text-xs text-[var(--text-secondary)]"
+        >
+          {projection.snapshot.warning ??
+            "La línea contractual arranca en la fecha de migración porque no pudimos reconstruir el historial anterior."}
+        </div>
+      )}
+      {projection.actual.warning && (
+        <div
+          role="status"
+          className="mb-3 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning)]/10 px-3 py-2 text-xs text-[var(--text-secondary)]"
+        >
+          {projection.actual.warning}
+        </div>
+      )}
+
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)]">
-        <span className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className="h-0.5 w-5 bg-[var(--text-tertiary)]" />
-          Flujo normal
-        </span>
-        {scenario && (
-          <span className="inline-flex items-center gap-2">
-            <span aria-hidden="true" className="h-0.5 w-5 bg-[var(--color-primary-strong)]" />
-            Escenario con adelanto
+        <LegendLine className="bg-[var(--text-tertiary)]" label="Contractual" />
+        <LegendLine className="bg-[var(--color-primary-strong)]" label="Real" />
+        {projection.actual.plan.length > 1 && (
+          <LegendLine
+            className="bg-[var(--color-primary-strong)]"
+            label={planActive ? "Plan mensual" : "Proyección"}
+            dashed
+          />
+        )}
+        {projection.snapshot.confidence === "reconstructed" && (
+          <span className="text-[var(--text-tertiary)]">
+            Contractual reconstruido desde la carga
           </span>
+        )}
+        {projection.snapshot.confidence === "exact" && (
+          <span className="text-[var(--text-tertiary)]">Contractual guardado al cargar</span>
         )}
       </div>
 
@@ -307,13 +228,20 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
         >
           <title id={titleId}>Evolución del saldo del crédito</title>
           <desc id={descId}>
-            Flujo normal desde la carga del crédito hasta la cuota {loan.term_total}.
-            {scenario
-              ? ` Escenario con un adelanto de ${formatScenarioAmount(unit, scenario.amount)} el ${formatDateNumeric(
-                  scenario.date,
-                )}.`
-              : " Todavía no hay un escenario de adelanto."}
+            Línea contractual desde {formatDateNumeric(projection.snapshot.as_of)} hasta{" "}
+            {projection.contractual.end_date
+              ? formatDateNumeric(projection.contractual.end_date)
+              : "sin fecha"}
+            . Línea real y plan hasta{" "}
+            {projection.actual.end_date
+              ? formatDateNumeric(projection.actual.end_date)
+              : "sin fecha"}
+            .
+            {planActive
+              ? ` Plan con ${formatLoanAmount(loan, appliedExtra)} extra por cuota.`
+              : " Sin adelanto mensual."}
           </desc>
+
           <text
             x={14}
             y={CHART_TOP + chart.plotHeight / 2}
@@ -356,19 +284,63 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
             </g>
           ))}
 
+          {chart.todayX != null && (
+            <g>
+              <line
+                x1={chart.todayX}
+                y1={CHART_TOP}
+                x2={chart.todayX}
+                y2={CHART_TOP + chart.plotHeight}
+                stroke="var(--border-color)"
+                strokeWidth={1}
+                strokeDasharray="3 4"
+              />
+              <text
+                x={chart.todayX + 4}
+                y={CHART_TOP + 10}
+                fontSize={9}
+                fill="var(--text-tertiary)"
+              >
+                Hoy
+              </text>
+              <circle
+                cx={chart.todayX}
+                cy={chart.todayY}
+                r={3}
+                fill="var(--color-primary-strong)"
+              />
+            </g>
+          )}
+
           <path
-            d={chart.baselinePath}
+            data-series="contractual"
+            d={chart.contractualPath}
             fill="none"
             stroke="var(--text-tertiary)"
-            strokeWidth={2}
-            opacity={0.8}
+            strokeWidth={3.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            opacity={0.55}
           />
-          {chart.scenarioPath && (
+          <path
+            data-series="actual-history"
+            d={chart.historyPath}
+            fill="none"
+            stroke="var(--color-primary-strong)"
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {chart.planPath && (
             <path
-              d={chart.scenarioPath}
+              data-series="actual-plan"
+              d={chart.planPath}
               fill="none"
               stroke="var(--color-primary-strong)"
               strokeWidth={2.5}
+              strokeDasharray="7 5"
+              strokeLinejoin="round"
+              strokeLinecap="round"
             />
           )}
 
@@ -392,94 +364,88 @@ export default function LoanProjection({ loan, schedule }: LoanProjectionProps) 
               </text>
             </g>
           ))}
-
-          {chart.advanceX != null && (
-            <>
-              <line
-                x1={chart.advanceX}
-                y1={CHART_TOP}
-                x2={chart.advanceX}
-                y2={CHART_TOP + chart.plotHeight}
-                stroke="var(--color-warning)"
-                strokeWidth={1.5}
-                strokeDasharray="4 4"
-                opacity={0.8}
-              />
-              <text
-                x={chart.advanceX + chart.advanceLabelOffset}
-                y={CHART_TOP + 14}
-                textAnchor={chart.advanceLabelAnchor}
-                fontSize={10}
-                fontWeight={700}
-                fill="var(--color-warning-text)"
-              >
-                Adelanto
-              </text>
-            </>
-          )}
         </svg>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Próxima cuota"
-          value={formatLoanAmount(loan, baselinePayment)}
+          label="Cuota actual"
+          value={formatLoanAmount(loan, projection.actual.payment || loan.payment)}
           detail={
-            scenario
-              ? `Nueva: ${formatLoanAmount(loan, scenarioPayment)}`
-              : "Flujo normal del cronograma"
+            planActive
+              ? `Plan: +${formatLoanAmount(loan, appliedExtra)}`
+              : isUva
+                ? "Cuota en UVAs"
+                : "Cuota fija en pesos"
           }
         />
         <StatCard
-          label="Ahorro de intereses"
-          value={scenario ? formatLoanAmount(loan, savings) : "—"}
+          label="Fin contractual"
+          value={
+            projection.contractual.end_date ? formatDateShort(projection.contractual.end_date) : "—"
+          }
+          detail="Cronograma original"
+        />
+        <StatCard
+          label="Fin real/plan"
+          value={projection.actual.end_date ? formatDateShort(projection.actual.end_date) : "—"}
           detail={
-            scenario
-              ? isUva(loan) && uvaValue
-                ? `${formatMoneyArs(savings * uvaValue)} estimado`
-                : "Escenario vs flujo normal"
-              : "Calculá un adelanto"
+            installmentsSaved > 0 ? `${installmentsSaved} cuotas menos` : "Sin reducción de plazo"
           }
         />
         <StatCard
-          label="Saldo después"
-          value={scenario ? formatLoanAmount(loan, scenario.new_balance) : "—"}
+          label="Intereses ahorrados"
+          value={formatLoanAmount(loan, interestSaved)}
           detail={
-            scenario && isUva(loan) && uvaValue
-              ? formatMoneyArs(scenario.new_balance * uvaValue)
-              : "Capital remanente"
-          }
-        />
-        <StatCard
-          label="Fin del crédito"
-          value={formatDateShort(scenario ? scenarioEnd : baselineEnd)}
-          detail={
-            scenario
-              ? scenarioPayment > 0
-                ? "Misma fecha de fin"
-                : "Cancelación total"
-              : "Cronograma actual"
+            isUva && loan.uva_value
+              ? `${formatMoneyArs(interestSaved * loan.uva_value)} estimado`
+              : "Desde hoy"
           }
         />
       </div>
 
-      {scenario && (
-        <p className="mt-3 text-xs text-[var(--text-tertiary)]">
-          Comisión estimada: {formatMoneyArs(scenario.fee)} · Total a desembolsar:{" "}
-          {scenario.amount_ars != null ? formatMoneyArs(scenario.amount_ars + scenario.fee) : "—"}.
-          El escenario no registra el adelanto.
-        </p>
-      )}
+      <p className="mt-3 text-xs text-[var(--text-tertiary)]">
+        {isUva
+          ? "Todos los valores del gráfico están en UVAs; no usamos una valuación histórica en pesos. "
+          : ""}
+        La línea real no inventa cancelaciones: el plazo sólo baja cuando un adelanto con reducir
+        plazo elimina cuotas enteras. El plan es una simulación y no registra adelantos.
+      </p>
     </div>
   );
 }
 
-function isUva(loan: Loan): boolean {
-  return loan.unit === "UVA";
+function ProjectionShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="card p-5">
+      <h3 className="text-sm font-semibold text-[var(--text-primary)]">Contractual vs. real</h3>
+      <div className="mt-2">{children}</div>
+    </div>
+  );
 }
 
-function formatScenarioAmount(unit: Loan["unit"], value: number): string {
-  return unit === "UVA" ? formatUva(value) : formatMoneyArs(value);
+function LegendLine({
+  className,
+  label,
+  dashed = false,
+}: {
+  className: string;
+  label: string;
+  dashed?: boolean;
+}) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span
+        aria-hidden="true"
+        className={
+          dashed
+            ? "w-5 border-t-2 border-dashed border-[var(--color-primary-strong)]"
+            : `h-0.5 w-5 ${className}`
+        }
+      />
+      {label}
+    </span>
+  );
 }
 
 function StatCard({ label, value, detail }: { label: string; value: string; detail: string }) {
@@ -520,41 +486,39 @@ interface ChartGeometry {
   plotHeight: number;
   gridLines: { value: number; y: number }[];
   xTicks: { date: string; x: number }[];
-  baselinePath: string;
-  scenarioPath: string;
-  advanceX: number | null;
-  advanceLabelOffset: number;
-  advanceLabelAnchor: "start" | "end";
+  contractualPath: string;
+  historyPath: string;
+  planPath: string;
+  todayX: number | null;
+  todayY: number;
 }
 
-function buildChart(
-  loan: Loan,
-  baseline: DatePoint[],
-  scenario: DatePoint[],
-  advanceDate?: string,
-): ChartGeometry {
+function buildChart(projection: LoanProjectionData): ChartGeometry {
   const plotWidth = CHART_WIDTH - CHART_LEFT - CHART_RIGHT;
   const plotHeight = CHART_HEIGHT - CHART_TOP - CHART_BOTTOM;
-  const allPoints = scenario.length > 0 ? [...baseline, ...scenario] : baseline;
-  const allDates = allPoints.map((point) => dateValue(point.date));
+  const allPoints = [
+    ...projection.contractual.points,
+    ...projection.actual.history,
+    ...projection.actual.plan,
+  ];
+  const allDates = allPoints.length
+    ? allPoints.map((point) => dateValue(point.date))
+    : [dateValue(localTodayISO())];
   const xMin = Math.min(...allDates);
   const xMax = Math.max(...allDates);
   const safeXMax = xMax > xMin ? xMax : xMin + 30 * 86_400_000;
-  const yMax = Math.max(1, loan.current_balance, ...allPoints.map((point) => point.balance));
+  const yMax = Math.max(1, ...allPoints.map((point) => point.balance));
   const x = (iso: string) => CHART_LEFT + ((dateValue(iso) - xMin) / (safeXMax - xMin)) * plotWidth;
   const y = (balance: number) =>
     CHART_TOP + (1 - Math.max(0, Math.min(balance, yMax)) / yMax) * plotHeight;
-  const path = (points: DatePoint[], sort = false) => {
-    const ordered = sort
-      ? [...points].sort((a, b) => dateValue(a.date) - dateValue(b.date))
-      : points;
-    return ordered
+  const path = (points: LoanProjectionPoint[]) =>
+    [...points]
+      .sort((a, b) => dateValue(a.date) - dateValue(b.date))
       .map(
         (point, index) =>
           `${index === 0 ? "M" : "L"}${x(point.date).toFixed(1)},${y(point.balance).toFixed(1)}`,
       )
       .join(" ");
-  };
 
   const gridLines = Array.from({ length: 5 }, (_, index) => {
     const value = (yMax / 4) * index;
@@ -565,18 +529,25 @@ function buildChart(
     const stamp = xMin + ((safeXMax - xMin) * index) / 4;
     return { date: isoFromDay(stamp), x: x(isoFromDay(stamp)) };
   });
-  const advanceX = advanceDate ? x(advanceDate) : null;
-  const advanceLabelOffset = advanceX != null && advanceX > CHART_LEFT + plotWidth * 0.68 ? -8 : 8;
-
+  const today = localTodayISO();
+  const todayStamp = dateValue(today);
+  const todayX =
+    todayStamp >= xMin && todayStamp <= safeXMax
+      ? CHART_LEFT + ((todayStamp - xMin) / (safeXMax - xMin)) * plotWidth
+      : null;
+  const todayPoint =
+    projection.actual.history[projection.actual.history.length - 1] ??
+    projection.actual.plan[0] ??
+    projection.contractual.points[0];
   return {
     plotWidth,
     plotHeight,
     gridLines,
     xTicks: ticks,
-    baselinePath: path(baseline),
-    scenarioPath: scenario.length > 0 ? path(scenario, true) : "",
-    advanceX,
-    advanceLabelOffset,
-    advanceLabelAnchor: advanceLabelOffset < 0 ? "end" : "start",
+    contractualPath: path(projection.contractual.points),
+    historyPath: path(projection.actual.history),
+    planPath: path(projection.actual.plan),
+    todayX,
+    todayY: todayPoint ? y(todayPoint.balance) : y(0),
   };
 }

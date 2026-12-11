@@ -4,7 +4,6 @@ import type { Loan, LoanPrepaymentCreate, LoanSchedule } from "../../types/loans
 import { getLoanPrepayments } from "../../api/loans";
 import { ConfirmDialog } from "../ConfirmDialog";
 import SymbolicIcon from "../SymbolicIcon";
-import { QueryErrorBanner } from "../ui/QueryState";
 import LoanPrepayment from "./LoanPrepayment";
 import LoanPrepaymentsTab from "./LoanPrepaymentsTab";
 import LoanProjection from "./LoanProjection";
@@ -304,17 +303,7 @@ export default function LoanDetail({
             onRetry={onRetrySchedule}
           />
         )}
-        {tab === "projection" && (
-          <>
-            {isScheduleError && (
-              <QueryErrorBanner
-                message="No pudimos actualizar el cronograma. La proyección usa el saldo actual."
-                onRetry={onRetrySchedule}
-              />
-            )}
-            <LoanProjection loan={loan} schedule={schedule} />
-          </>
-        )}
+        {tab === "projection" && <LoanProjection loan={loan} />}
         {tab === "prepay" && (
           <>
             {prepayError && (

@@ -7,7 +7,7 @@ All models are organized by domain in separate modules:
 - budgets.py: Budget, BudgetGroup, BudgetEvent
 - investments.py: Investment, Setting
 - imports.py: ImportJob, ScheduledExpense, RecurringExpense
-- loans.py: Loan, LoanInstallment, LoanPrepayment, UvaRate
+- loans.py: Loan, LoanInstallment, LoanPrepayment, LoanScheduleSnapshot, UvaRate
 - ai.py: AnalysisHistory, CategorySuggestion, MerchantPreference, CategorizationReview
 - notifications.py: Notification
 - admin.py: AuditLog, ImpersonationSession, ImpersonationMessage, PlatformLog, MonthlyReport
@@ -52,7 +52,13 @@ from app.models.imports import ImportJob, RecurringExpense, ScheduledExpense
 from app.models.investments import Investment, Setting
 
 # Loans
-from app.models.loans import Loan, LoanInstallment, LoanPrepayment, UvaRate
+from app.models.loans import (
+    Loan,
+    LoanInstallment,
+    LoanPrepayment,
+    LoanScheduleSnapshot,
+    UvaRate,
+)
 
 # Notifications
 from app.models.notifications import Notification
@@ -78,6 +84,7 @@ __all__ = [
     "Loan",
     "LoanInstallment",
     "LoanPrepayment",
+    "LoanScheduleSnapshot",
     "UvaRate",
     "ImportJob",
     "RecurringExpense",

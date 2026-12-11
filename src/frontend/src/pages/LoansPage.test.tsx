@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   getLoans: vi.fn(),
   getLoanSchedule: vi.fn(),
   getLoanPrepayments: vi.fn(),
+  getLoanProjection: vi.fn(),
   createLoan: vi.fn(),
   createPrepayment: vi.fn(),
   payInstallment: vi.fn(),
@@ -38,6 +39,40 @@ beforeEach(() => {
   const loan = makeLoan();
   h.getLoanSchedule.mockResolvedValue(makeSchedule(loan));
   h.getLoanPrepayments.mockResolvedValue([]);
+  h.getLoanProjection.mockResolvedValue({
+    loan_id: loan.id,
+    unit: loan.unit,
+    uva_value: null,
+    uva_date: null,
+    monthly_extra: 0,
+    snapshot: {
+      kind: "contractual",
+      source: "creation",
+      confidence: "exact",
+      as_of: "2026-12-10",
+      warning: null,
+    },
+    contractual: {
+      points: [{ date: "2026-12-10", balance: 10_000_000, installment: 3 }],
+      end_date: "2026-12-10",
+      payment: 500_000,
+      total_interest: 0,
+      remaining_interest: 0,
+      remaining_installments: 0,
+      final_installment_amount: 500_000,
+    },
+    actual: {
+      history: [{ date: "2026-12-10", balance: 10_000_000, installment: 3 }],
+      plan: [{ date: "2026-12-10", balance: 10_000_000 }],
+      end_date: "2026-12-10",
+      payment: 500_000,
+      total_interest: 0,
+      remaining_interest: 0,
+      remaining_installments: 0,
+      final_installment_amount: 500_000,
+      warning: null,
+    },
+  });
 });
 
 describe("LoansPage query states", () => {
@@ -90,6 +125,20 @@ describe("LoansPage query states", () => {
     expect(screen.getByText("4 / 24")).toBeInTheDocument();
     expect(screen.getByText("21 cuotas restantes")).toBeInTheDocument();
     expect(screen.queryByText("Cuotas restantes")).not.toBeInTheDocument();
+  });
+
+  it("opens the projection tab with the contractual and real lines", async () => {
+    const loan = makeLoan();
+    h.getLoans.mockResolvedValue([loan]);
+    renderPage();
+
+    await screen.findByText("Deuda total");
+    fireEvent.click(screen.getByRole("tab", { name: "Proyección" }));
+
+    expect(await screen.findByRole("img", { name: /Evolución del saldo/ })).toBeInTheDocument();
+    await waitFor(() => expect(h.getLoanProjection).toHaveBeenCalledWith(loan.id, 0));
+    expect(screen.getByText("Contractual")).toBeInTheDocument();
+    expect(screen.getByText("Real")).toBeInTheDocument();
   });
 
   it("creates a loan, invalidates the list and closes the modal", async () => {

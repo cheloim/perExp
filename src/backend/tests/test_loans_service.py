@@ -6,7 +6,14 @@ from decimal import Decimal
 import pytest
 from fastapi import HTTPException
 
-from app.models import Loan, LoanInstallment, LoanPrepayment, User, UvaRate
+from app.models import (
+    Loan,
+    LoanInstallment,
+    LoanPrepayment,
+    LoanScheduleSnapshot,
+    User,
+    UvaRate,
+)
 from app.schemas.loans import (
     LoanCancelRequest,
     LoanCreate,
@@ -16,7 +23,7 @@ from app.schemas.loans import (
     expected_tea,
     validate_tna_tea,
 )
-from app.services import loans
+from app.services import loan_projection, loan_schedules, loans
 from app.services.auth import get_password_hash
 from app.services.date_utils import add_months
 
@@ -152,7 +159,11 @@ def test_prepayment_keeps_dates_and_recalculates_future_amounts(db):
         db,
         user,
         loan.id,
-        LoanPrepaymentCreate(amount=Decimal("500000"), date=date(2026, 1, 5)),
+        LoanPrepaymentCreate(
+            amount=Decimal("500000"),
+            date=date(2026, 1, 5),
+            strategy="reduce_installment",
+        ),
     )
 
     assert loan.current_balance == Decimal("500000.00")
@@ -176,7 +187,11 @@ def test_prepayment_prorates_the_next_installment_interest(db):
         db,
         user,
         loan.id,
-        LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2025, 12, 31)),
+        LoanPrepaymentCreate(
+            amount=Decimal("100000"),
+            date=date(2025, 12, 31),
+            strategy="reduce_installment",
+        ),
     )
 
     first = installments[0]
@@ -198,7 +213,11 @@ def test_prepayment_on_the_next_due_date_keeps_that_installment(db):
         db,
         user,
         loan.id,
-        LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2026, 1, 10)),
+        LoanPrepaymentCreate(
+            amount=Decimal("100000"),
+            date=date(2026, 1, 10),
+            strategy="reduce_installment",
+        ),
     )
 
     first = installments[0]
@@ -217,7 +236,11 @@ def test_prepayment_before_the_period_uses_the_new_balance_for_the_whole_coupon(
         db,
         user,
         loan.id,
-        LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2025, 12, 1)),
+        LoanPrepaymentCreate(
+            amount=Decimal("100000"),
+            date=date(2025, 12, 1),
+            strategy="reduce_installment",
+        ),
     )
 
     assert installments[0]["interest"] == pytest.approx(45000.00)
@@ -447,6 +470,7 @@ def test_uva_prepayment_in_ars_converts_to_uva_and_keeps_dates(db):
             amount=Decimal("7000000"),
             unit="ARS",
             date=date(2026, 1, 5),
+            strategy="reduce_installment",
         ),
     )
 
@@ -470,6 +494,7 @@ def test_uva_prepayment_in_uva_uses_the_cached_rate_for_the_fee(db):
             amount=Decimal("3500"),
             unit="UVA",
             date=date(2026, 1, 5),
+            strategy="reduce_installment",
         ),
     )
 
@@ -528,3 +553,319 @@ def test_installments_are_persisted_as_rows(db):
     rows = db.query(LoanInstallment).filter(LoanInstallment.loan_id == loan.id).all()
     assert len(rows) == 12
     assert all(row.status == "pending" for row in rows)
+
+
+def test_create_loan_stores_an_exact_contractual_snapshot(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36", term=12)
+
+    snapshot = db.query(LoanScheduleSnapshot).filter_by(loan_id=loan.id).one()
+
+    assert snapshot.kind == "contractual"
+    assert snapshot.source == "creation"
+    assert snapshot.confidence == "exact"
+    assert snapshot.as_of == date.today()
+    assert snapshot.payload["balance"] == "1000000.00"
+    assert snapshot.payload["term_total"] == 12
+    assert snapshot.payload["paid_installments"] == 0
+    assert len(snapshot.payload["installments"]) == 12
+    assert loans.loan_to_response(db, loan)["contract_term_total"] == 12
+
+
+def test_reduce_term_keeps_the_coupon_and_removes_full_installments(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="50", term=36)
+    original_payment = loan.installments[0].amount
+    original_term = loan.term_total
+
+    loan, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(
+            amount=Decimal("300000"),
+            date=add_months(loan.next_due_date, -1) + timedelta(days=5),
+        ),
+    )
+
+    active = sorted(
+        (item for item in loan.installments if item.status == "pending"),
+        key=lambda item: item.number,
+    )
+    assert prepayment.strategy == "reduce_term"
+    assert loan.current_balance == Decimal("700000.00")
+    assert loan.term_total < original_term
+    assert loan.term_total == active[-1].number
+    assert len(active) == loan.term_total - loan.paid_installments
+    assert sum(item.capital for item in active) == loan.current_balance
+    assert active[0].amount == original_payment
+    assert active[-1].amount <= original_payment
+    assert active[-1].balance == Decimal("0.00")
+    assert loan.next_due_date == active[0].due_date
+
+
+def test_reduce_term_prorates_the_next_interest_and_adjusts_the_final_coupon(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="60", term=12)
+    original_payment = loan.installments[0].amount
+    original_term = loan.term_total
+
+    loan, _, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("100000"), date=date(2025, 12, 31)),
+    )
+
+    active = sorted(
+        (item for item in loan.installments if item.status == "pending"),
+        key=lambda item: item.number,
+    )
+    assert active[0].interest == Decimal("48387.10")
+    assert active[0].amount == original_payment
+    assert loan.term_total < original_term
+    assert active[-1].amount <= original_payment
+    assert active[-1].balance == Decimal("0.00")
+    assert sum(item.capital for item in active) == loan.current_balance
+
+
+def test_reduce_term_after_the_due_date_keeps_that_coupon(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="60", term=12)
+    first = loan.installments[0]
+    second = loan.installments[1]
+    original = (first.amount, first.capital, first.interest, first.balance)
+    original_second_interest = second.interest
+    original_term = loan.term_total
+
+    loan, _, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("100000"), date=first.due_date),
+    )
+
+    active = sorted(
+        (item for item in loan.installments if item.status == "pending"),
+        key=lambda item: item.number,
+    )
+    assert (active[0].amount, active[0].capital, active[0].interest) == original[:3]
+    assert active[0].balance == original[3] - Decimal("100000.00")
+    assert active[1].interest < original_second_interest
+    assert loan.term_total < original_term
+
+
+def test_reduce_installment_remains_available_for_historical_advances(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36", term=12)
+    original_term = loan.term_total
+    original_dates = [item.due_date for item in loan.installments]
+
+    loan, prepayment, installments = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(
+            amount=Decimal("100000"),
+            date=date(2026, 1, 5),
+            strategy="reduce_installment",
+        ),
+    )
+
+    assert prepayment.strategy == "reduce_installment"
+    assert loan.term_total == original_term
+    assert [item["due_date"] for item in installments] == original_dates
+
+
+def test_reduce_term_preview_matches_the_created_schedule(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="60", term=12)
+    data = LoanPrepaymentCreate(
+        amount=Decimal("100000"),
+        date=date(2025, 12, 31),
+        strategy="reduce_term",
+    )
+
+    preview = loans.preview_prepayment(db, user, loan.id, data)
+    loan, _, created = loans.create_prepayment(db, user, loan.id, data)
+
+    assert preview["new_term_total"] == loan.term_total
+    assert (
+        preview["remaining_installments"] == loan.installments[-1].number - loan.paid_installments
+    )
+    assert preview["end_date"] == loan.installments[-1].due_date
+    preview_rows = [
+        (item["number"], item["amount"], item["capital"], item["interest"], item["balance"])
+        for item in preview["installments"]
+    ]
+    created_rows = [
+        (item["number"], item["amount"], item["capital"], item["interest"], item["balance"])
+        for item in created
+    ]
+    assert preview_rows == created_rows
+
+
+def test_projection_without_advances_has_identical_lines(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="50", term=36, first_due=add_months(date.today(), 1))
+
+    projection = loan_projection.get_projection(db, user, loan.id)
+
+    actual_points = projection["actual"]["history"] + projection["actual"]["plan"][1:]
+    assert [(point["date"], point["balance"]) for point in projection["contractual"]["points"]] == [
+        (point["date"], point["balance"]) for point in actual_points
+    ]
+    assert projection["contractual"]["end_date"] == projection["actual"]["end_date"]
+    assert (
+        projection["contractual"]["remaining_installments"]
+        == projection["actual"]["remaining_installments"]
+    )
+    assert projection["contractual"]["remaining_interest"] == pytest.approx(
+        projection["actual"]["remaining_interest"]
+    )
+    assert projection["snapshot"]["confidence"] == "exact"
+
+
+def test_projection_monthly_double_payment_reduces_the_term(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="50", term=36, first_due=add_months(date.today(), 1))
+    monthly_extra = loan.installments[0].amount
+
+    projection = loan_projection.get_projection(db, user, loan.id, monthly_extra)
+
+    assert projection["actual"]["end_date"] < projection["contractual"]["end_date"]
+    assert (
+        projection["actual"]["remaining_installments"]
+        < projection["contractual"]["remaining_installments"]
+    )
+    assert (
+        projection["actual"]["remaining_interest"] < projection["contractual"]["remaining_interest"]
+    )
+    assert projection["actual"]["plan"][-1]["balance"] == 0
+    assert projection["actual"]["warning"] is None
+
+
+def test_projection_reduce_term_advance_ends_earlier(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="50", term=36, first_due=add_months(date.today(), 1))
+
+    loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("300000"), date=date.today()),
+    )
+    projection = loan_projection.get_projection(db, user, loan.id)
+
+    assert projection["actual"]["end_date"] < projection["contractual"]["end_date"]
+    assert (
+        projection["actual"]["remaining_installments"]
+        < projection["contractual"]["remaining_installments"]
+    )
+
+
+def test_projection_reduce_installment_advance_keeps_the_end_date(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="50", term=36, first_due=add_months(date.today(), 1))
+
+    loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(
+            amount=Decimal("100000"),
+            date=date.today(),
+            strategy="reduce_installment",
+        ),
+    )
+    projection = loan_projection.get_projection(db, user, loan.id)
+
+    assert projection["actual"]["end_date"] == projection["contractual"]["end_date"]
+    assert (
+        projection["actual"]["remaining_installments"]
+        == projection["contractual"]["remaining_installments"]
+    )
+    assert (
+        projection["actual"]["remaining_interest"] < projection["contractual"]["remaining_interest"]
+    )
+
+
+def test_projection_reconstructs_the_snapshot_from_the_load_date(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="36", term=12, first_due=add_months(date.today(), 1))
+    loans.pay_installment(db, user, loan.id, 1, None)
+    loans.pay_installment(db, user, loan.id, 2, None)
+    loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(
+            amount=Decimal("100000"),
+            date=date.today(),
+            strategy="reduce_installment",
+        ),
+    )
+    db.query(LoanScheduleSnapshot).filter_by(loan_id=loan.id).delete()
+    db.flush()
+    db.expire(loan, ["schedule_snapshots"])
+
+    snapshot = loan_schedules.ensure_snapshot(db, loan)
+
+    assert snapshot.source == "reconstruction"
+    assert snapshot.confidence == "reconstructed"
+    assert snapshot.as_of == loan.created_at.date()
+    assert snapshot.payload["balance"] == "1000000.00"
+    assert snapshot.payload["paid_installments"] == 0
+    assert len(snapshot.payload["installments"]) == 12
+
+    projection = loan_projection.get_projection(db, user, loan.id)
+    assert projection["actual"]["history"][-1]["balance"] == float(loan.current_balance)
+    assert projection["contractual"]["end_date"] == projection["actual"]["end_date"]
+
+
+def test_inconsistent_existing_loan_falls_back_to_the_migration_date(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="0", term=12)
+    db.query(LoanScheduleSnapshot).filter_by(loan_id=loan.id).delete()
+    loan.current_balance = Decimal("900000")
+    db.flush()
+    db.expire(loan, ["schedule_snapshots"])
+
+    snapshot = loan_schedules.ensure_snapshot(db, loan)
+
+    assert snapshot.source == "migration"
+    assert snapshot.confidence == "fallback"
+    assert snapshot.as_of == date.today()
+    assert "fecha de migración" in (snapshot.warning or "")
+    assert snapshot.payload["balance"] == "900000.00"
+
+
+def test_projection_keeps_uva_balances_in_uva(db):
+    user = _user(db)
+    loan = _create_loan(
+        db, user, unit="UVA", principal="35000", term=12, first_due=add_months(date.today(), 1)
+    )
+    _seed_uva_rate(db)
+
+    projection = loan_projection.get_projection(db, user, loan.id)
+
+    assert projection["unit"] == "UVA"
+    assert projection["uva_value"] == 2000.0
+    assert projection["contractual"]["points"][0]["balance"] == 35000.0
+    assert max(point["balance"] for point in projection["actual"]["plan"]) <= 35000.0
+
+
+def test_contract_term_total_survives_a_reduce_term_advance(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="50", term=36)
+
+    loan, _, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("300000"), date=date(2025, 12, 20)),
+    )
+    response = loans.loan_to_response(db, loan)
+
+    assert response["term_total"] < 36
+    assert response["contract_term_total"] == 36

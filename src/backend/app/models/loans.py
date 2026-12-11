@@ -9,6 +9,7 @@ decrypting the table.
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     Column,
     Date,
     DateTime,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
@@ -67,6 +69,12 @@ class Loan(Base):
         cascade="all, delete-orphan",
         order_by="LoanPrepayment.date",
     )
+    schedule_snapshots = relationship(
+        "LoanScheduleSnapshot",
+        back_populates="loan",
+        cascade="all, delete-orphan",
+        order_by="LoanScheduleSnapshot.as_of",
+    )
 
 
 class LoanInstallment(Base):
@@ -109,6 +117,34 @@ class LoanPrepayment(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     loan = relationship("Loan", back_populates="prepayments")
+
+
+class LoanScheduleSnapshot(Base):
+    """Immutable contractual schedule captured when the loan was loaded.
+
+    ``payload`` stores the balance, rates, dates and installment rows as a JSON
+    object. Existing loans are reconstructed at migration time; when the stored
+    data is not internally consistent the snapshot starts at the migration date
+    with ``confidence = fallback`` instead of inventing history.
+    """
+
+    __tablename__ = "loan_schedule_snapshots"
+    __table_args__ = (
+        UniqueConstraint("loan_id", "kind", name="uq_loan_schedule_snapshots_loan_kind"),
+        Index("ix_loan_schedule_snapshots_loan_id", "loan_id"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    loan_id = Column(Integer, ForeignKey("loans.id", ondelete="CASCADE"), nullable=False)
+    kind = Column(String(20), nullable=False, default="contractual")
+    source = Column(String(20), nullable=False)
+    confidence = Column(String(20), nullable=False)
+    as_of = Column(Date, nullable=False)
+    payload = Column(JSON, nullable=False)
+    warning = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    loan = relationship("Loan", back_populates="schedule_snapshots")
 
 
 class UvaRate(Base):

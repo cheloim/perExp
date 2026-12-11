@@ -33,6 +33,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { LoanInstallmentResponse } from "./loanInstallmentResponse.ts";
+import type { LoanPrepaymentPreviewResponseStrategy } from "./loanPrepaymentPreviewResponseStrategy.ts";
 import type { LoanPrepaymentPreviewResponseUnit } from "./loanPrepaymentPreviewResponseUnit.ts";
 
 export interface LoanPrepaymentPreviewResponse {
@@ -45,7 +46,19 @@ export interface LoanPrepaymentPreviewResponse {
   fee: number;
   /** Unit used for the `amount` field. */
   unit: LoanPrepaymentPreviewResponseUnit;
+  strategy: LoanPrepaymentPreviewResponseStrategy;
   /** Remaining balance in the loan unit after the advance. */
   new_balance: number;
+  /** Term after applying the strategy. */
+  new_term_total: number;
+  /** Active pending installments after the advance. */
+  remaining_installments: number;
+  /**
+   * Last active due date; null when the loan is fully paid.
+   * @nullable
+   */
+  end_date: string | null;
+  /** Installments removed by a reduce-term advance. */
+  term_reduction: number;
   installments: LoanInstallmentResponse[];
 }

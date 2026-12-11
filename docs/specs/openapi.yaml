@@ -4809,6 +4809,44 @@ paths:
         '404':
           description: Loan not found or not visible to the user
 
+  /loans/{loan_id}/projection:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [loans]
+      summary: Compare the contractual and real/planned loan schedule
+      description: |
+        Returns the contractual schedule captured at the loan load date and the
+        real line from registered payments and advances. The optional
+        monthly_extra adds a separate capital advance at every future due date
+        using the reduce-term rule; it is a simulation and never mutates the
+        loan. UVA loans keep every balance in UVAs.
+      operationId: getLoanProjection
+      parameters:
+        - name: monthly_extra
+          in: query
+          required: false
+          schema:
+            type: number
+            minimum: 0
+            default: 0
+          description: Extra capital advance per due date in the loan unit.
+      responses:
+        '200':
+          description: Contractual and actual projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanProjectionResponse'
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or not visible to the user
+
   /loans/{loan_id}/installments/{number}/pay:
     parameters:
       - name: loan_id
@@ -4877,14 +4915,16 @@ paths:
           description: Loan not found or not visible to the user
     post:
       tags: [loans]
-      summary: Apply a prepayment with strategy B
+      summary: Apply a prepayment with reduce_term or reduce_installment
       description: |
-        The amount is imputed 100% to capital. Strategy B keeps the original due
-        dates and installment count, prorates the next coupon interest by the
-        advance date and recalculates the following pending installments. If the
-        balance reaches zero, pending installments are canceled. The fee uses
-        fee_rate unless the prepayment reaches the greater of 25% of the term and
-        180 days from start_date.
+        The amount is imputed 100% to capital. reduce_term (default) keeps the
+        installment, prorates the next coupon interest by the advance date and
+        removes the trailing installments that are no longer needed, adjusting
+        the final one. reduce_installment keeps the term and lowers future
+        coupons. If the balance reaches zero, pending installments are canceled.
+        The fee uses fee_rate and the original contractual term unless the
+        prepayment reaches the greater of 25% of the term and 180 days from
+        start_date.
       operationId: createLoanPrepayment
       requestBody:
         required: true
@@ -4919,9 +4959,9 @@ paths:
       tags: [loans]
       summary: Preview a capital advance
       description: |
-        Calculates the rule-B schedule after a capital advance without persisting
-        it. The response is used by the projection to compare the real schedule
-        with a one-time advance scenario.
+        Calculates the schedule after a capital advance without persisting it,
+        using the selected strategy. reduce_term reports the new term, remaining
+        installments, end date and term reduction.
       operationId: previewLoanPrepayment
       requestBody:
         required: true
@@ -6307,6 +6347,7 @@ components:
         - tna
         - tea
         - term_total
+        - contract_term_total
         - paid_installments
         - remaining_installments
         - start_date
@@ -6354,6 +6395,10 @@ components:
           type: number
         term_total:
           type: integer
+          description: Current term after reduce-term advances.
+        contract_term_total:
+          type: integer
+          description: Original contractual term, used for the fee exemption threshold.
         paid_installments:
           type: integer
         remaining_installments:
@@ -6452,6 +6497,151 @@ components:
           items:
             $ref: '#/components/schemas/LoanInstallmentResponse'
 
+    LoanProjectionPoint:
+      type: object
+      required: [date, balance]
+      properties:
+        date:
+          type: string
+          format: date
+        balance:
+          type: number
+          description: Capital balance in the loan unit at this date.
+        installment:
+          type: integer
+          nullable: true
+          description: Installment number when the point comes from a coupon.
+
+    LoanProjectionSeries:
+      type: object
+      required:
+        - points
+        - end_date
+        - payment
+        - total_interest
+        - remaining_interest
+        - remaining_installments
+        - final_installment_amount
+      properties:
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanProjectionPoint'
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        payment:
+          type: number
+          description: Reference installment amount in the loan unit.
+        total_interest:
+          type: number
+          description: Interest over the whole series.
+        remaining_interest:
+          type: number
+          description: Interest from today forward.
+        remaining_installments:
+          type: integer
+        final_installment_amount:
+          type: number
+          nullable: true
+
+    LoanProjectionActual:
+      type: object
+      required:
+        - history
+        - plan
+        - end_date
+        - payment
+        - total_interest
+        - remaining_interest
+        - remaining_installments
+        - final_installment_amount
+        - warning
+      properties:
+        history:
+          type: array
+          description: Points from the load date to today.
+          items:
+            $ref: '#/components/schemas/LoanProjectionPoint'
+        plan:
+          type: array
+          description: Points from today forward, including the optional monthly extra.
+          items:
+            $ref: '#/components/schemas/LoanProjectionPoint'
+        end_date:
+          type: string
+          format: date
+          nullable: true
+        payment:
+          type: number
+        total_interest:
+          type: number
+        remaining_interest:
+          type: number
+        remaining_installments:
+          type: integer
+        final_installment_amount:
+          type: number
+          nullable: true
+        warning:
+          type: string
+          nullable: true
+
+    LoanProjectionSnapshotInfo:
+      type: object
+      required: [kind, source, confidence, as_of, warning]
+      properties:
+        kind:
+          type: string
+          enum: [contractual]
+        source:
+          type: string
+          enum: [creation, reconstruction, migration]
+        confidence:
+          type: string
+          enum: [exact, reconstructed, fallback]
+        as_of:
+          type: string
+          format: date
+        warning:
+          type: string
+          nullable: true
+
+    LoanProjectionResponse:
+      type: object
+      required:
+        - loan_id
+        - unit
+        - uva_value
+        - uva_date
+        - monthly_extra
+        - snapshot
+        - contractual
+        - actual
+      properties:
+        loan_id:
+          type: integer
+        unit:
+          type: string
+          enum: [ARS, UVA]
+        uva_value:
+          type: number
+          nullable: true
+        uva_date:
+          type: string
+          format: date
+          nullable: true
+        monthly_extra:
+          type: number
+          description: Extra capital advance applied at every future due date.
+        snapshot:
+          $ref: '#/components/schemas/LoanProjectionSnapshotInfo'
+        contractual:
+          $ref: '#/components/schemas/LoanProjectionSeries'
+        actual:
+          $ref: '#/components/schemas/LoanProjectionActual'
+
     LoanInstallmentPayRequest:
       type: object
       properties:
@@ -6485,8 +6675,9 @@ components:
           description: Defaults to today.
         strategy:
           type: string
-          enum: [reduce_installment]
-          default: reduce_installment
+          enum: [reduce_installment, reduce_term]
+          default: reduce_term
+          description: reduce_term shortens the term; reduce_installment keeps it.
         notes:
           type: string
           default: ''
@@ -6522,7 +6713,7 @@ components:
           description: Prepayment fee in ARS; zero when exempt.
         strategy:
           type: string
-          enum: [reduce_installment]
+          enum: [reduce_installment, reduce_term]
         notes:
           type: string
         created_at:
@@ -6531,7 +6722,19 @@ components:
 
     LoanPrepaymentPreviewResponse:
       type: object
-      required: [date, amount, amount_ars, fee, unit, new_balance, installments]
+      required:
+        - date
+        - amount
+        - amount_ars
+        - fee
+        - unit
+        - strategy
+        - new_balance
+        - new_term_total
+        - remaining_installments
+        - end_date
+        - term_reduction
+        - installments
       properties:
         date:
           type: string
@@ -6549,9 +6752,26 @@ components:
           type: string
           enum: [ARS, UVA]
           description: Unit used for the `amount` field.
+        strategy:
+          type: string
+          enum: [reduce_installment, reduce_term]
         new_balance:
           type: number
           description: Remaining balance in the loan unit after the advance.
+        new_term_total:
+          type: integer
+          description: Term after applying the strategy.
+        remaining_installments:
+          type: integer
+          description: Active pending installments after the advance.
+        end_date:
+          type: string
+          format: date
+          nullable: true
+          description: Last active due date; null when the loan is fully paid.
+        term_reduction:
+          type: integer
+          description: Installments removed by a reduce-term advance.
         installments:
           type: array
           items:

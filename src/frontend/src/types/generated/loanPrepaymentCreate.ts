@@ -48,6 +48,7 @@ export interface LoanPrepaymentCreate {
    * @nullable
    */
   date?: string | null;
+  /** reduce_term shortens the term; reduce_installment keeps it. */
   strategy?: LoanPrepaymentCreateStrategy;
   notes?: string;
 }

@@ -33,9 +33,13 @@
  * OpenAPI spec version: 1.0.0
  */
 
+/**
+ * reduce_term shortens the term; reduce_installment keeps it.
+ */
 export type LoanPrepaymentCreateStrategy =
   (typeof LoanPrepaymentCreateStrategy)[keyof typeof LoanPrepaymentCreateStrategy];
 
 export const LoanPrepaymentCreateStrategy = {
   reduce_installment: "reduce_installment",
+  reduce_term: "reduce_term",
 } as const;

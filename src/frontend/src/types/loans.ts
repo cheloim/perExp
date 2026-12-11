@@ -2,6 +2,7 @@ export type LoanType = "hipotecario" | "prendario" | "personal";
 export type LoanUnit = "ARS" | "UVA";
 export type LoanStatus = "active" | "paid_off" | "canceled";
 export type LoanInstallmentStatus = "pending" | "paid" | "canceled";
+export type LoanPrepaymentStrategy = "reduce_installment" | "reduce_term";
 
 /** A loan as returned by the API, already valued in its own unit. */
 export interface Loan {
@@ -21,6 +22,8 @@ export interface Loan {
   tna: number;
   tea: number;
   term_total: number;
+  /** Original contractual term; does not shrink after a reduce-term advance. */
+  contract_term_total: number;
   paid_installments: number;
   remaining_installments: number;
   start_date: string;
@@ -99,7 +102,7 @@ export interface LoanPrepaymentCreate {
   amount: number;
   unit: LoanUnit;
   date: string;
-  strategy?: "reduce_installment";
+  strategy?: LoanPrepaymentStrategy;
   notes?: string;
 }
 
@@ -110,7 +113,7 @@ export interface LoanPrepayment {
   amount: number;
   amount_ars: number | null;
   fee: number;
-  strategy: string;
+  strategy: LoanPrepaymentStrategy | string;
   notes?: string | null;
   created_at?: string;
 }
@@ -121,8 +124,63 @@ export interface LoanPrepaymentPreview {
   amount_ars: number | null;
   fee: number;
   unit: LoanUnit;
+  strategy: LoanPrepaymentStrategy;
   new_balance: number;
+  new_term_total: number;
+  remaining_installments: number;
+  end_date: string | null;
+  term_reduction: number;
   installments: LoanInstallment[];
+}
+
+export interface LoanProjectionPoint {
+  date: string;
+  balance: number;
+  installment: number | null;
+}
+
+export interface LoanProjectionSeries {
+  points: LoanProjectionPoint[];
+  end_date: string | null;
+  payment: number;
+  total_interest: number;
+  remaining_interest: number;
+  remaining_installments: number;
+  final_installment_amount: number | null;
+}
+
+export interface LoanProjectionActual {
+  history: LoanProjectionPoint[];
+  plan: LoanProjectionPoint[];
+  end_date: string | null;
+  payment: number;
+  total_interest: number;
+  remaining_interest: number;
+  remaining_installments: number;
+  final_installment_amount: number | null;
+  warning: string | null;
+}
+
+export type LoanProjectionConfidence = "exact" | "reconstructed" | "fallback";
+export type LoanProjectionSource = "creation" | "reconstruction" | "migration";
+
+export interface LoanProjectionSnapshotInfo {
+  kind: "contractual";
+  source: LoanProjectionSource;
+  confidence: LoanProjectionConfidence;
+  as_of: string;
+  warning: string | null;
+}
+
+export interface LoanProjection {
+  loan_id: number;
+  unit: LoanUnit;
+  uva_value: number | null;
+  uva_date: string | null;
+  monthly_extra: number;
+  snapshot: LoanProjectionSnapshotInfo;
+  contractual: LoanProjectionSeries;
+  actual: LoanProjectionActual;
 }
 
 export interface LoanPrepaymentResult {

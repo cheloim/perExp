@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models import Group, GroupMember, Loan, User, UvaRate
 from app.schemas.loans import expected_tea
 from app.services.auth import get_current_user, get_password_hash
+from app.services.date_utils import add_months
 from main import app
 
 
@@ -66,6 +67,7 @@ def test_endpoints_require_authentication(db):
     client = TestClient(app)
 
     assert client.get("/loans").status_code == 401
+    assert client.get("/loans/1/projection").status_code == 401
     assert client.get("/uva/rate").status_code == 401
 
 
@@ -302,6 +304,7 @@ def test_foreign_loan_is_hidden_and_mutations_return_404(db):
     assert loan_id not in [row["id"] for row in other_client.get("/loans").json()]
     assert other_client.get(f"/loans/{loan_id}").status_code == 404
     assert other_client.get(f"/loans/{loan_id}/schedule").status_code == 404
+    assert other_client.get(f"/loans/{loan_id}/projection").status_code == 404
     assert other_client.get(f"/loans/{loan_id}/prepayments").status_code == 404
     assert (
         other_client.post(
@@ -353,6 +356,7 @@ def test_accepted_group_member_can_read_but_not_write(db):
     assert listed[0]["user_name"] == "Group Owner"
     assert member_client.get(f"/loans/{loan_id}").status_code == 200
     assert member_client.get(f"/loans/{loan_id}/schedule").status_code == 200
+    assert member_client.get(f"/loans/{loan_id}/projection").status_code == 200
     assert member_client.get(f"/loans/{loan_id}/prepayments").status_code == 200
     assert (
         member_client.post(
@@ -442,3 +446,81 @@ def test_loan_encrypts_entity_and_notes(db, test_user):
     assert row.notes == "Nota privada"
     assert row.entity_hmac is not None
     assert row.entity_hmac != "banco secreto"
+
+
+def test_projection_endpoint_returns_contractual_and_actual_series(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(
+        client.post(
+            "/loans",
+            json=_payload(
+                principal="1000000",
+                term_total=36,
+                first_due_date=str(add_months(date.today(), 1)),
+                tna="50",
+                tea=str(expected_tea(Decimal("50"))),
+            ),
+        )
+    )
+
+    response = client.get(f"/loans/{loan_id}/projection")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["unit"] == "ARS"
+    assert body["monthly_extra"] == 0.0
+    assert body["snapshot"]["confidence"] == "exact"
+    assert body["contractual"]["points"]
+    assert body["actual"]["history"]
+    assert body["actual"]["plan"]
+    assert body["contractual"]["end_date"] == body["actual"]["end_date"]
+
+    payment = body["contractual"]["payment"]
+    planned = client.get(f"/loans/{loan_id}/projection", params={"monthly_extra": str(payment)})
+    assert planned.status_code == 200, planned.text
+    planned_body = planned.json()
+    assert planned_body["monthly_extra"] == pytest.approx(payment)
+    assert planned_body["actual"]["end_date"] < body["contractual"]["end_date"]
+    assert (
+        planned_body["actual"]["remaining_installments"]
+        < body["contractual"]["remaining_installments"]
+    )
+
+
+def test_prepayments_default_to_reduce_term_and_report_the_new_term(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(
+        client.post(
+            "/loans",
+            json=_payload(
+                principal="1000000",
+                term_total=36,
+                first_due_date=str(add_months(date.today(), 1)),
+                tna="50",
+                tea=str(expected_tea(Decimal("50"))),
+            ),
+        )
+    )
+
+    preview = client.post(
+        f"/loans/{loan_id}/prepayments/preview",
+        json={"amount": "300000", "unit": "ARS", "date": str(date.today())},
+    )
+    assert preview.status_code == 200, preview.text
+    preview_body = preview.json()
+    assert preview_body["strategy"] == "reduce_term"
+    assert preview_body["new_term_total"] < 36
+    assert preview_body["term_reduction"] > 0
+    assert preview_body["end_date"] is not None
+
+    created = client.post(
+        f"/loans/{loan_id}/prepayments",
+        json={"amount": "300000", "unit": "ARS", "date": str(date.today())},
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["prepayment"]["strategy"] == "reduce_term"
+    assert body["loan"]["term_total"] == preview_body["new_term_total"]
+    assert body["loan"]["term_total"] < 36
+    assert body["loan"]["contract_term_total"] == 36
+    assert body["loan"]["current_balance"] == pytest.approx(700000.0)

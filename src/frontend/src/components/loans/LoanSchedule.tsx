@@ -202,8 +202,8 @@ export default function LoanSchedule({
           </span>
           <p>
             <strong className="text-[var(--text-primary)]">Cuota fija en pesos.</strong> Si hacés un
-            adelanto de capital, se recalcula la cuota futura y se mantiene el plazo. Las cuotas
-            pagadas no se recalculan.
+            adelanto de capital, podés bajar la cuota o acortar el plazo. Las cuotas pagadas no se
+            recalculan.
           </p>
         </div>
       )}
