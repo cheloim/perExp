@@ -123,7 +123,7 @@ export function ExpensesFilterBar({
             onClick={onToggleExpanded}
             aria-expanded={expanded}
             aria-controls="expense-filter-fields"
-            className="filter-control w-auto shrink-0 justify-center px-3"
+            className="filter-control w-auto shrink-0 justify-center px-3 max-md:hidden"
           >
             <span className="flex items-center gap-1.5">
               Filtros
@@ -150,7 +150,9 @@ export function ExpensesFilterBar({
               </svg>
             </span>
           </button>
-          <SavedViewsMenu searchParams={searchParams} onApply={onApplyView} />
+          <div className="max-md:hidden">
+            <SavedViewsMenu searchParams={searchParams} onApply={onApplyView} />
+          </div>
         </div>
 
         {resultSummary && (

@@ -45,6 +45,7 @@ import { expenseQueryKeys, invalidateExpenseQueries } from "../utils/expenseQuer
 import { buildFilterChips, type FilterChip } from "../utils/expenseFilterChips";
 import { hasMorePages, paginationLabel } from "../utils/pagination";
 import { ExpensesFilterBar } from "../components/expenses/ExpensesFilterBar";
+import { SavedViewsMenu } from "../components/expenses/SavedViewsMenu";
 import PeriodNavigator from "../components/PeriodNavigator";
 import PageHeader from "../components/ui/PageHeader";
 import ActionMenu from "../components/ui/ActionMenu";
@@ -306,6 +307,7 @@ export default function ExpensesPage() {
   const [detailExpense, setDetailExpense] = useState<Expense | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [showMobileSummary, setShowMobileSummary] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkPicker, setBulkPicker] = useState<{
     type: "category" | "cuenta" | "tags";
@@ -847,44 +849,94 @@ export default function ExpensesPage() {
           No reconocemos estos filtros: {unknownParams.join(", ")}. Se ignoraron.
         </div>
       )}
-      {/* Header */}
-      <PageHeader
-        title="Gastos"
-        subtitle={headerSubtitle}
-        actions={
-          <>
+      {/* Header — list-first on mobile: one compact row, then search and rows. */}
+      <div className="md:hidden">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Gastos
+            </h1>
+            <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{headerSubtitle}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
             <PeriodNavigator
+              compact
               month={filters.month ?? periodMonth}
               onChange={setPeriodMonth}
-              className="max-md:w-full max-md:justify-between"
             />
             <button
-              onClick={exportCSV}
-              className="gnome-btn-secondary-round text-sm max-md:w-full"
-              title="Exportar gastos a CSV"
+              type="button"
+              onClick={() => setFiltersExpanded((current) => !current)}
+              aria-expanded={filtersExpanded}
+              aria-controls="expense-filter-fields"
+              aria-label="Filtros"
+              title="Filtros"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-[var(--text-secondary)] transition-colors hover:text-[var(--color-primary-strong)]"
             >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="inline mr-1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
-                  d="M3 10v3h10v-3M8 2v8M5 7l3 3 3-3"
+                  d="M4 6h16M7 12h10M10 18h4"
                   stroke="currentColor"
-                  strokeWidth="1.5"
+                  strokeWidth="1.8"
                   strokeLinecap="round"
-                  strokeLinejoin="round"
                 />
               </svg>
-              Exportar CSV
             </button>
-            <button
-              onClick={() => setEditing(null)}
-              className="gnome-btn-primary-round text-sm max-md:w-full"
-            >
-              <span className="text-base leading-none">+</span>
-              <span>Nuevo gasto</span>
-            </button>
-          </>
-        }
-        actionsClassName="max-md:flex-col max-md:items-stretch"
-      />
+            <SavedViewsMenu
+              searchParams={searchParams}
+              onApply={(params) => setSearchParams(params)}
+            />
+            <ActionMenu
+              label="Más acciones de gastos"
+              items={[
+                {
+                  label: "Exportar CSV",
+                  icon: <SymbolicIcon name="upload" size={14} />,
+                  onSelect: () => exportCSV(),
+                },
+              ]}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="hidden md:block">
+        <PageHeader
+          title="Gastos"
+          subtitle={headerSubtitle}
+          actions={
+            <>
+              <PeriodNavigator
+                month={filters.month ?? periodMonth}
+                onChange={setPeriodMonth}
+              />
+              <button
+                onClick={exportCSV}
+                className="gnome-btn-secondary-round text-sm"
+                title="Exportar gastos a CSV"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="inline mr-1">
+                  <path
+                    d="M3 10v3h10v-3M8 2v8M5 7l3 3 3-3"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Exportar CSV
+              </button>
+              <button
+                onClick={() => setEditing(null)}
+                className="gnome-btn-primary-round text-sm"
+              >
+                <span className="text-base leading-none">+</span>
+                <span>Nuevo gasto</span>
+              </button>
+            </>
+          }
+        />
+      </div>
 
       {/* Category suggestions banner */}
       {showSuggestions && (
@@ -892,17 +944,22 @@ export default function ExpensesPage() {
           ref={suggestionsBannerRef}
           className="card border-l-4 border-l-purple-500 bg-purple-500/5"
         >
-          <div className="px-4 py-3 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[var(--text-primary)]">
-                ✨ IA sugirió categorías para {suggestionsData.length} gasto
-                {suggestionsData.length !== 1 ? "s" : ""}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-[var(--text-primary)] sm:text-sm">
+                <SymbolicIcon
+                  name="sparkles"
+                  size={14}
+                  className="mr-1 inline-block align-[-2px] text-[var(--color-primary-strong)]"
+                />
+                {suggestionsData.length} sugerencia
+                {suggestionsData.length !== 1 ? "s" : ""} de categoría
               </p>
-              <p className="text-xs text-[var(--text-tertiary)] mt-0.5">
+              <p className="mt-0.5 hidden text-xs text-[var(--text-tertiary)] sm:block">
                 Revisá las sugerencias inline y aplicá las que correspondan
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <button
                 onClick={async () => {
                   await approveAllSuggestions(0.7);
@@ -910,8 +967,9 @@ export default function ExpensesPage() {
                   refetchSuggestions();
                 }}
                 className="gnome-btn-secondary-round text-xs"
+                title="Aplica las sugerencias con confianza alta (≥70%)"
               >
-                Aplicar todas (≥70%)
+                Aplicar todas
               </button>
               <button
                 onClick={async () => {
@@ -965,64 +1023,109 @@ export default function ExpensesPage() {
                 ? filterDateFrom.slice(0, 7)
                 : undefined
               : monthFilter);
+          const statCards = (
+            <div
+              aria-busy={statsFetching}
+              className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-4 ${
+                statsFetching ? "opacity-70" : ""
+              }`}
+            >
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Total ARS</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    formatMoney(arsTotal, "ARS")
+                  )}
+                </p>
+              </div>
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Gastos</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-10 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    totalCount
+                  )}
+                </p>
+              </div>
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Promedio ARS</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    formatMoney(avg, "ARS")
+                  )}
+                </p>
+              </div>
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Gasto más alto</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    formatMoney(max, "ARS")
+                  )}
+                </p>
+              </div>
+            </div>
+          );
+
           return (
             <>
-              <div className="flex items-center justify-between">
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Resumen</h2>
-                <Link
-                  to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
-                  className="text-xs text-[var(--color-primary-strong)] hover:underline"
+              <div className="md:hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowMobileSummary((current) => !current)}
+                  aria-expanded={showMobileSummary}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] px-4 py-2.5 text-left shadow-[var(--shadow-sm)]"
                 >
-                  Ver análisis por categoría →
-                </Link>
+                  <span className="min-w-0 truncate text-sm text-[var(--text-primary)]">
+                    {expenseStats === undefined ? (
+                      "Cargando resumen…"
+                    ) : (
+                      <>
+                        <b>{totalCount}</b> gastos · <b>{formatMoney(arsTotal, "ARS")}</b> ·
+                        prom. {formatMoney(avg, "ARS")}
+                      </>
+                    )}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                    Resumen
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      aria-hidden="true"
+                      className={`transition-transform ${showMobileSummary ? "rotate-180" : ""}`}
+                    >
+                      <path
+                        d="M3 4.5L6 7.5L9 4.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </button>
+                {showMobileSummary && <div className="mt-3">{statCards}</div>}
               </div>
-              {/* Stats cards */}
-              <div
-                aria-busy={statsFetching}
-                className={`grid grid-cols-2 sm:grid-cols-4 gap-3 transition-opacity ${
-                  statsFetching ? "opacity-70" : ""
-                }`}
-              >
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Total ARS</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      formatMoney(arsTotal, "ARS")
-                    )}
-                  </p>
+
+              <div className="hidden md:block">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Resumen</h2>
+                  <Link
+                    to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
+                    className="text-xs text-[var(--color-primary-strong)] hover:underline"
+                  >
+                    Ver análisis por categoría →
+                  </Link>
                 </div>
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Gastos</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-10 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      totalCount
-                    )}
-                  </p>
-                </div>
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Promedio ARS</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      formatMoney(avg, "ARS")
-                    )}
-                  </p>
-                </div>
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Mayor ARS</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      formatMoney(max, "ARS")
-                    )}
-                  </p>
-                </div>
+                {statCards}
               </div>
             </>
           );
