@@ -47,6 +47,7 @@ import { hasMorePages, paginationLabel } from "../utils/pagination";
 import { ExpensesFilterBar } from "../components/expenses/ExpensesFilterBar";
 import PeriodNavigator from "../components/PeriodNavigator";
 import PageHeader from "../components/ui/PageHeader";
+import ActionMenu from "../components/ui/ActionMenu";
 import { formatMonth } from "../utils/period";
 
 type SortField = "date" | "category" | "bank" | "person" | "amount";
@@ -1071,20 +1072,23 @@ export default function ExpensesPage() {
                   sort={sort}
                   onSort={handleSort}
                 />
+                <th className="w-12 px-1 py-3">
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-color)]">
               {isLoading ? (
                 [...Array(8)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={6}>
+                    <td colSpan={7}>
                       <SkeletonRow />
                     </td>
                   </tr>
                 ))
               ) : expenses.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-4">
+                  <td colSpan={7} className="px-4 py-4">
                     <EmptyState
                       icon="list"
                       title={
@@ -1119,7 +1123,7 @@ export default function ExpensesPage() {
                         {showDateHeader && (
                           <tr key={`date-${exp.date}`}>
                             <td
-                              colSpan={6}
+                              colSpan={7}
                               className="px-4 py-2 text-xs font-medium text-[var(--text-tertiary)] bg-[var(--color-base-alt)]"
                             >
                               {formatDateDMY(exp.date)}
@@ -1207,48 +1211,6 @@ export default function ExpensesPage() {
                                   )}
                                 </span>
                               </button>
-                              <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditing(exp);
-                                  }}
-                                  className="p-1 rounded text-[var(--text-tertiary)] hover:text-primary hover:bg-[var(--color-base-alt)] transition"
-                                  title="Editar"
-                                  aria-label={`Editar ${exp.description}`}
-                                >
-                                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                                    <path
-                                      d="M10.5 1.5l2 2-8 8H2.5v-2l8-8z"
-                                      stroke="currentColor"
-                                      strokeWidth="1.2"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDeleteConfirm({
-                                      id: exp.id,
-                                      description: exp.description,
-                                    });
-                                  }}
-                                  className="p-1 rounded text-[var(--text-tertiary)] hover:text-danger hover:bg-[var(--color-base-alt)] transition"
-                                  title="Eliminar"
-                                  aria-label={`Eliminar ${exp.description}`}
-                                >
-                                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                                    <path
-                                      d="M3 4h8M5 4V3a1 1 0 011-1h2a1 1 0 011 1v1M4.5 4v7a1 1 0 001 1h3a1 1 0 001-1V4"
-                                      stroke="currentColor"
-                                      strokeWidth="1.2"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                </button>
-                              </div>
                             </div>
                             {/* Mobile: category + cuenta chip + otros tags under title */}
                             <div className="text-xs flex gap-1.5 items-center flex-wrap md:hidden">
@@ -1483,6 +1445,53 @@ export default function ExpensesPage() {
                               </span>
                             </button>
                           </td>
+                          <td className="px-1 py-3">
+                            <ActionMenu
+                              label={`Acciones para ${exp.description}`}
+                              items={[
+                                {
+                                  label: "Ver detalle",
+                                  icon: <SymbolicIcon name="search" size={14} />,
+                                  onSelect: () => setDetailExpense(exp),
+                                },
+                                {
+                                  label: "Editar gasto",
+                                  icon: <SymbolicIcon name="pencil" size={14} />,
+                                  onSelect: () => setEditing(exp),
+                                },
+                                {
+                                  label: "Cambiar categoría",
+                                  icon: <SymbolicIcon name="tag" size={14} />,
+                                  onSelect: (rect) =>
+                                    setQuickEdit({
+                                      expenseId: exp.id,
+                                      type: "category",
+                                      rect,
+                                    }),
+                                },
+                                {
+                                  label: "Cambiar cuenta",
+                                  icon: <SymbolicIcon name="card" size={14} />,
+                                  onSelect: (rect) =>
+                                    setQuickEdit({
+                                      expenseId: exp.id,
+                                      type: "cuenta",
+                                      rect,
+                                    }),
+                                },
+                                {
+                                  label: "Eliminar gasto",
+                                  icon: <SymbolicIcon name="trash" size={14} />,
+                                  danger: true,
+                                  onSelect: () =>
+                                    setDeleteConfirm({
+                                      id: exp.id,
+                                      description: exp.description,
+                                    }),
+                                },
+                              ]}
+                            />
+                          </td>
                         </tr>
                       </Fragment>
                     );
@@ -1580,6 +1589,13 @@ export default function ExpensesPage() {
           onEdit={() => {
             setDetailExpense(null);
             setEditing(detailExpense);
+          }}
+          onDelete={() => {
+            setDetailExpense(null);
+            setDeleteConfirm({
+              id: detailExpense.id,
+              description: detailExpense.description,
+            });
           }}
         />
       )}

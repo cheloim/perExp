@@ -7,6 +7,8 @@ interface Props {
   expense: Expense;
   onClose: () => void;
   onEdit: () => void;
+  /** Deletes the expense after the parent confirms the action. */
+  onDelete?: () => void;
 }
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
@@ -16,7 +18,7 @@ const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   mercadopago: "MercadoPago",
 };
 
-export default function ExpenseDetailModal({ expense, onClose, onEdit }: Props) {
+export default function ExpenseDetailModal({ expense, onClose, onEdit, onDelete }: Props) {
   const accountLabel = (() => {
     if (expense.card) {
       return `${expense.card}${expense.bank ? ` · ${expense.bank}` : ""}`;
@@ -74,32 +76,6 @@ export default function ExpenseDetailModal({ expense, onClose, onEdit }: Props) 
           )}
         </dl>
 
-        {expense.tags && expense.tags.filter((t) => t.group_name === "cuenta").length > 0 && (
-          <div>
-            <span className="text-xs text-[var(--text-tertiary)] uppercase">Cuenta</span>
-            <div className="flex flex-wrap gap-1 mt-1">
-              {expense.tags
-                .filter((t) => t.group_name === "cuenta")
-                .map((tag) => (
-                  <span
-                    key={tag.id}
-                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full"
-                    style={{
-                      backgroundColor: tag.color + "1F",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: tag.color }}
-                    />
-                    {tag.name}
-                  </span>
-                ))}
-            </div>
-          </div>
-        )}
-
         {expense.tags &&
           expense.tags.filter((t) => t.group_name !== "categoria" && t.group_name !== "cuenta")
             .length > 0 && (
@@ -136,7 +112,15 @@ export default function ExpenseDetailModal({ expense, onClose, onEdit }: Props) 
         </div>
 
         {/* Actions */}
-        <div className="flex gap-2 pt-2 border-t border-[var(--border-color)]">
+        <div className="flex flex-wrap gap-2 border-t border-[var(--border-color)] pt-2">
+          {onDelete && (
+            <button
+              onClick={onDelete}
+              className="flex-1 rounded-md border border-[var(--border-color)] px-3 py-2 text-sm font-medium text-[var(--color-danger-text)] transition-colors hover:bg-[var(--color-danger)]/10"
+            >
+              Eliminar
+            </button>
+          )}
           <button onClick={onClose} className="gnome-btn-secondary flex-1 text-sm">
             Cerrar
           </button>
