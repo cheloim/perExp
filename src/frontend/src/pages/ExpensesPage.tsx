@@ -500,9 +500,18 @@ export default function ExpensesPage() {
   const handleSave = async (data: ExpenseCreate) => {
     setSaveError(null);
     if (editing && editing.id) {
-      await updateMut.mutateAsync({ id: editing.id, data });
+      const updated = await updateMut.mutateAsync({ id: editing.id, data });
+      showToast("Gasto actualizado", "success", 5000, "bottom-center", {
+        body: `${updated.description} · ${formatMoney(updated.amount, updated.currency)}`,
+        action: { label: "Ver", onClick: () => setDetailExpense(updated) },
+      });
     } else {
-      await createMut.mutateAsync(data);
+      const saved = await createMut.mutateAsync(data);
+      showToast("Gasto guardado", "success", 5000, "bottom-center", {
+        body: `${saved.description} · ${formatMoney(saved.amount, saved.currency)}`,
+        action: { label: "Ver", onClick: () => setDetailExpense(saved) },
+        secondaryAction: { label: "Cargar otro", onClick: () => setEditing(null) },
+      });
     }
   };
 

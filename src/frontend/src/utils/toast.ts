@@ -25,6 +25,8 @@ export interface ToastRecord {
   /** The detail — shown when present. */
   body?: string;
   action?: ToastAction;
+  /** Optional second action rendered next to `action`. */
+  secondaryAction?: ToastAction;
   onUndo?: () => void;
   onConfirm?: () => void;
   kind: ToastKind;
@@ -107,12 +109,13 @@ export function showToast(
   type: "info" | "success" | "error" = "info",
   duration = 4000,
   position: ToastPosition = "bottom-center",
-  extra?: { body?: string; action?: ToastAction },
+  extra?: { body?: string; action?: ToastAction; secondaryAction?: ToastAction },
 ) {
   pushToast({
     message,
     body: extra?.body,
     action: extra?.action,
+    secondaryAction: extra?.secondaryAction,
     kind: type,
     duration,
     position,

@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense, type CSSProperties } from "react";
-import { Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
 import useSeoMeta from "./hooks/useSeoMeta";
 import Assistant, { readDrawerOpen, persistDrawerOpen } from "./components/assistant/Assistant";
 import {
@@ -43,6 +43,8 @@ import UploadProgressBanner from "./components/UploadProgressBanner";
 import SpeedDial from "./components/SpeedDial";
 import InstitutionalRoutes from "./pages/InstitutionalRoutes";
 import type { ExpenseCreate } from "./types";
+import { formatMoney } from "./utils/format";
+import { showToast } from "./utils/toast";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const ClasificacionPage = lazy(() => import("./pages/ClasificacionPage"));
@@ -246,6 +248,7 @@ export default function App() {
 
 function MainLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const isInvestments = location.pathname === "/investments";
   const [aiDrawerOpen, setAiDrawerOpen] = useState(readDrawerOpen);
   // Layout of the drawer outlives a reload too: a user who docked it to compare
@@ -274,12 +277,20 @@ function MainLayout() {
   // Global expense creation
   const createMut = useMutation({
     mutationFn: (data: ExpenseCreate) => createExpense(data),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["installments"] });
       queryClient.invalidateQueries({ queryKey: ["installments-monthly-load"] });
       queryClient.invalidateQueries({ queryKey: ["scheduled-expenses"] });
+      showToast("Gasto guardado", "success", 5000, "bottom-center", {
+        body: `${saved.description} · ${formatMoney(saved.amount, saved.currency)}`,
+        action: { label: "Ver gastos", onClick: () => navigate("/expenses") },
+        secondaryAction: {
+          label: "Cargar otro",
+          onClick: () => setTimeout(() => setNewExpenseOpen(true), 0),
+        },
+      });
     },
   });
 

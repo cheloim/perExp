@@ -123,6 +123,10 @@ export function ExpenseModal({
   const [showAdvanced, setShowAdvanced] = useState(
     !!initial?.notes || !!(initial?.installment_total && initial.installment_total > 1),
   );
+  // Manual entry is the common path; scanning is an explicit mode, not the
+  // first thing every new expense has to scroll past.
+  const [entryMode, setEntryMode] = useState<"manual" | "scan">("manual");
+  const amountInputRef = useRef<HTMLInputElement>(null);
 
   // Track dirty state for unsaved changes warning (GNOME HIG: confirmation before destructive actions)
   const [isDirty, setIsDirty] = useState(false);
@@ -522,6 +526,12 @@ export function ExpenseModal({
       setConfirmDiscard(true);
       return;
     }
+    // A manual draft is just as easy to lose as an OCR queue. Ask before
+    // throwing away what the user already typed.
+    if (!isQueueActive && isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
     onClose();
   };
 
@@ -546,7 +556,13 @@ export function ExpenseModal({
       </button>
     </div>
   ) : (
-    <div className="flex gap-2">
+    <div className="space-y-2">
+      {!isValid && !submitError && !saveError && (
+        <p className="text-xs text-[var(--text-tertiary)]">
+          Completá monto y descripción para guardar.
+        </p>
+      )}
+      <div className="flex gap-2">
       <button
         type="button"
         onClick={requestClose}
@@ -575,6 +591,7 @@ export function ExpenseModal({
             ? "Guardar y siguiente"
             : "Guardar"}
       </button>
+      </div>
     </div>
   );
 
@@ -586,6 +603,7 @@ export function ExpenseModal({
       closeLabel="Cerrar diálogo"
       size="md"
       footer={footer}
+      initialFocusRef={amountInputRef}
     >
       <div className="space-y-2.5">
         {(submitError || saveError) && (
@@ -601,7 +619,47 @@ export function ExpenseModal({
         )}
 
         {!initial && !isInstallmentsOnly && (
-          <section className="rounded-md border border-[var(--border-color)] p-3 space-y-2">
+          <div
+            role="tablist"
+            aria-label="Modo de alta"
+            className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--color-base-alt)] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={entryMode === "manual"}
+              onClick={() => setEntryMode("manual")}
+              className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
+                entryMode === "manual"
+                  ? "bg-[var(--color-surface)] text-[var(--text-primary)] shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Manual
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={entryMode === "scan"}
+              onClick={() => setEntryMode("scan")}
+              className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
+                entryMode === "scan"
+                  ? "bg-[var(--color-surface)] text-[var(--text-primary)] shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Comprobante
+            </button>
+          </div>
+        )}
+
+        {!initial && !isInstallmentsOnly && (
+          <section
+            aria-hidden={entryMode === "manual" ? true : undefined}
+            className={`rounded-md border border-[var(--border-color)] p-3 space-y-2 ${
+              entryMode === "manual" ? "hidden" : ""
+            }`}
+          >
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -736,9 +794,12 @@ export function ExpenseModal({
           <div className="col-span-2">
             <Field label="Monto" required>
               <input
+                ref={amountInputRef}
                 type="number"
                 inputMode="decimal"
-                value={form.amount}
+                value={form.amount || ""}
+                placeholder="0"
+                autoComplete="off"
                 onChange={(e) => set("amount", parseFloat(e.target.value) || 0)}
                 className="w-full px-3 py-1.5 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
               />
@@ -873,7 +934,18 @@ export function ExpenseModal({
           </div>
         </div>
 
+        {/* Advanced toggle */}
+        <button
+          type="button"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+          className="text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] transition flex items-center gap-1"
+        >
+          <span>{showAdvanced ? "▾" : "▸"}</span>
+          Más opciones
+        </button>
+
         {/* Etiquetas (multi-select + create) */}
+        {showAdvanced && (
         <div role="group" aria-labelledby="expense-tags-label">
           <span
             id="expense-tags-label"
@@ -953,16 +1025,7 @@ export function ExpenseModal({
             ) : null;
           })()}
         </div>
-
-        {/* Advanced toggle */}
-        <button
-          type="button"
-          onClick={() => setShowAdvanced(!showAdvanced)}
-          className="text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] transition flex items-center gap-1"
-        >
-          <span>{showAdvanced ? "▾" : "▸"}</span>
-          Más opciones
-        </button>
+        )}
 
         {/* Advanced section: Cuotas + Notas */}
         {showAdvanced && (
@@ -1088,10 +1151,14 @@ export function ExpenseModal({
         />
         <ConfirmDialog
           isOpen={confirmDiscard}
-          title="¿Descartar los gastos sin guardar?"
-          message={`Quedan ${pendingDrafts} ${pendingDrafts === 1 ? "gasto" : "gastos"} sin guardar del comprobante.`}
+          title={isQueueActive ? "¿Descartar los gastos sin guardar?" : "¿Descartar este gasto?"}
+          message={
+            isQueueActive
+              ? `Quedan ${pendingDrafts} ${pendingDrafts === 1 ? "gasto" : "gastos"} sin guardar del comprobante.`
+              : "Vas a perder los datos que ingresaste."
+          }
           confirmLabel="Descartar"
-          cancelLabel="Seguir revisando"
+          cancelLabel={isQueueActive ? "Seguir revisando" : "Seguir editando"}
           onConfirm={onClose}
           onCancel={() => setConfirmDiscard(false)}
           variant="danger"
