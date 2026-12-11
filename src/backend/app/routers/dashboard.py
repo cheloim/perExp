@@ -147,13 +147,13 @@ def export_monthly_report(
     current_user: User = Depends(get_current_user),
 ):
     try:
-        html = monthly_report_export(month, db, current_user)
+        html, exported_month = monthly_report_export(month, db, current_user)
     except ReportRequestError as exc:
         raise HTTPException(exc.status_code, exc.detail)
     return Response(
         content=html,
         media_type="text/html; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="reporte-{month}.html"'},
+        headers={"Content-Disposition": f'attachment; filename="reporte-{exported_month}.html"'},
     )
 
 

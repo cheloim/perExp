@@ -348,10 +348,11 @@ def get_monthly_report_detail(month: str | None, db: Session, current_user: User
     return data
 
 
-def monthly_report_export(month: str | None, db: Session, current_user: User) -> str:
+def monthly_report_export(month: str | None, db: Session, current_user: User) -> tuple[str, str]:
+    """Return the HTML snapshot and the normalized month used in its filename."""
     data = get_monthly_report_detail(month, db, current_user)
     user_name = current_user.full_name or current_user.email
-    return build_report_export_html(data, user_name)
+    return build_report_export_html(data, user_name), str(data["month"])
 
 
 def list_monthly_reports(db: Session, current_user: User) -> dict:
