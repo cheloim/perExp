@@ -852,62 +852,54 @@ export default function ExpensesPage() {
         </div>
       )}
       {/* Header — list-first on mobile: one compact row, then search and rows. */}
-      <div className="md:hidden">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Gastos
-            </h1>
-            <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">{headerSubtitle}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <PeriodNavigator
-              compact
-              month={filters.month ?? periodMonth}
-              onChange={setPeriodMonth}
-            />
-            <button
-              type="button"
-              onClick={() => setFiltersExpanded((current) => !current)}
-              aria-expanded={filtersExpanded}
-              aria-controls="expense-filter-fields"
-              aria-label="Filtros"
-              title="Filtros"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-[var(--text-secondary)] transition-colors hover:text-[var(--color-primary-strong)]"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M4 6h16M7 12h10M10 18h4"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-            <SavedViewsMenu
-              searchParams={searchParams}
-              onApply={(params) => setSearchParams(params)}
-            />
-            <ActionMenu
-              label="Más acciones de gastos"
-              items={[
-                {
-                  label: "Exportar CSV",
-                  icon: <SymbolicIcon name="upload" size={14} />,
-                  onSelect: () => exportCSV(),
-                },
-              ]}
-            />
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Gastos"
+        subtitle={headerSubtitle}
+        className="max-md:flex-row max-md:items-start max-md:justify-between max-md:gap-2"
+        actionsClassName="max-md:w-auto max-md:flex-nowrap"
+        actions={
+          <>
+            <div className="flex items-center gap-1 md:hidden">
+              <PeriodNavigator
+                compact
+                month={filters.month ?? periodMonth}
+                onChange={setPeriodMonth}
+              />
+              <button
+                type="button"
+                onClick={() => setFiltersExpanded((current) => !current)}
+                aria-expanded={filtersExpanded}
+                aria-controls="expense-filter-fields"
+                aria-label="Filtros"
+                title="Filtros"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-[var(--text-secondary)] transition-colors hover:text-[var(--color-primary-strong)]"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M4 6h16M7 12h10M10 18h4"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+              <SavedViewsMenu
+                searchParams={searchParams}
+                onApply={(params) => setSearchParams(params)}
+              />
+              <ActionMenu
+                label="Más acciones de gastos"
+                items={[
+                  {
+                    label: "Exportar CSV",
+                    icon: <SymbolicIcon name="upload" size={14} />,
+                    onSelect: () => exportCSV(),
+                  },
+                ]}
+              />
+            </div>
 
-      <div className="hidden md:block">
-        <PageHeader
-          title="Gastos"
-          subtitle={headerSubtitle}
-          actions={
-            <>
+            <div className="hidden items-center gap-2 md:flex">
               <PeriodNavigator month={filters.month ?? periodMonth} onChange={setPeriodMonth} />
               <button
                 onClick={exportCSV}
@@ -929,10 +921,10 @@ export default function ExpensesPage() {
                 <span className="text-base leading-none">+</span>
                 <span>Nuevo gasto</span>
               </button>
-            </>
-          }
-        />
-      </div>
+            </div>
+          </>
+        }
+      />
 
       {/* Category suggestions banner */}
       {showSuggestions && (
@@ -1072,42 +1064,59 @@ export default function ExpensesPage() {
           return (
             <>
               <div className="md:hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowMobileSummary((current) => !current)}
-                  aria-expanded={showMobileSummary}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] px-4 py-2.5 text-left shadow-[var(--shadow-sm)]"
-                >
-                  <span className="min-w-0 truncate text-sm text-[var(--text-primary)]">
-                    {expenseStats === undefined ? (
-                      "Cargando resumen…"
-                    ) : (
-                      <>
-                        <b>{totalCount}</b> gastos · <b>{formatMoney(arsTotal, "ARS")}</b> · prom.{" "}
-                        {formatMoney(avg, "ARS")}
-                      </>
-                    )}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
-                    Resumen
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 12 12"
-                      fill="none"
-                      aria-hidden="true"
-                      className={`transition-transform ${showMobileSummary ? "rotate-180" : ""}`}
-                    >
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileSummary((current) => !current)}
+                    aria-expanded={showMobileSummary}
+                    className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] px-4 py-2.5 text-left shadow-[var(--shadow-sm)]"
+                  >
+                    <span className="min-w-0 truncate text-sm text-[var(--text-primary)]">
+                      {expenseStats === undefined ? (
+                        "Cargando resumen…"
+                      ) : (
+                        <>
+                          <b>{totalCount}</b> gastos · <b>{formatMoney(arsTotal, "ARS")}</b> · prom.{" "}
+                          {formatMoney(avg, "ARS")}
+                        </>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                      Resumen
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 12 12"
+                        fill="none"
+                        aria-hidden="true"
+                        className={`transition-transform ${showMobileSummary ? "rotate-180" : ""}`}
+                      >
+                        <path
+                          d="M3 4.5L6 7.5L9 4.5"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                  </button>
+                  <Link
+                    to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
+                    aria-label="Ver análisis por categoría"
+                    title="Ver análisis por categoría"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] text-[var(--color-primary-strong)] shadow-[var(--shadow-sm)] transition-colors hover:bg-[var(--color-primary)]/10"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                       <path
-                        d="M3 4.5L6 7.5L9 4.5"
+                        d="M4 20V10M10 20V4M16 20v-7M22 20H2"
                         stroke="currentColor"
-                        strokeWidth="1.5"
+                        strokeWidth="1.8"
                         strokeLinecap="round"
-                        strokeLinejoin="round"
                       />
                     </svg>
-                  </span>
-                </button>
+                  </Link>
+                </div>
                 {showMobileSummary && <div className="mt-3">{statCards}</div>}
               </div>
 
