@@ -514,7 +514,7 @@ export default function ClasificacionPage() {
       )}
 
       <PageHeader
-        title="Clasificación"
+        title="Etiquetas y cuentas"
         subtitle="Categorías, cuentas y etiquetas de tus gastos"
         actions={
           <button

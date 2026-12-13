@@ -73,14 +73,6 @@ export function ExpenseModal({
     queryFn: getTags,
   });
 
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeGuardRef.current();
-    };
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, []);
-
   const [aiSuggested, setAiSuggested] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -107,7 +99,6 @@ export function ExpenseModal({
     return { ...EMPTY_FORM };
   });
   const formRef = useRef(form);
-  const closeGuardRef = useRef<() => void>(onClose);
   const updateForm = useCallback(
     (updater: ExpenseCreate | ((current: ExpenseCreate) => ExpenseCreate)) => {
       const nextForm = typeof updater === "function" ? updater(formRef.current) : updater;
@@ -534,10 +525,6 @@ export function ExpenseModal({
     }
     onClose();
   };
-
-  useEffect(() => {
-    closeGuardRef.current = requestClose;
-  });
 
   const footer = queueFinished ? (
     <div className="space-y-2">

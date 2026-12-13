@@ -27,6 +27,7 @@ describe("ActionMenu", () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onDelete).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Acciones para Supermercado Coto" })).toHaveFocus();
   });
 
   it("closes with Escape and restores focus to the trigger", async () => {

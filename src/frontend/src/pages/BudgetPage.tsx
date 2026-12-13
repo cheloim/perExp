@@ -180,8 +180,8 @@ function CategoryBar({
 
   const commitEdit = async () => {
     const next = Number(draft.replace(",", "."));
-    if (!Number.isFinite(next) || next < 0) {
-      setError("Ingresá un monto válido.");
+    if (!Number.isFinite(next) || next <= 0) {
+      setError("Ingresá un monto mayor a cero. Para quitarlo, usá Eliminar.");
       return;
     }
     setSaving(true);
@@ -1332,7 +1332,7 @@ function QuickConfigModal({
               onClick={() => onEditCategory(toEditItem(r))}
               title={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
               aria-label={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
-              className="h-7 px-2 rounded-lg text-xs font-medium text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition-colors"
+              className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-[var(--color-primary-strong)] transition-colors hover:bg-[var(--color-primary)]/10"
             >
               {r.hasBudget ? "Editar" : "Asignar"}
             </button>

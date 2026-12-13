@@ -170,7 +170,7 @@ export function ExpensesFilterBar({
                   type="button"
                   onClick={() => onClearChip(chip)}
                   aria-label={`Quitar filtro ${chip.label}`}
-                  className="relative flex h-6 w-6 items-center justify-center text-[var(--text-tertiary)] transition before:absolute before:-inset-2 before:content-[''] hover:text-[var(--text-primary)]"
+                  className="relative flex h-6 w-6 items-center justify-center text-[var(--text-tertiary)] transition before:absolute before:-inset-3 before:content-[''] hover:text-[var(--text-primary)]"
                 >
                   ×
                 </button>

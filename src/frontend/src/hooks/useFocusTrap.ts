@@ -16,19 +16,39 @@ const focusableIn = (container: HTMLElement) =>
     (el) => el.getClientRects().length > 0,
   );
 
+/**
+ * Open traps, oldest first. Only the newest dialog may handle Escape or Tab;
+ * otherwise a nested confirmation would fight with its parent dialog for the
+ * same keystroke.
+ */
+const trapStack: symbol[] = [];
+
 export function useFocusTrap(isActive: boolean, onEscape?: () => void) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const onEscapeRef = useRef(onEscape);
+
+  // The dialog can re-render with a newer onClose (for example after the
+  // form became dirty). Keep the trap's Escape handler pointing at the latest
+  // callback instead of the one captured on mount.
+  useEffect(() => {
+    onEscapeRef.current = onEscape;
+  });
 
   useEffect(() => {
     if (!isActive || !containerRef.current) return;
+
+    const id = Symbol("focus-trap");
+    trapStack.push(id);
 
     const container = containerRef.current;
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (trapStack[trapStack.length - 1] !== id) return;
+
       if (e.key === "Escape") {
-        onEscape?.();
+        onEscapeRef.current?.();
         return;
       }
       if (e.key !== "Tab") return;
@@ -64,6 +84,8 @@ export function useFocusTrap(isActive: boolean, onEscape?: () => void) {
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      const index = trapStack.indexOf(id);
+      if (index >= 0) trapStack.splice(index, 1);
       if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
   }, [isActive]);

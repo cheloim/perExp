@@ -273,7 +273,7 @@ export default function GuideBudgetingPage() {
           </p>
           <Steps
             items={[
-              'Hacé click en "+ Nuevo evento" en la página de presupuesto',
+              'En Presupuesto, abrí el menú ⋯ y elegí "Nuevo evento"',
               "Completá nombre, fechas de inicio y fin, y presupuesto total",
               "Cuando registres gastos durante el evento, el bot te preguntará si pertenecen al evento",
               "El progreso del evento se actualiza automáticamente con cada gasto vinculado",

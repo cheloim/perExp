@@ -121,7 +121,9 @@ export default function ActionMenu({
       return;
     }
     if (event.key === "Tab") {
-      close();
+      // Return to the trigger; the browser's default Tab then leaves from
+      // there instead of from a menu item that is about to unmount.
+      close(true);
       return;
     }
     if (buttons.length === 0) return;
@@ -146,6 +148,9 @@ export default function ActionMenu({
     if (item.disabled) return;
     const rect = triggerRef.current?.getBoundingClientRect() ?? new DOMRect();
     setOpen(false);
+    // A dialog opened from an item captures the active element as its
+    // previouslyFocused. Keep that element on the row trigger, not on body.
+    triggerRef.current?.focus();
     item.onSelect(rect);
   };
 
