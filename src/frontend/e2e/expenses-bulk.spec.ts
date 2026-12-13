@@ -269,12 +269,17 @@ test("changing a filter clears the selection", async ({ page }) => {
   await expect(bar(page)).toHaveCount(0);
 });
 
-test("the description search lives inside the filters section", async ({ page }) => {
+test("the description search lives inside the filters section", async ({ page, isMobile }) => {
   await openExpenses(page);
 
   const filters = page.getByTestId("expense-filters");
   await expect(filters.getByRole("textbox", { name: "Buscar gastos" })).toBeVisible();
-  await expect(filters.getByRole("button", { name: "Filtros" })).toBeVisible();
+  if (isMobile) {
+    // The filter toggle moved to the compact mobile header; the search stays in the section.
+    await expect(page.getByRole("button", { name: "Filtros" })).toBeVisible();
+  } else {
+    await expect(filters.getByRole("button", { name: "Filtros" })).toBeVisible();
+  }
 });
 
 test("export selected downloads only the selected rows", async ({ page }) => {

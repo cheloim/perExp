@@ -290,10 +290,17 @@ test("sort headers are keyboard operable and expose aria-sort", async ({ page })
 test("row actions become visible when focused from the keyboard", async ({ page }) => {
   await openExpenses(page);
 
-  const edit = page.getByRole("button", { name: "Editar Farmacia Central" }).first();
-  await edit.focus();
+  const actions = page.getByRole("button", { name: "Acciones para Farmacia Central" }).first();
+  await actions.focus();
+  await expect(actions).toBeVisible();
 
-  await expect(edit.locator("..")).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: "Acciones para Farmacia Central" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Editar gasto" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
 });
 
 test("the empty state offers to clear the filters, and clearing restores the list", async ({
@@ -347,12 +354,17 @@ test("the result count is announced politely", async ({ page }) => {
   await expect(live).toHaveText(/Mostrando 1 de 3 gastos? para «netflix»/);
 });
 
-test("CSV export honors the active search", async ({ page }) => {
+test("CSV export honors the active search", async ({ page, isMobile }) => {
   const requests = await openExpenses(page);
   await searchBox(page).fill("netflix");
   await expect(page).toHaveURL(/[?&]q=netflix/);
 
-  await page.getByRole("button", { name: /csv/i }).click();
+  if (isMobile) {
+    await page.getByRole("button", { name: "Más acciones de gastos" }).click();
+    await page.getByRole("menuitem", { name: "Exportar CSV" }).click();
+  } else {
+    await page.getByRole("button", { name: /csv/i }).click();
+  }
 
   await expect
     .poll(() => requests.filter((u) => u.searchParams.get("limit") === "10000").length)
