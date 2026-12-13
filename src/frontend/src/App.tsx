@@ -379,7 +379,17 @@ function MainLayout() {
         });
         if (!show) return;
 
-        timer = setTimeout(() => setShowWhatsNew(true), 1500);
+        const reveal = () => {
+          if (cancelled) return;
+          // Never open the release modal on top of a dialog the user already
+          // has open (Nuevo gasto, a confirmation, the assistant…).
+          if (document.querySelector('[role="dialog"]')) {
+            timer = setTimeout(reveal, 1500);
+            return;
+          }
+          setShowWhatsNew(true);
+        };
+        timer = setTimeout(reveal, 1500);
       } catch {
         // Ignore errors
       }

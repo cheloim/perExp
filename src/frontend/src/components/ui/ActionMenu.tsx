@@ -76,7 +76,8 @@ export default function ActionMenu({
     );
     const below = rect.bottom + 4;
     const above = rect.top - height - 4;
-    const top = below + height > window.innerHeight - VIEWPORT_GAP && above > VIEWPORT_GAP ? above : below;
+    const top =
+      below + height > window.innerHeight - VIEWPORT_GAP && above > VIEWPORT_GAP ? above : below;
 
     setPosition({ top, left });
   }, [align, items.length, open]);
@@ -109,7 +110,8 @@ export default function ActionMenu({
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const buttons = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [],
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ??
+        [],
     );
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
 
@@ -188,13 +190,14 @@ export default function ActionMenu({
                 disabled={item.disabled}
                 onClick={() => select(item)}
                 className={`flex min-h-9 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--color-base-alt)] focus-visible:bg-[var(--color-base-alt)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                  item.danger
-                    ? "text-[var(--color-danger-text)]"
-                    : "text-[var(--text-primary)]"
+                  item.danger ? "text-[var(--color-danger-text)]" : "text-[var(--text-primary)]"
                 }`}
               >
                 {item.icon && (
-                  <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center" aria-hidden="true">
+                  <span
+                    className="flex h-4 w-4 flex-shrink-0 items-center justify-center"
+                    aria-hidden="true"
+                  >
                     {item.icon}
                   </span>
                 )}

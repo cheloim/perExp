@@ -206,7 +206,7 @@ describe("BudgetPage summary and comparison", () => {
       await screen.findByRole("heading", { name: "Presupuesto", level: 1 }),
     ).toBeInTheDocument();
     const summary = screen.getByRole("region", { name: "Resumen del presupuesto" });
-    for (const label of ["Presupuestado", "Gastado", "Disponible", "Ritmo diario"]) {
+    for (const label of ["Presupuestado", "Gastado", "Disponible", "Promedio diario"]) {
       expect(within(summary).getByText(label)).toBeInTheDocument();
     }
 

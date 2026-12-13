@@ -18,7 +18,9 @@ describe("ActionMenu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Acciones para Supermercado Coto" }));
-    expect(screen.getByRole("menu", { name: "Acciones para Supermercado Coto" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("menu", { name: "Acciones para Supermercado Coto" }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Editar gasto" }));
 
@@ -28,12 +30,7 @@ describe("ActionMenu", () => {
   });
 
   it("closes with Escape and restores focus to the trigger", async () => {
-    render(
-      <ActionMenu
-        label="Acciones"
-        items={[{ label: "Editar", onSelect: vi.fn() }]}
-      />,
-    );
+    render(<ActionMenu label="Acciones" items={[{ label: "Editar", onSelect: vi.fn() }]} />);
 
     const trigger = screen.getByRole("button", { name: "Acciones" });
     fireEvent.click(trigger);
@@ -58,7 +55,9 @@ describe("ActionMenu", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Acciones" }));
-    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Ver detalle" })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole("menuitem", { name: "Ver detalle" })).toHaveFocus(),
+    );
 
     fireEvent.keyDown(screen.getByRole("menu", { name: "Acciones" }), { key: "ArrowDown" });
     expect(screen.getByRole("menuitem", { name: "Editar" })).toHaveFocus();

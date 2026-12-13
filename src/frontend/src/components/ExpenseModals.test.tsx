@@ -733,9 +733,7 @@ describe("ExpenseModal manual entry", () => {
 
     const amount = screen.getByLabelText(/^Monto/);
     await waitFor(() => expect(amount).toHaveFocus());
-    expect(
-      screen.queryByRole("button", { name: /escanear comprobante/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /escanear comprobante/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Comprobante" }));
     expect(screen.getByRole("tab", { name: "Comprobante" })).toHaveAttribute(
@@ -758,9 +756,7 @@ describe("ExpenseModal manual entry", () => {
     });
     fireEvent.keyDown(document, { key: "Escape" });
 
-    expect(
-      await screen.findByRole("dialog", { name: "¿Descartar este gasto?" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("dialog", { name: "¿Descartar este gasto?" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
     expect(onClose).toHaveBeenCalled();
   });

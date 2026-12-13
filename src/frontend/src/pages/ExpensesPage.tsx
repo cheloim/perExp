@@ -76,15 +76,17 @@ function SelectAllCheckbox({
   }, [indeterminate]);
 
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      aria-label={label}
-      title={label}
-      className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
-    />
+    <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={label}
+        title={label}
+        className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
+      />
+    </label>
   );
 }
 
@@ -906,10 +908,7 @@ export default function ExpensesPage() {
           subtitle={headerSubtitle}
           actions={
             <>
-              <PeriodNavigator
-                month={filters.month ?? periodMonth}
-                onChange={setPeriodMonth}
-              />
+              <PeriodNavigator month={filters.month ?? periodMonth} onChange={setPeriodMonth} />
               <button
                 onClick={exportCSV}
                 className="gnome-btn-secondary-round text-sm"
@@ -926,10 +925,7 @@ export default function ExpensesPage() {
                 </svg>
                 Exportar CSV
               </button>
-              <button
-                onClick={() => setEditing(null)}
-                className="gnome-btn-primary-round text-sm"
-              >
+              <button onClick={() => setEditing(null)} className="gnome-btn-primary-round text-sm">
                 <span className="text-base leading-none">+</span>
                 <span>Nuevo gasto</span>
               </button>
@@ -1087,8 +1083,8 @@ export default function ExpensesPage() {
                       "Cargando resumen…"
                     ) : (
                       <>
-                        <b>{totalCount}</b> gastos · <b>{formatMoney(arsTotal, "ARS")}</b> ·
-                        prom. {formatMoney(avg, "ARS")}
+                        <b>{totalCount}</b> gastos · <b>{formatMoney(arsTotal, "ARS")}</b> · prom.{" "}
+                        {formatMoney(avg, "ARS")}
                       </>
                     )}
                   </span>
@@ -1141,7 +1137,7 @@ export default function ExpensesPage() {
           <table className="w-full">
             <thead className="bg-[var(--color-surface)] border-b border-[var(--border-color)]">
               <tr>
-                <th className="w-10 px-3 py-3">
+                <th className="w-12 px-0 py-1 text-center">
                   <SelectAllCheckbox
                     checked={allVisibleSelected}
                     indeterminate={someVisibleSelected}
@@ -1251,15 +1247,17 @@ export default function ExpensesPage() {
                           }`}
                           style={missing ? { borderLeft: "3px solid #f6d32d" } : undefined}
                         >
-                          <td className="w-10 px-3 py-3">
-                            <input
-                              type="checkbox"
-                              checked={selectedIds.has(exp.id)}
-                              onClick={(e) => toggleRowSelection(exp.id, e.shiftKey)}
-                              onChange={() => {}}
-                              aria-label={`Seleccionar ${exp.description}`}
-                              className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
-                            />
+                          <td className="w-12 px-0 py-1 text-center">
+                            <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.has(exp.id)}
+                                onClick={(e) => toggleRowSelection(exp.id, e.shiftKey)}
+                                onChange={() => {}}
+                                aria-label={`Seleccionar ${exp.description}`}
+                                className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
+                              />
+                            </label>
                           </td>
                           {isDateSort ? (
                             <td className="px-4 py-3 hidden sm:table-cell" />

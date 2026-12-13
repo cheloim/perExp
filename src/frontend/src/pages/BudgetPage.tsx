@@ -17,6 +17,7 @@ import {
 import { Select } from "../components/ui/Select";
 import ChartCard from "../components/ui/ChartCard";
 import Dialog from "../components/ui/Dialog";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import Field from "../components/ui/Field";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
@@ -710,6 +711,7 @@ function EditBudgetModal({
   const [group, setGroup] = useState<string | null>(null);
   const [levelsText, setLevelsText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const value = amount ?? fallback;
   const levelsFallback =
     existing?.alert_thresholds?.map((l) => Math.round(l * 100)).join(", ") ?? "75, 90, 100";
@@ -783,7 +785,7 @@ function EditBudgetModal({
           {existing && (
             <button
               type="button"
-              onClick={() => deleteMutation.mutate()}
+              onClick={() => setConfirmDelete(true)}
               disabled={deleteMutation.isPending || saveMutation.isPending}
               className="px-4 py-2 rounded-lg text-sm font-medium text-[var(--color-danger-text)] border border-[var(--color-danger)]/30 hover:bg-[var(--color-danger)]/10 disabled:opacity-50"
             >
@@ -871,6 +873,17 @@ function EditBudgetModal({
           />
         </Field>
       </div>
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        title="Eliminar presupuesto"
+        message={`¿Eliminar el límite de ${category.category_name}? Los gastos se conservan.`}
+        confirmLabel="Eliminar"
+        onConfirm={() => {
+          setConfirmDelete(false);
+          deleteMutation.mutate();
+        }}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </Dialog>
   );
 }
@@ -1094,7 +1107,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
           </section>
 
           <section>
-            <p className="text-sm font-semibold text-primary">Ritmo diario y eventos</p>
+            <p className="text-sm font-semibold text-primary">Promedio diario y eventos</p>
             <p className={block}>
               El ritmo compara tu gasto por día contra el ideal según tu presupuesto. Dentro de
               banda = vas a cerrar bien el mes. Los eventos (vacaciones, mudanza) son presupuestos
@@ -2022,6 +2035,7 @@ export default function BudgetPage() {
   const [showHelp, setShowHelp] = useState(false);
   const [linkingEvent, setLinkingEvent] = useState<BudgetEvent | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<BudgetEvent | null>(null);
+  const [deleteEventConfirm, setDeleteEventConfirm] = useState<number | null>(null);
 
   const {
     data: summary,
@@ -2185,9 +2199,9 @@ export default function BudgetPage() {
       tone: totalAvailable < 0 ? "danger" : "success",
     },
     {
-      label: "Ritmo diario",
+      label: "Promedio diario",
       value: formatMoney(dailyAvg, budgetCurrency),
-      meta: `esperado ${formatMoney(expectedToday, budgetCurrency)}`,
+      meta: `acumulado esperado ${formatMoney(expectedToday, budgetCurrency)}`,
       tone: paceOk ? "default" : "warning",
     },
   ];
@@ -2274,7 +2288,9 @@ export default function BudgetPage() {
               onClick={() => setShowQuickConfig(true)}
               className="gnome-btn-primary max-md:flex-1 gap-2"
             >
-              <span aria-hidden="true" className="text-base leading-none">+</span>
+              <span aria-hidden="true" className="text-base leading-none">
+                +
+              </span>
               Asignar presupuesto
             </button>
             <ActionMenu
@@ -2469,7 +2485,7 @@ export default function BudgetPage() {
                     key={event.id}
                     event={event}
                     currency={budgetCurrency}
-                    onDelete={(id) => deleteEventMutation.mutate(id)}
+                    onDelete={(id) => setDeleteEventConfirm(id)}
                     onLinkExpenses={setLinkingEvent}
                     onClick={setSelectedEvent}
                   />
@@ -2611,6 +2627,17 @@ export default function BudgetPage() {
           onClose={() => setSelectedEvent(null)}
         />
       )}
+      <ConfirmDialog
+        isOpen={deleteEventConfirm !== null}
+        title="Eliminar evento"
+        message="Los gastos vinculados se conservan; solo se elimina el evento temporal. Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        onConfirm={() => {
+          if (deleteEventConfirm !== null) deleteEventMutation.mutate(deleteEventConfirm);
+          setDeleteEventConfirm(null);
+        }}
+        onCancel={() => setDeleteEventConfirm(null)}
+      />
     </div>
   );
 }

@@ -563,34 +563,34 @@ export function ExpenseModal({
         </p>
       )}
       <div className="flex gap-2">
-      <button
-        type="button"
-        onClick={requestClose}
-        className="flex-1 px-4 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
-      >
-        Cancelar
-      </button>
-      {isQueueActive && draftStatuses[draftIndex] === "pending" && (
         <button
           type="button"
-          onClick={handleSkip}
-          className="px-3 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+          onClick={requestClose}
+          className="flex-1 px-4 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
         >
-          Omitir
+          Cancelar
         </button>
-      )}
-      <button
-        type="button"
-        onClick={() => void handleSubmit()}
-        disabled={!isValid || isSaving || isSubmitting}
-        className="flex-1 px-4 py-2 rounded-md bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
-      >
-        {isSaving || isSubmitting
-          ? "Guardando..."
-          : isQueueActive && pendingDrafts > 1
-            ? "Guardar y siguiente"
-            : "Guardar"}
-      </button>
+        {isQueueActive && draftStatuses[draftIndex] === "pending" && (
+          <button
+            type="button"
+            onClick={handleSkip}
+            className="px-3 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+          >
+            Omitir
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void handleSubmit()}
+          disabled={!isValid || isSaving || isSubmitting}
+          className="flex-1 px-4 py-2 rounded-md bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
+        >
+          {isSaving || isSubmitting
+            ? "Guardando..."
+            : isQueueActive && pendingDrafts > 1
+              ? "Guardar y siguiente"
+              : "Guardar"}
+        </button>
       </div>
     </div>
   );
@@ -946,85 +946,85 @@ export function ExpenseModal({
 
         {/* Etiquetas (multi-select + create) */}
         {showAdvanced && (
-        <div role="group" aria-labelledby="expense-tags-label">
-          <span
-            id="expense-tags-label"
-            className="text-xs font-medium text-[var(--text-secondary)]"
-          >
-            Etiquetas
-          </span>
-          {(() => {
-            const selectedOtros = selectedTags.filter((t) => t.group_name === "otros");
-            return selectedOtros.length > 0 ? (
-              <div className="flex flex-wrap gap-1 mb-1.5">
-                {selectedOtros.map((tag) => (
-                  <span
-                    key={tag.id}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium text-white"
-                    style={{ backgroundColor: tag.color }}
-                  >
-                    {tag.name}
-                    <button
-                      type="button"
-                      onClick={() => toggleTag(tag.id)}
-                      className="ml-0.5 hover:opacity-70"
-                    >
-                      ✕
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : null;
-          })()}
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              value={newTagName}
-              onChange={(e) => setNewTagName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  if (filteredNewTag) handleCreateInlineTag();
-                }
-              }}
-              placeholder="Buscar o crear etiqueta..."
-              aria-label="Buscar o crear etiqueta"
-              className="flex-1 px-3 py-1.5 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
-            />
-          </div>
-          {(() => {
-            const otrosAvailable = availableTags.filter((t) => t.group_name === "otros");
-            return otrosAvailable.length > 0 || filteredNewTag ? (
-              <div className="mt-1.5">
-                <div className="flex flex-wrap gap-1">
-                  {otrosAvailable.map((tag) => (
-                    <button
+          <div role="group" aria-labelledby="expense-tags-label">
+            <span
+              id="expense-tags-label"
+              className="text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Etiquetas
+            </span>
+            {(() => {
+              const selectedOtros = selectedTags.filter((t) => t.group_name === "otros");
+              return selectedOtros.length > 0 ? (
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {selectedOtros.map((tag) => (
+                    <span
                       key={tag.id}
-                      type="button"
-                      onClick={() => toggleTag(tag.id)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium text-white"
+                      style={{ backgroundColor: tag.color }}
                     >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: tag.color }}
-                      />
                       {tag.name}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleTag(tag.id)}
+                        className="ml-0.5 hover:opacity-70"
+                      >
+                        ✕
+                      </button>
+                    </span>
                   ))}
-                  {filteredNewTag && (
-                    <button
-                      type="button"
-                      onClick={handleCreateInlineTag}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed border-[var(--color-primary)] text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition"
-                    >
-                      + Crear "{newTagName.trim()}"
-                    </button>
-                  )}
                 </div>
-              </div>
-            ) : null;
-          })()}
-        </div>
+              ) : null;
+            })()}
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={newTagName}
+                onChange={(e) => setNewTagName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (filteredNewTag) handleCreateInlineTag();
+                  }
+                }}
+                placeholder="Buscar o crear etiqueta..."
+                aria-label="Buscar o crear etiqueta"
+                className="flex-1 px-3 py-1.5 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+              />
+            </div>
+            {(() => {
+              const otrosAvailable = availableTags.filter((t) => t.group_name === "otros");
+              return otrosAvailable.length > 0 || filteredNewTag ? (
+                <div className="mt-1.5">
+                  <div className="flex flex-wrap gap-1">
+                    {otrosAvailable.map((tag) => (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        onClick={() => toggleTag(tag.id)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: tag.color }}
+                        />
+                        {tag.name}
+                      </button>
+                    ))}
+                    {filteredNewTag && (
+                      <button
+                        type="button"
+                        onClick={handleCreateInlineTag}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed border-[var(--color-primary)] text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition"
+                      >
+                        + Crear "{newTagName.trim()}"
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : null;
+            })()}
+          </div>
         )}
 
         {/* Advanced section: Cuotas + Notas */}
