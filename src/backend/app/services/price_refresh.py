@@ -10,7 +10,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.models import Investment, User
-from app.services import get_setting as _get_setting
+from app.services.investment_settings import get_setting as _get_setting
 
 logger = logging.getLogger(__name__)
 

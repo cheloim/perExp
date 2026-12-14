@@ -2545,7 +2545,7 @@ paths:
       tags:
         - investments
       summary: Get user investment settings
-      description: Retrieve all investment-related settings for the current user or a family group member, including broker credentials configuration status.
+      description: Retrieve non-sensitive investment settings and broker configuration status for the current user or a family group member. Credentials are never returned.
       operationId: get_settings_settings_get
       parameters:
         - name: user_id
@@ -4133,17 +4133,17 @@ paths:
     get:
       tags:
         - admin
-      summary: Get all settings
-      description: Return all key-value settings from the database.
+      summary: Get platform settings
+      description: Return non-sensitive key-value settings. Broker credentials and encrypted values are omitted.
       operationId: get_settings_admin_system_settings_get
       responses:
         '200':
-          description: Get all settings
+          description: Get platform settings
     put:
       tags:
         - admin
       summary: Update a setting
-      description: Create or update a key-value setting in the database.
+      description: Create or update a non-sensitive platform setting. Credential keys are rejected.
       operationId: update_setting_admin_system_settings_put
       requestBody:
         content:

@@ -46,6 +46,8 @@ jobs:
             echo "Applying alembic upgrade ${{ inputs.target }} with ${IMAGE}"
             podman run --rm --network "${NETWORK_NAME:-oikonomia}" \
               -e DATABASE_URL="$DB_URL" \
+              -e ENCRYPTION_KEY="${ENCRYPTION_KEY:-}" \
+              -e SECRET_KEY="${SECRET_KEY:-}" \
               --entrypoint alembic "$IMAGE" upgrade "${{ inputs.target }}"
 
             echo "Current revision:"
