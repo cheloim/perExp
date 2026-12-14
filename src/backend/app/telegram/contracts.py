@@ -140,7 +140,7 @@ _MENU_ACTIONS = {
 
 
 def menu_action(text: str) -> str | None:
-    """Map a persistent-keyboard label to an action, ignoring surrounding text."""
+    """Map a persistent-keyboard label (trimmed and case-insensitive) to an action."""
     return _MENU_ACTIONS.get((text or "").strip().lower())
 
 

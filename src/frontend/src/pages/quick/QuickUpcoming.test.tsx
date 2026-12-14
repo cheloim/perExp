@@ -45,6 +45,8 @@ describe("QuickUpcoming", () => {
     soon.setDate(soon.getDate() + 5);
     const far = new Date(today);
     far.setDate(far.getDate() + 45);
+    const boundary = new Date(today);
+    boundary.setDate(boundary.getDate() + 30);
 
     h.getScheduledSummary.mockResolvedValue({
       installments: [],
@@ -83,6 +85,14 @@ describe("QuickUpcoming", () => {
         frequency: "yearly",
         next_charge_date: localKey(far),
       },
+      {
+        id: 4,
+        description: "Borde 30",
+        amount: 1111,
+        currency: "ARS",
+        frequency: "monthly",
+        next_charge_date: localKey(boundary),
+      },
     ]);
 
     renderPage();
@@ -91,6 +101,7 @@ describe("QuickUpcoming", () => {
     expect(screen.getByText("iCloud")).toBeInTheDocument();
     expect(screen.getByText("No suma al total")).toBeInTheDocument();
     expect(screen.queryByText("Fondo anual")).not.toBeInTheDocument();
+    expect(screen.queryByText("Borde 30")).not.toBeInTheDocument();
 
     const totalCard = screen.getByText("Total 30 días").parentElement;
     expect(totalCard).toHaveTextContent(/1\.500/);
@@ -99,5 +110,15 @@ describe("QuickUpcoming", () => {
 
     const countCard = screen.getByText("Pagos").parentElement;
     expect(countCard).toHaveTextContent("2");
+  });
+
+  it("shows a recoverable error when the upcoming query fails", async () => {
+    h.getScheduledSummary.mockRejectedValueOnce(new Error("boom"));
+    h.getRecurringExpenses.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByText("No pudimos cargar los próximos pagos.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
 });

@@ -108,6 +108,34 @@ describe("QuickSummary", () => {
     expect(screen.queryByRole("button", { name: /vs\. mismo día/i })).not.toBeInTheDocument();
   });
 
+  it("uses the ARS-equivalent total for the headline and shows the USD subline", async () => {
+    h.getDashboard.mockResolvedValue({
+      ...SUMMARY,
+      total_amount: 6000,
+      by_currency: [
+        {
+          currency: "ARS",
+          total: 5000,
+          count: 2,
+          previous_total: 4000,
+          previous_mtd_total: 4000,
+        },
+        {
+          currency: "USD",
+          total: 100,
+          count: 1,
+          previous_total: 0,
+          previous_mtd_total: 0,
+        },
+      ],
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("$ 6.000,00")).toBeInTheDocument();
+    expect(screen.getByText(/incluye/)).toBeInTheDocument();
+  });
+
   it("shows a recoverable error when the dashboard query fails", async () => {
     h.getDashboard.mockRejectedValueOnce(new Error("boom"));
 

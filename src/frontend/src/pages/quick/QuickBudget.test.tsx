@@ -22,8 +22,8 @@ function summary(currency: "ARS" | "USD" = "ARS") {
     month: "2026-12",
     currency,
     total_budget: 1000,
-    total_spent: 400,
-    total_percentage: 40,
+    total_spent: 10,
+    total_percentage: 1,
     categories: [],
     trend_6m: [],
   };
@@ -64,5 +64,14 @@ describe("QuickBudget", () => {
 
     expect(await screen.findByText("PROMEDIO DIARIO")).toBeInTheDocument();
     expect(screen.getAllByText(/U\$S/).length).toBeGreaterThan(0);
+  });
+
+  it("shows a recoverable error when the budget query fails", async () => {
+    h.getBudgetSummary.mockRejectedValueOnce(new Error("boom"));
+
+    renderPage();
+
+    expect(await screen.findByText("No pudimos cargar el presupuesto.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
 });

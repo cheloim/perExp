@@ -92,7 +92,7 @@ export default function QuickUpcoming() {
   const today = new Date();
   const todayKey = localDateKey(today);
   const end = new Date(today);
-  end.setDate(end.getDate() + 30);
+  end.setDate(end.getDate() + 29);
   const endKey = localDateKey(end);
   const inNext30Days = (date?: string | null): boolean => {
     if (!date) return false;

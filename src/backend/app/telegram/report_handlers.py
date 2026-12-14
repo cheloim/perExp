@@ -297,6 +297,8 @@ async def cmd_cuotas(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return
 
+    context.user_data["user_id"] = user.id
+
     from app.services.bot_reports import build_upcoming_scheduled, get_group_user_ids
 
     db = bot_module().SessionLocal()
@@ -326,6 +328,8 @@ async def cmd_suscripciones(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     if not user:
         await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return
+
+    context.user_data["user_id"] = user.id
 
     from app.services.bot_reports import build_upcoming_recurring, get_group_user_ids
 

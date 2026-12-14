@@ -175,7 +175,7 @@ export default function QuickSummary() {
             {momLabel}
           </div>
           <div className="text-xs text-[var(--text-tertiary)]">
-            {useMtd ? "mes anterior" : "mes anterior"}
+            {useMtd ? "corte mismo día" : "mes completo"}
           </div>
         </div>
       </div>

@@ -14,7 +14,13 @@ from app.telegram import auth as telegram_auth
 from app.telegram.app import (
     COMMAND_HANDLERS,
     CONVERSATION_COMMANDS,
+    build_conversation_handler,
     build_standalone_handlers,
+)
+from app.telegram.constants import (
+    WAITING_EDIT_CONFIRM,
+    WAITING_EDIT_FIELD,
+    WAITING_EDIT_VALUE,
 )
 from app.telegram.contracts import (
     ASSISTANT_NAME,
@@ -26,7 +32,13 @@ from app.telegram.contracts import (
     menu_commands,
     saved_expense_keyboard,
 )
-from app.telegram.edit_handlers import _is_within_undo_window
+from app.telegram.edit_handlers import (
+    _is_within_undo_window,
+    handle_edit_confirm,
+    handle_edit_field,
+    handle_edit_quick,
+    handle_edit_value,
+)
 from app.telegram.report_handlers import _format_period_report
 
 
@@ -76,7 +88,7 @@ def test_saved_expense_keyboard_offers_edit_and_undo():
     assert "undo:99" in callbacks
 
 
-def test_standalone_handlers_register_quickedit_and_cancelar():
+def test_standalone_handlers_register_cancelar_without_owning_quickedit():
     handlers = build_standalone_handlers()
 
     callbacks = [
@@ -89,17 +101,69 @@ def test_standalone_handlers_register_quickedit_and_cancelar():
         for command in handler.commands
     }
 
-    assert r"^quickedit:" in callbacks
+    assert r"^quickedit:" not in callbacks
     assert r"^undo:" in callbacks
     assert "cancelar" in commands
 
 
-def test_saved_text_shows_the_description_so_the_user_can_verify_it():
-    expense = _expense(description="Café Tortoni")
+def test_conversation_entry_points_start_quickedit_and_keep_efield():
+    handler = build_conversation_handler()
+    entry_patterns = [
+        item.pattern.pattern
+        for item in handler.entry_points
+        if isinstance(item, CallbackQueryHandler)
+    ]
+    field_patterns = [
+        item.pattern.pattern
+        for item in handler.states[WAITING_EDIT_FIELD]
+        if isinstance(item, CallbackQueryHandler)
+    ]
 
-    text = telegram_bot._saved_text(expense)
+    assert r"^quickedit:" in entry_patterns
+    assert r"^efield:" in field_patterns
 
-    assert "Café Tortoni" in text
+
+def test_saved_card_edit_flow_updates_the_expense(db, test_user, monkeypatch):
+    from app.models import Expense
+
+    monkeypatch.setattr(telegram_bot, "SessionLocal", lambda: db)
+    monkeypatch.setattr(telegram_bot, "_get_user_by_chat_id", lambda _chat_id: test_user)
+    monkeypatch.setattr(db, "close", lambda: None)
+
+    expense = Expense(
+        date=date(2026, 12, 14),
+        description="Café Tortoni",
+        amount=3200.0,
+        currency="ARS",
+        user_id=test_user.id,
+        created_at=datetime.utcnow(),
+        is_income=False,
+    )
+    db.add(expense)
+    db.flush()
+
+    context = SimpleNamespace(user_data={})
+
+    quick = _Query(f"quickedit:{expense.id}")
+    state = asyncio.run(handle_edit_quick(_update(query=quick), context))
+    assert state == WAITING_EDIT_FIELD
+
+    field = _Query("efield:amount")
+    state = asyncio.run(handle_edit_field(_update(query=field), context))
+    assert state == WAITING_EDIT_VALUE
+
+    message = _Message()
+    message.text = "5000"
+    state = asyncio.run(handle_edit_value(_update(message=message), context))
+    assert state == WAITING_EDIT_CONFIRM
+    assert "Monto:" in message.replies[-1]
+
+    confirm = _Query("econf:yes")
+    state = asyncio.run(handle_edit_confirm(_update(query=confirm), context))
+    assert state == ConversationHandler.END
+
+    db.expire_all()
+    assert db.query(Expense).filter(Expense.id == expense.id).first().amount == 5000.0
 
 
 def test_saved_text_escapes_the_description():
@@ -116,8 +180,13 @@ def test_undo_window_uses_total_seconds_not_the_seconds_field():
         description="Viejo",
         created_at=datetime.utcnow() - timedelta(hours=24, seconds=10),
     )
+    recent = _expense(
+        description="Reciente",
+        created_at=datetime.utcnow() - timedelta(seconds=10),
+    )
 
     assert _is_within_undo_window(old) is False
+    assert _is_within_undo_window(recent) is True
 
 
 def test_group_chat_cannot_consume_a_linking_key(monkeypatch):
@@ -178,6 +247,28 @@ def _expense(*, description: str, created_at: datetime | None = None) -> Expense
 class _Message:
     def __init__(self):
         self.replies = []
+        self.text = ""
 
     async def reply_text(self, text, **_kwargs):
         self.replies.append(text)
+
+
+class _Query:
+    def __init__(self, data: str):
+        self.data = data
+        self.edits = []
+
+    async def answer(self, *_args, **_kwargs):
+        return None
+
+    async def edit_message_text(self, text, **_kwargs):
+        self.edits.append(text)
+
+
+def _update(*, query: _Query | None = None, message: _Message | None = None):
+    return SimpleNamespace(
+        callback_query=query,
+        message=message,
+        effective_chat=SimpleNamespace(id=123456, type="private"),
+        effective_user=SimpleNamespace(full_name="Test User"),
+    )

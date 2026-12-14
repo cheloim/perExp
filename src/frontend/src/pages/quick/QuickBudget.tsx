@@ -31,11 +31,11 @@ function MiniSpark({ values }: { values: number[] }) {
 
 function statusColor(status: string) {
   return status === "exceeded"
-    ? "var(--color-danger)"
+    ? "var(--color-danger-text)"
     : status === "warning"
-      ? "var(--color-warning)"
+      ? "var(--color-warning-text)"
       : status === "ok"
-        ? "var(--color-success)"
+        ? "var(--color-success-text)"
         : "var(--text-tertiary)";
 }
 
@@ -310,6 +310,12 @@ export default function QuickBudget() {
                 : status === "warning"
                   ? "var(--color-warning)"
                   : "var(--color-success)";
+            const labelColor =
+              status === "exceeded"
+                ? "var(--color-danger-text)"
+                : status === "warning"
+                  ? "var(--color-warning-text)"
+                  : "var(--color-success-text)";
             const iconName =
               g.name === "necesidades" ? "home" : g.name === "gustos" ? "gift" : "wallet";
 
@@ -327,7 +333,7 @@ export default function QuickBudget() {
                       {g.display_name}
                     </span>
                   </div>
-                  <span className="text-sm font-bold tabular-nums" style={{ color: barColor }}>
+                  <span className="text-sm font-bold tabular-nums" style={{ color: labelColor }}>
                     {pct}%
                   </span>
                 </div>
@@ -341,8 +347,8 @@ export default function QuickBudget() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 mt-1 text-sm text-[var(--text-secondary)] tabular-nums">
-                  <span>{formatMoney(g.spent, currency)}</span>
-                  <span>de {formatMoney(g.amount, currency)}</span>
+                  <span>{formatMoney(g.spent, g.currency ?? currency)}</span>
+                  <span>de {formatMoney(g.amount, g.currency ?? currency)}</span>
                 </div>
               </div>
             );
