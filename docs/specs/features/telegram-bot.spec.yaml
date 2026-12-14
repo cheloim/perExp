@@ -31,7 +31,7 @@ requirements:
       requirement: Generate weekly and monthly PNG report images
       priority: should
     - id: FR-5
-      requirement: Guided expense entry via ConversationHandler state machine
+      requirement: Guided auth, installment and expense-edit flows via ConversationHandler state machine; natural-language capture saves directly
       priority: must
     - id: FR-6
       requirement: Link Telegram accounts via telegram_key verification
@@ -91,9 +91,9 @@ business_rules:
     enforced_in: telegram_bot (start_handler)
     rationale: Ensures bot actions are tied to authenticated users
   - id: BR-2
-    rule: "ConversationHandler states: WAITING_PAYMENT → WAITING_CARD_BANK → WAITING_CARD_TYPE → WAITING_CONFIRM"
+    rule: "ConversationHandler manages auth, installments, event linking and expense editing; natural-language and bank-notification capture save directly"
     enforced_in: telegram_bot (conversation_handler)
-    rationale: Guided flow prevents incomplete expense entries
+    rationale: Capture stays one message while multi-step corrections keep their state
   - id: BR-3
     rule: Bank notification detection uses regex patterns for major Argentine banks
     enforced_in: telegram_bot (bank_parser)
@@ -107,9 +107,9 @@ business_rules:
     enforced_in: telegram_bot (report_generator)
     rationale: Visual reports are more engaging than text summaries
   - id: BR-6
-    rule: "Bot commands: /start (link), /gasto (new expense), /reporte (report), /programados (scheduled), /categorias (categories)"
-    enforced_in: telegram_bot (command_handlers)
-    rationale: Consistent command interface for all bot functions
+    rule: "Bot commands (single registry): /start, /gastos, /presupuesto, /editar, /deshacer, /suscripciones, /cuotas, /cancelar, /ayuda"
+    enforced_in: telegram_bot (command_handlers, contracts.COMMANDS)
+    rationale: Every published command has a handler and appears in the Telegram menu
 
 # === UI ===
 frontend:
@@ -117,14 +117,14 @@ frontend:
   interactions:
     - action: User sends /start <telegram_key>
       result: Bot links account and confirms
-    - action: User sends /gasto
-      result: Bot starts guided expense entry flow
     - action: User sends natural language "1500 en supermercado"
-      result: Bot parses with Gemini, creates expense
+      result: Bot parses with Gemini, saves the expense and offers Editar / Deshacer
     - action: User forwards bank notification
-      result: Bot detects bank, extracts amount/merchant, creates expense
-    - action: User sends /reporte
-      result: Bot generates and sends PNG monthly report
+      result: Bot detects bank, extracts amount/merchant, saves the expense and offers Editar / Deshacer
+    - action: User sends /gastos
+      result: Bot offers week/month summaries in text or image
+    - action: User sends /cuotas or /suscripciones
+      result: Bot lists upcoming scheduled or recurring charges
 
 # === INTEGRATIONS ===
 integrations:
@@ -173,11 +173,11 @@ tests:
     then: PNG report generated and sent to chat
     priority: medium
   - id: T-5
-    scenario: Guided expense entry with card selection
+    scenario: Edit a recent expense from the saved-card action
     type: integration
-    given: User sends /gasto
-    when: Bot walks through payment → bank → card → confirm flow
-    then: Expense created with selected card
+    given: User saved an expense and the bot showed the Editar / Deshacer keyboard
+    when: User taps Editar and changes a field
+    then: The edit flow opens, confirms the change and updates the expense
     priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
@@ -191,6 +191,9 @@ documentation:
 
 # === SPEC HISTORY ===
 changelog:
+  - date: 2026-12-14
+    version: "1.1"
+    change: Align commands, capture flow and saved-card actions with the implemented bot
   - date: 2026-08-16
     version: "1.0"
     change: Initial spec created

@@ -1371,7 +1371,7 @@ function ChatMockup() {
   return (
     <div className="bg-[#1a1a2e] rounded-xl p-3 border border-[#2a2a3e] max-w-[280px]">
       <div className="flex items-center gap-2 mb-3 pb-2 border-b border-[#2a2a3e]">
-        <div className="w-6 h-6 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center text-xs font-bold">
+        <div className="w-6 h-6 rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] flex items-center justify-center text-xs font-bold">
           N
         </div>
         <div className="text-white text-xs font-medium">NikoFin</div>

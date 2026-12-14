@@ -29,8 +29,10 @@ import ReAuthModal from "./components/ReAuthModal";
 import RequireAdmin from "./components/RequireAdmin";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  hideBackButton,
   isTelegramWebApp,
   initTelegramWebApp,
+  showBackButton,
   telegramAutoLogin,
   isLikelyTelegram,
 } from "./services/telegramWebApp";
@@ -58,6 +60,7 @@ const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
 const LoansPage = lazy(() => import("./pages/LoansPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const ReportDetailPage = lazy(() => import("./pages/ReportDetailPage"));
+const GuideTelegramBotPage = lazy(() => import("./pages/GuideTelegramBotPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const OAuthCallbackPage = lazy(() => import("./pages/OAuthCallbackPage"));
 const TelegramCallbackPage = lazy(() => import("./pages/TelegramCallbackPage"));
@@ -103,6 +106,23 @@ const TABS: SidebarTab[] = [
 ];
 
 const SIDEBAR_PINNED_KEY = "oikonomia:sidebar-pinned";
+const MINIAPP_VIEW_KEY = "oikonomia:miniapp-view";
+
+function readMiniAppView(): "quick" | "full" {
+  try {
+    return sessionStorage.getItem(MINIAPP_VIEW_KEY) === "full" ? "full" : "quick";
+  } catch {
+    return "quick";
+  }
+}
+
+function persistMiniAppView(view: "quick" | "full") {
+  try {
+    sessionStorage.setItem(MINIAPP_VIEW_KEY, view);
+  } catch {
+    // Private browsing can reject writes; the state still works in memory.
+  }
+}
 
 function readSidebarPinned(): boolean {
   try {
@@ -129,7 +149,7 @@ export default function App() {
   const location = useLocation();
   const hostname = window.location.hostname;
   const [telegramReady, setTelegramReady] = useState(false);
-  const [quickView, setQuickView] = useState(false);
+  const [quickView, setQuickView] = useState(() => readMiniAppView() === "quick");
 
   useSeoMeta();
 
@@ -138,7 +158,7 @@ export default function App() {
   useEffect(() => {
     // If SDK is already present (sync script), resolve immediately
     if (isTelegramWebApp()) {
-      setQuickView(true);
+      setQuickView(readMiniAppView() === "quick");
       initTelegramWebApp();
       telegramAutoLogin().finally(() => setTelegramReady(true));
       return;
@@ -156,7 +176,7 @@ export default function App() {
       if (resolved) return;
       resolved = true;
       if (isTelegramWebApp()) {
-        setQuickView(true);
+        setQuickView(readMiniAppView() === "quick");
         initTelegramWebApp();
         telegramAutoLogin().finally(() => setTelegramReady(true));
       } else {
@@ -231,22 +251,38 @@ export default function App() {
 
   if (!telegramReady) return null;
 
-  // In Telegram MiniApp: always show QuickView, even without token
+  // In Telegram MiniApp: show QuickView, even without token.
   // (QuickViewLayout handles its own login prompt for unauthenticated users)
   if (isTelegramWebApp() && quickView) {
-    return <QuickViewLayout onSwitchToFull={() => setQuickView(false)} />;
+    return (
+      <QuickViewLayout
+        onSwitchToFull={() => {
+          persistMiniAppView("full");
+          setQuickView(false);
+        }}
+      />
+    );
   }
 
   if (!getStoredToken()) return <Navigate to="/login" replace />;
 
   return (
     <NotificationsProvider>
-      <MainLayout />
+      <MainLayout
+        onBackToQuickView={
+          isTelegramWebApp()
+            ? () => {
+                persistMiniAppView("quick");
+                setQuickView(true);
+              }
+            : undefined
+        }
+      />
     </NotificationsProvider>
   );
 }
 
-function MainLayout() {
+function MainLayout({ onBackToQuickView }: { onBackToQuickView?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
   const isInvestments = location.pathname === "/investments";
@@ -269,6 +305,14 @@ function MainLayout() {
   useEffect(() => {
     setNotificationsOpen(false);
   }, [location.pathname]);
+
+  // In the Mini App, the native back button returns to Quick View instead of
+  // closing the whole webview.
+  useEffect(() => {
+    if (!onBackToQuickView || !isTelegramWebApp()) return;
+    showBackButton(onBackToQuickView);
+    return () => hideBackButton();
+  }, [onBackToQuickView]);
 
   // Keep the short-lived access token fresh while the app is open. The 401
   // retry covers API calls; this also keeps the SSE token from going stale.
@@ -531,6 +575,7 @@ function MainLayout() {
             unreadCount={unreadCount}
             onOpenUserPanel={() => setUserPanelOpen(true)}
             onOpenNotifications={() => setNotificationsOpen(true)}
+            onBackToQuickView={onBackToQuickView}
           />
 
           <UploadProgressBanner />
@@ -670,7 +715,7 @@ function MainLayout() {
                     <Route path="/guide" element={<GuidePage />} />
                     <Route path="/guide/budgeting" element={<GuidePage />} />
                     <Route path="/guide/smart-import" element={<GuidePage />} />
-                    <Route path="/guide/telegram-bot" element={<GuidePage />} />
+                    <Route path="/guide/telegram-bot" element={<GuideTelegramBotPage />} />
                     <Route path="/guide/ai-analysis" element={<GuidePage />} />
                     <Route path="/guide/family-groups" element={<GuidePage />} />
                     <Route path="/guide/investments" element={<GuidePage />} />

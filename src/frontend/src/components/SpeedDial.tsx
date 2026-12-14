@@ -34,7 +34,7 @@ export default function SpeedDial({
         <button
           onClick={onOpenNewExpense}
           aria-label="Nuevo gasto"
-          className="fixed bottom-6 right-4 md:right-6 z-50 hidden md:flex items-center justify-center w-11 h-11 bg-primary hover:brightness-110 text-white rounded-full shadow-gnome hover:shadow-gnome-lg scale-100 hover:scale-105 transition-all duration-150"
+          className="fixed bottom-6 right-4 md:right-6 z-50 hidden md:flex items-center justify-center w-11 h-11 bg-primary hover:brightness-110 text-[var(--color-on-primary)] rounded-full shadow-gnome hover:shadow-gnome-lg scale-100 hover:scale-105 transition-all duration-150"
           title="Nuevo gasto"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -87,7 +87,7 @@ function MobileSpeedDial({
               onOpenNewExpense();
             }}
             aria-label="Nuevo gasto"
-            className="fixed bottom-[calc(9.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex min-h-11 items-center gap-2 bg-primary text-white text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
+            className="fixed bottom-[calc(9.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex min-h-11 items-center gap-2 bg-primary text-[var(--color-on-primary)] text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
           >
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
@@ -105,7 +105,7 @@ function MobileSpeedDial({
               onOpenAI();
             }}
             aria-label="Abrir asistente IA"
-            className="fixed bottom-[calc(6.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex min-h-11 items-center gap-2 bg-primary text-white text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
+            className="fixed bottom-[calc(6.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex min-h-11 items-center gap-2 bg-primary text-[var(--color-on-primary)] text-sm font-medium px-3 py-2.5 rounded-lg shadow-gnome hover:shadow-gnome-lg transition-all duration-150 scale-100 hover:scale-105"
           >
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path
@@ -121,7 +121,7 @@ function MobileSpeedDial({
         onClick={() => setOpen(!open)}
         aria-label={open ? "Cerrar menú" : "Abrir menú de acciones"}
         aria-expanded={open}
-        className="fixed bottom-[calc(3.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex items-center justify-center w-11 h-11 bg-primary hover:brightness-110 text-white rounded-full shadow-gnome hover:shadow-gnome-lg scale-100 hover:scale-105 transition-all duration-150"
+        className="fixed bottom-[calc(3.5rem+var(--browser-bottom-inset,0px))] right-4 z-50 flex items-center justify-center w-11 h-11 bg-primary hover:brightness-110 text-[var(--color-on-primary)] rounded-full shadow-gnome hover:shadow-gnome-lg scale-100 hover:scale-105 transition-all duration-150"
       >
         <svg
           width="20"

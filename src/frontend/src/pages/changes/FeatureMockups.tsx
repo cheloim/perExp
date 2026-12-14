@@ -330,7 +330,7 @@ export function MiniAppPhoneMockup() {
 
         {/* Telegram bot header */}
         <div className="flex items-center gap-2.5 px-3 py-2 border-b border-[var(--border-color)]">
-          <div className="w-7 h-7 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white text-[10px] font-bold">
+          <div className="w-7 h-7 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-[var(--color-on-primary)] text-[10px] font-bold">
             N
           </div>
           <div className="flex-1 min-w-0">
@@ -771,7 +771,7 @@ export function QuickViewLoadingMockup() {
 
         {/* Telegram bot header */}
         <div className="flex items-center gap-2.5 px-3 py-2 border-b border-[var(--border-color)]">
-          <div className="w-7 h-7 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white text-[10px] font-bold">
+          <div className="w-7 h-7 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-[var(--color-on-primary)] text-[10px] font-bold">
             N
           </div>
           <div className="flex-1 min-w-0">
@@ -1008,7 +1008,7 @@ export function TagsSystemMockup() {
               key={tab}
               className={`px-3 py-1 rounded-full text-[10px] font-medium ${
                 i === 0
-                  ? "bg-[var(--color-primary)] text-white"
+                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                   : "bg-[var(--bg-secondary)] text-[var(--text-secondary)]"
               }`}
             >
@@ -1371,7 +1371,7 @@ export function AssistantRevampMockup() {
               key={period}
               className={`px-2.5 py-1 rounded-full text-[9px] font-medium ${
                 i === periods.length - 1
-                  ? "bg-[var(--color-primary)] text-white"
+                  ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                   : "bg-[var(--bg-secondary)] text-[var(--text-secondary)]"
               }`}
             >
@@ -1380,7 +1380,7 @@ export function AssistantRevampMockup() {
           ))}
         </div>
         <div className="flex justify-end">
-          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-[var(--color-primary)] px-3 py-2 text-[10px] text-white">
+          <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-[var(--color-primary)] px-3 py-2 text-[10px] text-[var(--color-on-primary)]">
             ¿En qué gasté más este año?
           </div>
         </div>
@@ -1599,7 +1599,7 @@ export function MiniAppA11yMockup() {
                 key={tab}
                 className={`rounded-full px-1.5 py-0.5 text-[6px] ${
                   i === 1
-                    ? "bg-[var(--color-primary)] text-white"
+                    ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
                     : "bg-[var(--bg-secondary)] text-[var(--text-secondary)]"
                 }`}
               >

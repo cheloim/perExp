@@ -1,0 +1,1774 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Revisión UX/UI del bot de Telegram y la Mini App de Oikonomia: diagnóstico, criterios compartidos, mocks interactivos y plan de implementación.">
+  <title>Oikonomia · Bot + Mini App · Revisión UX/UI · Diciembre 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="svg-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21.5 20H2.5Z"/><path d="M12 9v5M12 17.5h.01"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-telegram" viewBox="0 0 24 24"><path d="m21 4-4 16-6-4-3 3-1-5 10-8-12 6-4-2Z"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9h17M9 9v11"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7Z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6Z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="toc" aria-label="Índice de la revisión">
+    <div class="toc-brand">
+      <div class="toc-mark">N</div>
+      <div><b>Oikonomia</b><span>Telegram review</span></div>
+    </div>
+    <p class="toc-label">En esta revisión</p>
+    <nav class="toc-nav">
+      <a href="#diagnostico"><span class="num">01</span> Diagnóstico</a>
+      <a href="#criterios"><span class="num">02</span> Criterios</a>
+      <a href="#bot"><span class="num">03</span> Bot</a>
+      <a href="#miniapp"><span class="num">04</span> Mini App</a>
+      <a href="#sistema"><span class="num">05</span> Sistema</a>
+      <a href="#plan"><span class="num">06</span> Plan</a>
+      <a href="#metodo"><span class="num">07</span> Método</a>
+    </nav>
+    <div class="toc-footer">
+      <b>Diciembre 2026</b><br>
+      Revisión estática de código + mocks.<br>
+      Sin datos de producción.
+      <div class="progress" aria-hidden="true"><span id="read-progress"></span></div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="hero" id="inicio">
+      <div class="eyebrow">
+        <span class="pill"><span class="live"></span> Revisión UX/UI</span>
+        <span class="pill">Bot de Telegram</span>
+        <span class="pill">Mini App</span>
+        <span class="pill">Diciembre 2026</span>
+      </div>
+      <h1>Dos puertas, <em>un mismo producto.</em></h1>
+      <p class="hero-sub">
+        El bot y la Mini App no necesitan ser iguales. Necesitan hablar el mismo idioma.
+        Esta revisión separa lo que está roto de lo que solo está duplicado, y propone una
+        gramática compartida para que un cambio en una superficie no rompa la otra.
+      </p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#diagnostico">Leer el diagnóstico <svg class="ic" width="14" height="14"><use href="#i-arrow"/></svg></a>
+        <a class="btn" href="#bot">Ver los mocks</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><strong>2</strong><span>superficies, un producto</span></div>
+        <div class="stat"><strong>15</strong><span>hallazgos con evidencia</span></div>
+        <div class="stat"><strong>10</strong><span>escenarios · 20 pantallas</span></div>
+        <div class="stat"><strong class="good">1</strong><span>gramática compartida</span></div>
+      </div>
+    </header>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         01 · DIAGNÓSTICO
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="section" id="diagnostico">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">01 · Diagnóstico</div>
+          <h2>El problema está en la costura.</h2>
+        </div>
+        <p>No es que el bot sea chat y la Mini App sea web. Es que hoy son tres sistemas con tres contratos distintos.</p>
+      </div>
+
+      <p class="lede">
+        El bot ya resolvió lo difícil: convertir un mensaje en un gasto en segundos. La Mini App ya
+        tiene la estructura correcta: tres tabs, un FAB y datos reales. Lo que falla es lo que está
+        entre ellos. <b>Cada superficie tiene su propia copia de la verdad</b> —de los comandos, del
+        copy, de los tokens y de la navegación— y por eso cada cambio deja una cicatriz en la otra.
+      </p>
+
+      <div class="diagnosis">
+        <div class="diag-main">
+          <div class="label">La tesis</div>
+          <p>
+            Cuando cambió el primary en <b>#718</b>, la Mini App no se enteró. Cuando <b>#729</b>
+            renombró “Ritmo diario”, el Quick View no se enteró. Cuando se agregó
+            <b>/inversiones</b> al menú, el handler no se enteró.
+          </p>
+          <div class="sig">
+            <span><i></i> 3 contratos duplicados</span>
+            <span><i></i> 2 navegaciones</span>
+            <span><i></i> 1 marca partida</span>
+          </div>
+        </div>
+        <div class="diag-side">
+          <div class="works">
+            <h3>Lo que ya funciona</h3>
+            <ul>
+              <li><svg class="ic" width="14" height="14"><use href="#i-check"/></svg><span><b>Captura en un mensaje.</b> Texto, audio, foto o notificación bancaria: guarda y responde.</span></li>
+              <li><svg class="ic" width="14" height="14"><use href="#i-check"/></svg><span><b>Mensaje category-first.</b> La categoría se entiende sin abrir la app.</span></li>
+              <li><svg class="ic" width="14" height="14"><use href="#i-check"/></svg><span><b>Tres tabs ligeros.</b> Quick View carga sólo lo que muestra y tiene un FAB claro.</span></li>
+            </ul>
+          </div>
+          <div class="works">
+            <h3>Lo que se rompe en la costura</h3>
+            <ul>
+              <li><svg class="ic warn" width="14" height="14"><use href="#i-alert"/></svg><span><b>Comandos que no existen.</b> El menú y la ayuda prometen más de lo que el bot hace.</span></li>
+              <li><svg class="ic warn" width="14" height="14"><use href="#i-alert"/></svg><span><b>Tokens sin dueño.</b> El Quick View usa <code>text-white</code> sobre un primary que cambió de significado.</span></li>
+              <li><svg class="ic warn" width="14" height="14"><use href="#i-alert"/></svg><span><b>Navegación de ida.</b> “Plataforma completa” no tiene vuelta y el back nativo no está conectado.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="pillar-grid">
+        <div class="pillar">
+          <div class="pnum">01 · CHAT</div>
+          <h3>La copy y los comandos no tienen fuente única.</h3>
+          <p>El menú de Telegram, <code>/ayuda</code>, la guía pública y los handlers se escriben por separado. El resultado: <code>/inversiones</code> aparece tres veces y no existe; la guía promete un paso de medio de pago que el bot ya no hace.</p>
+          <span class="tagline">Contrato roto</span>
+        </div>
+        <div class="pillar">
+          <div class="pnum">02 · QUICK VIEW</div>
+          <h3>Es un mini-sistema paralelo.</h3>
+          <p>Header propio, navegación propia, estilos crudos y dos clases de copy. No usa los primitives del shell ni los tokens semánticos nuevos. Cada cambio global lo deja un poco más atrás.</p>
+          <span class="tagline">Sistema paralelo</span>
+        </div>
+        <div class="pillar">
+          <div class="pnum">03 · FULL SPA</div>
+          <h3>Es un destino sin retorno.</h3>
+          <p>El switch a “Plataforma completa” desmonta el Quick View y no registra un back. La Mini App pierde la vista de bolsillo hasta cerrarla y volver a abrir.</p>
+          <span class="tagline">Navegación de ida</span>
+        </div>
+      </div>
+
+      <div class="scoreboard">
+        <div class="score-card">
+          <div class="label">Design health · estimación</div>
+          <div class="big">41<small>/80</small></div>
+          <div class="band">Aceptable · 51%</div>
+          <p>No es un ranking. Es un mapa de dónde duele: el bot pierde en consistencia y control; la Mini App pierde en estado, contraste y navegación. La estética no es el techo.</p>
+          <div class="meter" aria-hidden="true"><i style="width:51%"></i></div>
+        </div>
+        <div class="score-card">
+          <div class="label">Cómo leerlo</div>
+          <p style="margin-top:0">
+            <b>21/40 Bot</b> · captura sólida, contrato débil.<br>
+            <b>20/40 Mini App</b> · estructura correcta, ejecución fuera del sistema.
+          </p>
+          <p>La oportunidad no es “hacer más”: es sacar duplicación. Un solo registry de comandos, un solo anatomy de mensaje, un solo shell mobile y tres guardas de test evitan la próxima cicatriz.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:18px">
+        <table aria-label="Puntaje por heurística de Nielsen">
+          <thead>
+            <tr><th>Heurística</th><th>Bot</th><th>Mini App</th><th>Qué falla</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>1 · Visibilidad del estado</td><td class="score-cell mid">3</td><td class="score-cell low">2</td><td>El bot confirma el guardado; la Mini App no tiene toast ni error states en las tabs.</td></tr>
+            <tr><td>2 · Mundo real</td><td class="score-cell low">2</td><td class="score-cell low">2</td><td>“Ritmo diario”, “dentro de banda”, “Total próximo”, “autenticate”, nombres de campo en inglés.</td></tr>
+            <tr><td>3 · Control y libertad</td><td class="score-cell low">2</td><td class="score-cell low">2</td><td>Deshacer no está en la tarjeta; el KPI cambia el contenido; la plataforma completa no tiene vuelta.</td></tr>
+            <tr><td>4 · Consistencia</td><td class="score-cell low">1</td><td class="score-cell low">2</td><td>NikoFin/Oikonomia; menú/ayuda/handlers; dos headers y dos navegaciones; tokens viejos.</td></tr>
+            <tr><td>5 · Prevención de errores</td><td class="score-cell low">2</td><td class="score-cell low">2</td><td>El flujo guiado muerto; la prompt sin auth no puede vincular; totales con items invisibles.</td></tr>
+            <tr><td>6 · Reconocer antes que recordar</td><td class="score-cell low">2</td><td class="score-cell mid">2</td><td>Menú persistente de un solo botón; ayuda-muro; transacciones sin fecha.</td></tr>
+            <tr><td>7 · Flexibilidad y eficiencia</td><td class="score-cell mid">2</td><td class="score-cell mid">2</td><td>Buena captura multimodal; faltan atajos, mes anterior y acciones por fila.</td></tr>
+            <tr><td>8 · Estética y minimalismo</td><td class="score-cell mid">2</td><td class="score-cell ok">3</td><td>Mensajes densos y ayuda larga; el Quick View es limpio pero el presupuesto es denso.</td></tr>
+            <tr><td>9 · Recuperación de errores</td><td class="score-cell low">2</td><td class="score-cell low">2</td><td>Errores aleatorios; “Editado cancelado”; tabs sin estado de error.</td></tr>
+            <tr><td>10 · Ayuda y documentación</td><td class="score-cell low">2</td><td class="score-cell low">1</td><td>La guía pública describe un flujo que no ocurre; no hay ayuda contextual en la Mini App.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         02 · CRITERIOS COMPARTIDOS
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="section" id="criterios">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">02 · Criterios</div>
+          <h2>La gramática compartida.</h2>
+        </div>
+        <p>No es un rebrand. Es un contrato corto: quién habla, cómo habla y qué acciones ofrece en cada momento.</p>
+      </div>
+
+      <p class="lede">
+        Oikonomia es el producto. <b>Niko</b> es el asistente que vive en el bot.
+        <b>@NikoFin_bot</b> es el handle. La Mini App firma Oikonomia; el chat habla como Niko.
+        Esa jerarquía resuelve la marca sin tirar el nombre que la gente ya busca en Telegram.
+      </p>
+
+      <div class="grammar">
+        <div class="gcard">
+          <div class="gicon">01</div>
+          <h3>Identidad</h3>
+          <p><b>Oikonomia</b> es el producto y el destino. <b>Niko</b> es la voz del bot. <b>@NikoFin_bot</b> es el handle, no el nombre de la app.</p>
+          <ul>
+            <li>El header del chat sigue diciendo NikoFin; la primera línea dice “Soy Niko, de Oikonomia”.</li>
+            <li>Los botones que abren la app dicen <b>Abrir Oikonomia</b>, no “Abrir Oikonomia” en un lugar y “Plataforma completa” en otro.</li>
+            <li>La Mini App nunca se presenta como NikoFin.</li>
+          </ul>
+        </div>
+        <div class="gcard">
+          <div class="gicon">02</div>
+          <h3>Voz</h3>
+          <p>Voseo, frases cortas, una idea por línea. Niko dice lo que hizo y qué puede hacer el usuario; nunca lo hace sentir culpable.</p>
+          <ul>
+            <li><b>Verbos primero:</b> “Guardé el gasto”, “No encontré el monto”.</li>
+            <li><b>Sin jerga:</b> “promedio diario”, no “ritmo”; “próximos 30 días”, no “total próximo”.</li>
+            <li><b>Sin asteriscos:</b> HTML con <code>&lt;b&gt;</code>, no Markdown mezclado.</li>
+            <li><b>Un emoji por línea</b> como marcador de estado, no como decoración.</li>
+          </ul>
+        </div>
+        <div class="gcard">
+          <div class="gicon">03</div>
+          <h3>Acción</h3>
+          <p>Una acción primaria, una secundaria. La destructiva nunca vive al lado de la primaria sin separación.</p>
+          <ul>
+            <li><b>Gasto guardado:</b> Editar (primaria) + Deshacer (secundaria).</li>
+            <li><b>Lote:</b> Ver gastos + Deshacer todo, con confirmación si es irreversible.</li>
+            <li><b>Mini App:</b> el FAB es la única acción primaria flotante; los KPIs informan, no navegan.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="anatomy">
+        <div class="anatomy-card">
+          <div class="eyebrow-mini">Anatomía de un mensaje</div>
+          <h3>Cuatro capas, siempre en el mismo orden.</h3>
+          <p>La tarjeta de gasto es el componente más repetido del bot. Si cambia su orden, cambia la lectura de todo el producto.</p>
+          <ol>
+            <li><b>Estado:</b> qué pasó (guardado, detectado, error).</li>
+            <li><b>Monto:</b> el dato que el usuario vino a ver.</li>
+            <li><b>Contexto:</b> comercio, medio de pago, fecha, categoría.</li>
+            <li><b>Acciones:</b> editar, deshacer o ver.</li>
+          </ol>
+          <p style="margin-top:10px"><b>Regla:</b> si una capa no aporta a decidir o verificar, no entra. Si entra, tiene un lugar fijo.</p>
+        </div>
+        <div class="anatomy-msg">
+          <div class="bubble">
+            <div class="status">Gasto guardado</div>
+            <div class="merchant">🛒 Farmacity</div>
+            <div class="amount">$3.200</div>
+            <div class="meta">💳 Visa Galicia · 📅 Hoy</div>
+            <span class="cat">💊 Salud</span>
+            <div class="actions"><span>✏️ Editar</span><span class="danger">↩️ Deshacer</span></div>
+          </div>
+          <div class="anatomy-legend">
+            <div><span class="n">1</span><span>Estado antes del dato: el usuario sabe si salió bien.</span></div>
+            <div><span class="n">2</span><span>Monto con jerarquía: se lee sin buscar.</span></div>
+            <div><span class="n">3</span><span>Contexto en una línea: tarjeta, fecha y categoría.</span></div>
+            <div><span class="n">4</span><span>Acciones donde ocurrió el gasto, no en otro comando.</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:22px">
+        <table aria-label="Vocabulario compartido">
+          <thead>
+            <tr><th>Hoy</th><th>Propuesta</th><th>Por qué</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>*NikoFin*</code> en un mensaje HTML</td><td><b>Niko</b>, de Oikonomia</td><td>Los asteriscos se ven literalmente; el nombre de la app no es el del asistente.</td></tr>
+            <tr><td>“Ritmo diario” + “dentro de banda”</td><td><b>Promedio diario</b> + “proyección del mes”</td><td>#729 ya tomó la decisión en la plataforma; el Quick View quedó atrás.</td></tr>
+            <tr><td>“Total próximo”</td><td><b>Próximos 30 días</b></td><td>El total actual suma meses y suscripciones sin fecha; la ventana no se entiende.</td></tr>
+            <tr><td>“Plataforma completa”</td><td><b>Abrir plataforma</b> / <b>Volver a vista rápida</b></td><td>Un destino se nombra por lo que el usuario va a hacer, no por lo que deja.</td></tr>
+            <tr><td>“Cuotas” como tab</td><td><b>Próximos</b></td><td>El tab ya incluye cuotas, programados y recurrentes; “Cuotas” promete menos de lo que muestra.</td></tr>
+            <tr><td>“Categorías” y “Clasificación”</td><td><b>Análisis</b> y <b>Etiquetas y cuentas</b></td><td>Dos puertas que parecían la misma cosa; #729 ya las renombró.</td></tr>
+            <tr><td>“Editado cancelado”</td><td><b>Edición cancelada</b></td><td>El participio no concuerda y suena a error del sistema.</td></tr>
+            <tr><td>“Primero autenticate con /start”</td><td><b>Primero vinculá tu cuenta con /start</b></td><td>“Autenticate” no es voseo estándar y “vincular” es lo que el usuario ya vio en la app.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="guard" style="margin-top:22px">
+        <h3>La regla que evita la próxima cicatriz</h3>
+        <p>Si una superficie no comparte el componente, comparte al menos el contrato. Los mocks no proponen “unificar todo”: proponen que el bot y la Mini App lean la misma verdad.</p>
+        <div class="guard-grid">
+          <div class="guard-item"><div class="gt">Contrato 01</div><b>Un registry de comandos</b><span>Menú, ayuda, handlers y callbacks salen de la misma lista. Un comando sin handler no se publica.</span></div>
+          <div class="guard-item"><div class="gt">Contrato 02</div><b>Un anatomy de mensaje</b><span>Estado, monto, contexto y acciones en el mismo orden. El copy se escribe una vez y se reutiliza.</span></div>
+          <div class="guard-item"><div class="gt">Contrato 03</div><b>Un shell mobile</b><span>Header, tabs y back son los mismos en Quick View y en la plataforma completa. Cambia el contenido, no el marco.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         03 · BOT
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="section" id="bot">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">03 · Bot de Telegram</div>
+          <h2>Que lo que promete exista.</h2>
+        </div>
+        <p>El bot no necesita más comandos. Necesita que el menú, la ayuda y la respuesta cuenten la misma historia.</p>
+      </div>
+
+      <p class="lede">
+        La captura ya es buena: un mensaje, un gasto, una confirmación. El problema es el contrato
+        alrededor. El menú ofrece <code>/inversiones</code> y no hay handler; la guía promete elegir
+        medio de pago y el bot guarda directo; la tarjeta de guardado no muestra la descripción ni
+        deja deshacer. <b>El usuario no puede construir un modelo mental de lo que el bot puede hacer.</b>
+      </p>
+
+      <div class="mock-stage" data-scope="bot">
+        <div class="mock-toolbar">
+          <div class="mock-tabs" role="tablist" aria-label="Escenarios del bot">
+            <button class="mock-tab" role="tab" aria-selected="true" data-panel="bot-link">Vincular <span class="tag">onboarding</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="bot-expense">Gasto <span class="tag">core</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="bot-bank">Banco <span class="tag">captura</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="bot-help">Ayuda <span class="tag">descubrir</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="bot-error">Error <span class="tag">recuperar</span></button>
+          </div>
+          <div class="theme-switch" role="group" aria-label="Tema de los mocks del bot">
+            <button type="button" data-mock-theme="light" aria-pressed="true">Claro</button>
+            <button type="button" data-mock-theme="dark" aria-pressed="false">Oscuro</button>
+          </div>
+        </div>
+
+        <!-- Vincular -->
+        <div class="mock-panel active" id="bot-link" role="tabpanel" aria-label="Vincular cuenta">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · primer contacto</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">/start</div><span class="tg-meta">9:41</span></div>
+                    <div class="tg-msg"><div class="tg-text">👋 ¡Hola! Soy *NikoFin*, tu asistente de finanzas personales.
+
+¿Qué puedo hacer?
+• Registrá gastos con lenguaje natural
+• Te muestro resúmenes semanales y mensuales
+• Te aviso de suscripciones y vencimientos
+• Categorizo automáticamente con IA
+
+Para empezar, ingresá tu clave de 12 caracteres.
+La encontrás en la app → Configuración → Telegram Bot.</div><span class="tg-meta">9:41</span></div>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que ve el usuario:</b> un muro de features, un nombre con asteriscos literales y una instrucción que lo manda a buscar una clave sin un botón que lo lleve. No hay salida visible si no sabe dónde está “Configuración”.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · vincular en 3 pasos</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot · Oikonomia</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">/start</div><span class="tg-meta">9:41</span></div>
+                    <div class="tg-msg"><div class="tg-text">Hola 👋 Soy <b>Niko</b>, el asistente de <b>Oikonomia</b>.
+
+Para conectar tu cuenta:
+1. Abrí Oikonomia → Configuración → Telegram.
+2. Copiá la clave de 12 caracteres.
+3. Pegala acá.
+
+La clave vence en 2 minutos.</div>
+                      <div class="tg-inline">
+                        <button type="button">Abrir Oikonomia</button>
+                        <button type="button">¿Dónde está la clave?</button>
+                      </div>
+                      <span class="tg-meta">9:41</span>
+                    </div>
+                    <div class="tg-msg out"><div class="tg-text">A7K2-M9Q4-X1B8</div><span class="tg-meta">9:42</span></div>
+                    <div class="tg-msg"><div class="tg-text">✅ Listo, <b>Marcelo</b>. Tu cuenta está conectada.
+
+Mandame un gasto, una foto del comprobante o reenviá una notificación del banco.</div><span class="tg-meta">9:42</span></div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> Niko se presenta una vez y Oikonomia queda como producto. La clave se pide con un botón que abre la app. Al conectar, queda un menú persistente de cuatro acciones: cargar, resumir, ver próximos y abrir.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Marca</b></span><span class="from">*NikoFin* literal</span><span class="to">Niko, de Oikonomia</span></div>
+            <div class="diff-row"><span><b>Salida</b></span><span class="from">Buscar Configuración a mano</span><span class="to">Botón “Abrir Oikonomia”</span></div>
+            <div class="diff-row"><span><b>Memoria</b></span><span class="from">Recordar comandos</span><span class="to">Reply keyboard de 4 acciones</span></div>
+          </div>
+        </div>
+
+        <!-- Gasto -->
+        <div class="mock-panel" id="bot-expense" role="tabpanel" aria-label="Gasto por texto">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · “farmacity 3200”</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">farmacity 3200</div><span class="tg-meta">9:43</span></div>
+                    <div class="tg-msg"><div class="tg-text">✅ ¡Listo! Guardé el gasto.
+
+💰 $3.200
+💳 Visa Galicia
+📅 13 de diciembre de 2026
+
+💊 Salud</div>
+                      <div class="tg-inline"><button type="button">✏️ Editar</button></div>
+                      <span class="tg-meta">9:43</span>
+                    </div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falta:</b> la descripción “Farmacity” no aparece, así que el usuario no puede verificar qué guardó. Deshacer existe en <code>/deshacer</code>, pero no en la tarjeta. La única acción visible es Editar… y <code>quickedit</code> no tiene handler global: el botón no hace nada.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · verificar y corregir</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot · Oikonomia</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">farmacity 3200</div><span class="tg-meta">9:43</span></div>
+                    <div class="tg-msg"><div class="tg-text">✅ <b>Gasto guardado</b>
+
+🛒 <b>Farmacity</b>
+<b>$3.200</b>
+
+💳 Visa Galicia · 📅 Hoy
+💊 Salud</div>
+                      <div class="tg-inline two">
+                        <button type="button">✏️ Editar</button>
+                        <button type="button" class="danger">↩️ Deshacer</button>
+                      </div>
+                      <span class="tg-meta">9:43</span>
+                    </div>
+                    <div class="tg-msg"><div class="tg-text">💡 Podés mandar otro gasto cuando quieras. No hace falta escribir un comando.</div><span class="tg-meta">9:43</span></div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> la descripción vuelve a la tarjeta, el monto y el comercio se leen en un vistazo, y Editar/Deshacer están donde ocurrió el gasto. La segunda línea recuerda que no hace falta un comando para seguir cargando.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Verificación</b></span><span class="from">No se ve la descripción</span><span class="to">Comercio + monto + contexto</span></div>
+            <div class="diff-row"><span><b>Corrección</b></span><span class="from">Sólo Editar</span><span class="to">Editar + Deshacer en la tarjeta</span></div>
+            <div class="diff-row"><span><b>Continuidad</b></span><span class="from">El usuario no sabe si puede seguir</span><span class="to">“Mandá otro cuando quieras”</span></div>
+          </div>
+        </div>
+
+        <!-- Banco -->
+        <div class="mock-panel" id="bot-bank" role="tabpanel" aria-label="Notificación bancaria">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · notificación reenviada</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">Compra aprobada Visa ****4521 $15.200 Supermercado</div><span class="tg-meta">9:44</span></div>
+                    <div class="tg-msg"><div class="tg-text">✅ ¡Listo! Guardé el gasto.
+
+💰 $15.200
+💳 Visa Galicia
+📅 13 de diciembre de 2026
+
+🛒 Supermercado</div>
+                      <div class="tg-inline"><button type="button">✏️ Editar</button></div>
+                      <span class="tg-meta">9:44</span>
+                    </div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falta:</b> no se dice que el gasto vino de una notificación del banco. La tarjeta detectada y el comercio compiten en líneas separadas, y no hay Deshacer. El botón Editar tiene el mismo callback muerto que en la carga manual.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · origen explícito</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot · Oikonomia</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">Compra aprobada Visa ****4521 $15.200 Supermercado</div><span class="tg-meta">9:44</span></div>
+                    <div class="tg-msg"><div class="tg-text">✅ <b>Guardado desde tu banco</b>
+
+🛒 <b>Supermercado</b>
+<b>$15.200</b>
+
+💳 Visa Galicia ****4521 · 📅 Hoy
+🥬 Almacén</div>
+                      <div class="tg-inline two">
+                        <button type="button">✏️ Editar</button>
+                        <button type="button" class="danger">↩️ Deshacer</button>
+                      </div>
+                      <span class="tg-meta">9:44</span>
+                    </div>
+                    <div class="tg-msg"><div class="tg-text">🔎 Detecté la tarjeta y la categoría. Si algo no coincide, editalo.</div><span class="tg-meta">9:44</span></div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> el estado dice el origen, la tarjeta se muestra enmascarada, el comercio tiene nombre y la categoría aparece como inferencia (“detecté”). Las acciones son las mismas que en un gasto manual: un solo modelo mental.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Origen</b></span><span class="from">Parece carga manual</span><span class="to">“Guardado desde tu banco”</span></div>
+            <div class="diff-row"><span><b>Confianza</b></span><span class="from">Tarjeta y comercio mezclados</span><span class="to">Tarjeta enmascarada + categoría inferida</span></div>
+            <div class="diff-row"><span><b>Corrección</b></span><span class="from">Sólo Editar</span><span class="to">Editar + Deshacer</span></div>
+          </div>
+        </div>
+
+        <!-- Ayuda -->
+        <div class="mock-panel" id="bot-help" role="tabpanel" aria-label="Ayuda y comandos">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · /ayuda</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">/ayuda</div><span class="tg-meta">9:45</span></div>
+                    <div class="tg-msg"><div class="tg-text">📝 <b>Así registrás tus gastos con NikoFin:</b>
+
+Escribime de forma natural — 1 mensaje = 1 gasto guardado:
+• <i>"farmacity 3200"</i>
+• <i>"almuerzo con el equipo 8500 pesos"</i>
+• <i>"uber ayer 1800"</i>
+• <i>"Netflix U$S 5"</i>
+• <i>"cargué nafta 15000 el viernes"</i>
+
+🔔 <b>O reenviame notificaciones de tu banco:</b>
+• <i>"Compra aprobada Visa ****4521 $15.200 Supermercado"</i>
+• <i>"Débito Mastercard ****1234 $8.500 Netflix"</i>
+
+Si mencionás una tarjeta o cuenta, la detecto automáticamente.
+
+📌 <b>Comandos disponibles:</b>
+/start — Iniciar o reconectar
+/gastos — Ver gastos del mes
+/presupuesto — Ver presupuestos
+/editar — Editar un gasto reciente
+/deshacer — Deshacer el último gasto
+/suscripciones — Ver suscripciones
+/inversiones — Ver inversiones
+/cuotas — Ver cuotas pendientes
+/cancelar — Cancelar operación actual
+/ayuda — Mostrar esta ayuda</div><span class="tg-meta">9:45</span></div>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que ve el usuario:</b> diez comandos, dos bloques de ejemplos y un comando que no existe (<code>/inversiones</code>). Tiene que leer y recordar. La ayuda no está organizada por lo que quiere hacer, sino por lo que el bot sabe hacer.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · por intención</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot · Oikonomia</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">/ayuda</div><span class="tg-meta">9:45</span></div>
+                    <div class="tg-msg"><div class="tg-text">¿Qué necesitás?
+
+📝 <b>Cargar</b>
+Mandame <i>"farmacity 3200"</i>, un audio o una foto del comprobante. También podés reenviar una notificación del banco.
+
+📊 <b>Consultar</b>
+/gastos · /presupuesto · /cuotas · /suscripciones
+
+✏️ <b>Corregir</b>
+/editar · /deshacer
+
+Los comandos también están en el menú de abajo.</div>
+                      <div class="tg-inline">
+                        <button type="button">Abrir Oikonomia</button>
+                      </div>
+                      <span class="tg-meta">9:45</span>
+                    </div>
+                    <div class="tg-msg"><div class="tg-text">💡 <b>Atajo:</b> si no te acordás un comando, escribí lo que querés hacer. “¿Cuánto gasté?” funciona.</div><span class="tg-meta">9:45</span></div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> tres bloques por intención, no por comando. El menú persistente evita memorizar y la ayuda se puede leer en una pantalla. <code>/inversiones</code> no aparece porque no existe: si se quiere ofrecer, primero se implementa.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Estructura</b></span><span class="from">Lista de 10 comandos</span><span class="to">3 intenciones + atajo</span></div>
+            <div class="diff-row"><span><b>Promesa</b></span><span class="from">/inversiones sin handler</span><span class="to">Sólo lo implementado</span></div>
+            <div class="diff-row"><span><b>Descubrimiento</b></span><span class="from">Memorizar o leer</span><span class="to">Reply keyboard + ayuda corta</span></div>
+          </div>
+        </div>
+
+        <!-- Error -->
+        <div class="mock-panel" id="bot-error" role="tabpanel" aria-label="Error de interpretación">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · no se entendió</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">no me acuerdo</div><span class="tg-meta">9:46</span></div>
+                    <div class="tg-msg"><div class="tg-text">No pude entender el gasto. Probá: 'gasto 500 en supermercado'</div><span class="tg-meta">9:46</span></div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falta:</b> el error no dice qué faltó (el monto), no usa el mismo formato que la ayuda y ofrece un ejemplo con una palabra (“gasto”) que el bot no necesita. No hay una salida para mandar una foto.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · nombrar y ofrecer salida</figcaption>
+              <div class="frame-body">
+                <div class="tg-phone" inert>
+                  <div class="tg-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="tg-header"><span class="tg-back">‹</span><div class="tg-avatar">N</div><div class="tg-peer"><b>NikoFin</b><span>bot · Oikonomia</span></div><span class="tg-menu">⋮</span></div>
+                  <div class="tg-chat">
+                    <div class="tg-date">Hoy</div>
+                    <div class="tg-msg out"><div class="tg-text">no me acuerdo</div><span class="tg-meta">9:46</span></div>
+                    <div class="tg-msg"><div class="tg-text">No encontré el monto.
+
+Mandame el gasto con un número:
+• <i>"farmacity 3200"</i>
+• <i>"uber 1800 ayer"</i>
+
+También podés mandar una foto del comprobante.</div>
+                      <div class="tg-inline">
+                        <button type="button">Mandar una foto</button>
+                        <button type="button">Ver ayuda</button>
+                      </div>
+                      <span class="tg-meta">9:46</span>
+                    </div>
+                  </div>
+                  <div class="tg-reply" aria-hidden="true">
+                    <button type="button">➕ Gasto</button>
+                    <button type="button">📊 Resumen</button>
+                    <button type="button">📅 Próximos</button>
+                    <button type="button">📱 Abrir Oikonomia</button>
+                  </div>
+                  <div class="tg-composer"><span class="tg-plus">+</span><span class="tg-input">Mensaje</span><span class="tg-mic">▸</span></div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> el error dice exactamente qué falta, da dos ejemplos del formato real y ofrece una alternativa (foto). No culpa al usuario ni lo manda a leer diez comandos.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Diagnóstico</b></span><span class="from">“No entendí”</span><span class="to">“No encontré el monto”</span></div>
+            <div class="diff-row"><span><b>Ejemplo</b></span><span class="from">Un formato con “gasto”</span><span class="to">Dos formatos reales</span></div>
+            <div class="diff-row"><span><b>Salida</b></span><span class="from">Ninguna</span><span class="to">Foto del comprobante o ayuda</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="matrix" aria-label="Matriz de decisiones del bot">
+        <div class="matrix-head"><span>Escenario</span><span>Decisión</span><span>Impacto</span><span>Esfuerzo</span><span>Por qué</span></div>
+        <div class="matrix-row"><span><b>Vincular</b></span><span>Niko + Oikonomia + botón a la app</span><span class="score high"><i></i>Alto</span><span class="score high"><i></i>Bajo</span><span>Elimina el callejón sin salida del primer uso.</span></div>
+        <div class="matrix-row"><span><b>Gasto</b></span><span>Comercio + monto + Editar/Deshacer</span><span class="score high"><i></i>Alto</span><span class="score high"><i></i>Bajo</span><span>Permite verificar y corregir sin recordar comandos.</span></div>
+        <div class="matrix-row"><span><b>Banco</b></span><span>Origen explícito + tarjeta enmascarada</span><span class="score mid"><i></i>Medio</span><span class="score high"><i></i>Bajo</span><span>Sube la confianza en el dato detectado.</span></div>
+        <div class="matrix-row"><span><b>Ayuda</b></span><span>3 intenciones + menú persistente</span><span class="score high"><i></i>Alto</span><span class="score mid"><i></i>Medio</span><span>Reemplaza memoria por reconocimiento.</span></div>
+        <div class="matrix-row"><span><b>Error</b></span><span>Diagnóstico + ejemplo + salida</span><span class="score mid"><i></i>Medio</span><span class="score high"><i></i>Bajo</span><span>Convierte un abandono en un reintento.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">B1</span><h3>El menú promete comandos que no existen.</h3></div>
+          <span class="sev p1">P1 · contrato</span>
+        </div>
+        <p><code>/inversiones</code> aparece en el menú de Telegram y en <code>/ayuda</code>, pero no hay <code>CommandHandler</code> ni <code>cmd_inversiones</code>. <code>/cancelar</code> se anuncia como global pero sólo existe como fallback dentro de una conversación. La spec también promete <code>/gasto</code>, que no está registrado. El usuario escribe y no pasa nada; si está dentro de una conversación, cualquier comando cae en “Cancelado.”. La guía pública, además, documenta <code>/help</code> en vez de <code>/ayuda</code>.</p>
+        <div class="evidence">
+          <span class="evidence">app.py:99-109</span>
+          <span class="evidence">auth.py:176-186</span>
+          <span class="evidence">app.py:152-177</span>
+          <span class="evidence">GuideTelegramBotPage.tsx:300-315</span>
+          <span class="evidence">telegram-bot.spec.yaml:110</span>
+        </div>
+        <div class="fix"><b>Fix:</b> un registry único de comandos (<code>name</code>, <code>description</code>, <code>handler</code>, <code>group</code>). El menú y <code>/ayuda</code> se generan de esa lista; un test falla si un comando publicado no tiene handler. Si <code>/inversiones</code> no entra ahora, no se publica.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: elimina la categoría entera de “comando que no responde” y evita que el próximo cambio de menú vuelva a desincronizarse.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">B2</span><h3>La guía y el bot cuentan historias distintas.</h3></div>
+          <span class="sev p1">P1 · confianza</span>
+        </div>
+        <p>La guía pública dice que el bot “te pide el medio de pago” y que “confirmás”. El flujo real de texto guarda directo, sin confirmación, y el flujo guiado de <code>payment_handlers.py</code> no está conectado a ningún entry point: <code>WAITING_PAYMENT</code> no se usa y <code>handle_payment</code> no está registrado. La spec dice “ConversationHandler” pero describe un camino muerto. La guía detallada tampoco está ruteada en la plataforma: <code>/guide/telegram-bot</code> renderiza <code>GuidePage</code> y el detalle vive sólo en el host institucional.</p>
+        <div class="evidence">
+          <span class="evidence">GuideTelegramBotPage.tsx:119</span>
+          <span class="evidence">GuideTelegramBotPage.tsx:179</span>
+          <span class="evidence">text_handlers.py:141-206</span>
+          <span class="evidence">constants.py:18</span>
+          <span class="evidence">app.py:122-160</span>
+          <span class="evidence">App.tsx:673</span>
+        </div>
+        <div class="fix"><b>Fix:</b> decidir una sola verdad. Recomendado: mantener el guardado directo (es la ventaja del bot) y actualizar guía/spec. Si se quiere un flujo guiado, que sea un <code>/gasto</code> explícito con su propio entry point y tests; no un estado inalcanzable.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: la confianza empieza por que la documentación no mienta. Hoy el usuario que sigue la guía espera un paso que nunca llega.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">B3</span><h3>La tarjeta de guardado promete Editar y no responde.</h3></div>
+          <span class="sev p1">P1 · acción muerta</span>
+        </div>
+        <p><code>_saved_text</code> muestra monto, medio de pago, fecha y categoría, pero no la descripción. El flujo de texto y el bancario agregan “✏️ Editar” con callback <code>quickedit:{id}</code>; <code>handle_edit_quick</code> sólo está registrado dentro de <code>WAITING_EDIT_FIELD</code>, no globalmente. Al terminar la conversación, el botón no matchea ningún handler: <b>la acción primaria está muerta</b>. El lote agrega sólo “🗑 Deshacer todo”; Deshacer existe (<code>undo:{id}</code>) pero no en la tarjeta. El usuario tiene que recordar <code>/deshacer</code> y confiar en una ventana de dos minutos; el chequeo usa <code>.seconds</code> en vez de <code>.total_seconds()</code>. Editar sólo cubre 48 h y excluye cuotas y eventos; fuera de esa ventana no hay Eliminar. Tampoco hay <i>typing</i> durante el parseo.</p>
+        <div class="evidence">
+          <span class="evidence">text_handlers.py:192-206</span>
+          <span class="evidence">app.py:142-146</span>
+          <span class="evidence">formatting.py:186-203</span>
+          <span class="evidence">edit_handlers.py:41</span>
+          <span class="evidence">edit_handlers.py:220-235</span>
+          <span class="evidence">test_telegram_expense_image.py:125</span>
+        </div>
+        <div class="fix"><b>Fix:</b> registrar <code>CallbackQueryHandler(handle_edit_quick, pattern=r"^quickedit:")</code> como handler global y testear el click, no el string. Sumar descripción + <b>Editar</b> + <b>Deshacer</b> en la tarjeta; en lote, <b>Ver gastos</b> + <b>Deshacer todo</b>. Extender el undo a 10 minutos/sesión, agregar <b>Eliminar</b> en edición y mandar <code>typing</code> durante el parseo.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: hoy el usuario aprieta el botón más importante de la respuesta y no pasa nada. Arreglarlo es una línea de registro y un test de comportamiento.</span></div>
+      </div>
+
+      <div class="finding p2">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">B4</span><h3>La marca y la copy se contradicen.</h3></div>
+          <span class="sev p2">P2 · consistencia</span>
+        </div>
+        <p>El bot se presenta como <b>NikoFin</b> y los botones dicen <b>Oikonomia</b>. El saludo usa <code>*NikoFin*</code> con <code>parse_mode="HTML"</code>, así que los asteriscos se ven literalmente. La app se llama “la app”, “la plataforma”, “la web” y “Plataforma completa” según el archivo. El bot manda a “Configuración → Telegram Bot” para una clave, pero el camino principal de la app es “Vincular con Telegram”. Los nombres se interpolan sin <code>_escape_html</code> en los saludos: un <code>&amp;</code> o <code>&lt;</code> en el nombre puede hacer que Telegram rechace el mensaje. Además: “autenticate” en vez de “vinculá tu cuenta”, “Editado cancelado” en vez de “Edición cancelada”, “Tarjeta X creada!” y la confirmación de edición muestra el nombre interno del campo (<code>date</code>, <code>amount</code>, <code>category_id</code>).</p>
+        <div class="evidence">
+          <span class="evidence">auth.py:99-107</span>
+          <span class="evidence">auth.py:165</span>
+          <span class="evidence">app.py:91</span>
+          <span class="evidence">auth.py:105-106</span>
+          <span class="evidence">auth.py:55-89</span>
+          <span class="evidence">UserPanel.tsx:826-839</span>
+          <span class="evidence">edit_handlers.py:449-453</span>
+          <span class="evidence">payment_handlers.py:676</span>
+        </div>
+        <div class="fix"><b>Fix:</b> tokens de copy compartidos: <code>brand.product = Oikonomia</code>, <code>brand.assistant = Niko</code>, <code>brand.handle = @NikoFin_bot</code>. Un solo verbo para la app (“Abrir Oikonomia”). Etiquetas humanas por campo (<code>date → Fecha</code>, etc.) y un lint de HTML que prohíba Markdown en mensajes HTML.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: la marca deja de depender de qué archivo se editó último. La copy se revisa una vez, no cinco.</span></div>
+      </div>
+
+      <div class="finding p2">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">B5</span><h3>La ayuda es un muro y los errores son aleatorios.</h3></div>
+          <span class="sev p2">P2 · descubrimiento</span>
+        </div>
+        <p><code>_HELP_TEXT</code> tiene 23 líneas y diez comandos; el mensaje de error se elige al azar entre cuatro variantes. La ayuda promete “1 mensaje = 1 gasto guardado”, pero el parser puede guardar varios. No está organizada por intención y el error no siempre dice qué falta. Peor: cualquier mensaje que contenga “ayuda” o “editar” dispara el atajo, aunque sea un gasto (“pagué la ayuda del colegio”). El usuario tiene que leer, recordar y adivinar el formato.</p>
+        <div class="evidence">
+          <span class="evidence">auth.py:164-187</span>
+          <span class="evidence">text_handlers.py:141-161</span>
+          <span class="evidence">text_handlers.py:24-29</span>
+          <span class="evidence">text_handlers.py:65-74</span>
+          <span class="evidence">text_handlers.py:85-90</span>
+        </div>
+        <div class="fix"><b>Fix:</b> ayuda por intención (Cargar / Consultar / Corregir) y un solo template de error con diagnóstico + dos ejemplos + salida. Los atajos se detectan por comando o intención explícita, no por substring. La variedad puede quedar en el tono, no en la estructura.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: menos lectura, menos reintentos, menos “no me acuerdo del comando”.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">B6</span><h3>Los reportes cambian el signo y mezclan monedas.</h3></div>
+          <span class="sev p1">P1 · datos</span>
+        </div>
+        <p>El reporte de período muestra ARS + USD para gastos, pero calcula “Neto” sólo con ARS y lo define como <code>gastos − ingresos</code>: un superávit aparece en negativo. Las top categorías se formatean como ARS aunque el total pueda mezclar monedas. En Quick Summary, el KPI es ARS-only, pero <code>by_category.total</code> viene convertido a ARS-equivalente en el servidor: si hay gastos en USD, las categorías pueden superar el “Gasto mes” y no reconciliar. En Argentina una línea en USD no es un borde: es normal.</p>
+        <div class="evidence">
+          <span class="evidence">report_handlers.py:84-103</span>
+          <span class="evidence">QuickSummary.tsx:61-64</span>
+          <span class="evidence">QuickSummary.tsx:109</span>
+          <span class="evidence">services/dashboard_summary.py:132</span>
+          <span class="evidence">auth.py:147</span>
+        </div>
+        <div class="fix"><b>Fix:</b> usar <code>MoneyTotals</code>/<code>format_totals</code> en todo agregado; etiquetar “ARS + USD” cuando corresponda; calcular “Neto” como ingresos − gastos o renombrarlo “Gasto neto”. Agregar un fixture multimoneda por superficie (texto del bot, imagen, Quick Summary).</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: un número falso es el error más caro en una app de finanzas. La corrección es de contrato, no de formato.</span></div>
+      </div>
+
+      <div class="card" style="margin-top:22px">
+        <div class="eyebrow-mini">Lo que no cambia</div>
+        <h3>La captura sigue siendo la estrella.</h3>
+        <p>No proponemos un menú de bienvenida ni un wizard para cargar un gasto. El bot sigue guardando en un mensaje, sigue aceptando texto/audio/foto/banco y sigue mostrando la categoría. El cambio es de contrato y de acciones, no de ritual.</p>
+      </div>
+
+      <div class="card" style="margin-top:14px;border-color:rgba(179,23,34,.28);background:#fff9f9">
+        <div class="eyebrow-mini" style="color:var(--red)">Nota de seguridad · fuera del puntaje UX</div>
+        <h3>La vinculación acepta chats de grupo.</h3>
+        <p>El bot usa <code>update.effective_chat.id</code> sin verificar que el chat sea privado. Si una clave se pega en un grupo, el grupo queda vinculado y cualquier miembro puede leer <code>/gastos</code>, <code>/presupuesto</code> y el resto de la cuenta. <b>Fix:</b> rechazar cualquier chat que no sea <code>private</code> antes de consumir la clave y avisar en el chat.</p>
+        <div class="evidence-list">
+          <span class="evidence">auth.py:15</span>
+          <span class="evidence">auth.py:22-38</span>
+          <span class="evidence">auth.py:114-124</span>
+          <span class="evidence">auth.py:204-208</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         04 · MINI APP
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="section" id="miniapp">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">04 · Mini App de Telegram</div>
+          <h2>La vista de bolsillo, no una web chica.</h2>
+        </div>
+        <p>El Quick View tiene la estructura correcta. Lo que falta es que sea parte del sistema, no un satélite que se entera tarde.</p>
+      </div>
+
+      <p class="lede">
+        Tres tabs, un FAB y datos reales: la decisión de producto es buena. El problema es la
+        ejecución. El Quick View tiene su propio header, su propia navegación y sus propios estilos
+        crudos; los últimos cambios de tokens y de copy lo dejaron atrás. <b>El usuario ve un
+        producto que se parece a Oikonomia, pero que no se comporta como Oikonomia.</b>
+      </p>
+
+      <div class="mock-stage" data-scope="app">
+        <div class="mock-toolbar">
+          <div class="mock-tabs" role="tablist" aria-label="Pantallas de la Mini App">
+            <button class="mock-tab" role="tab" aria-selected="true" data-panel="app-today">Hoy <span class="tag">resumen</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="app-budget">Presupuesto <span class="tag">control</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="app-upcoming">Próximos <span class="tag">agenda</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="app-add">Alta <span class="tag">captura</span></button>
+            <button class="mock-tab" role="tab" aria-selected="false" data-panel="app-platform">Plataforma <span class="tag">handoff</span></button>
+          </div>
+          <div class="theme-switch" role="group" aria-label="Tema de los mocks de la Mini App">
+            <button type="button" data-mock-theme="light" aria-pressed="true">Claro</button>
+            <button type="button" data-mock-theme="dark" aria-pressed="false">Oscuro</button>
+          </div>
+        </div>
+
+        <!-- Hoy -->
+        <div class="mock-panel active" id="app-today" role="tabpanel" aria-label="Resumen de hoy">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · Quick View</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div class="name">Oikonomia</div>
+                    <div class="spacer"></div>
+                    <button class="app-icon-btn" type="button" aria-label="Cambiar tema">☾</button>
+                    <span class="app-chip">Plataforma completa</span>
+                  </div>
+                  <div class="app-scroll">
+                    <div class="app-month">Diciembre 2026</div>
+                    <div class="app-kpis">
+                      <button class="app-kpi primary" type="button">
+                        <div class="k-label">Gasto mes</div>
+                        <div class="k-value">$1.284.500</div>
+                        <div class="k-sub">+ U$S 120</div>
+                      </button>
+                      <button class="app-kpi" type="button">
+                        <div class="k-label">vs mismo día mes ant.</div>
+                        <div class="k-value up">↑ 12%</div>
+                        <div class="k-sub">comparativa</div>
+                      </button>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title primary">Top categorías</span><span class="app-card-title">5</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#e5a50a"></span><span class="cn">Supermercado</span><span class="cb"><i style="width:88%;background:#e5a50a"></i></span><span class="ca">$412K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#1c71d8"></span><span class="cn">Vivienda</span><span class="cb"><i style="width:72%;background:#1c71d8"></i></span><span class="ca">$338K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#26a269"></span><span class="cn">Transporte</span><span class="cb"><i style="width:48%;background:#26a269"></i></span><span class="ca">$225K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#c061cb"></span><span class="cn">Salud</span><span class="cb"><i style="width:31%;background:#c061cb"></i></span><span class="ca">$146K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#e01b24"></span><span class="cn">Ocio</span><span class="cb"><i style="width:18%;background:#e01b24"></i></span><span class="ca">$84K</span></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title primary">Top cuentas</span><span class="app-card-title">3</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#1c71d8"></span><span class="cn">Visa Galicia</span><span class="ca">$612K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#26a269"></span><span class="cn">Efectivo</span><span class="ca">$301K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#e5a50a"></span><span class="cn">MercadoPago</span><span class="ca">$128K</span></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Transacciones de diciembre</span><span class="app-card-title">20</span></div>
+                      <div class="app-exp"><span class="ei">💊</span><div class="em"><div class="ed">Farmacity</div><div class="ec">Salud</div></div><span class="ea">$3.200</span></div>
+                      <div class="app-exp"><span class="ei">🛒</span><div class="em"><div class="ed">Supermercado</div><div class="ec">Supermercado</div></div><span class="ea">$15.200</span></div>
+                      <div class="app-exp"><span class="ei">🚕</span><div class="em"><div class="ed">Uber</div><div class="ec">Transporte</div></div><span class="ea">$1.800</span></div>
+                    </div>
+                  </div>
+                  <button class="app-fab" type="button" aria-label="Agregar gasto">+</button>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button" class="active"><span class="ni">🏠</span>Resumen</button>
+                    <button type="button"><span class="ni">📊</span>Presupuesto</button>
+                    <button type="button"><span class="ni">📅</span>Próximos</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falla:</b> tocar “vs mismo día” no compara: reemplaza categorías y transacciones por un panel distinto. El mes no se puede cambiar. Las transacciones no tienen fecha. Y el pill activo usa <code>text-white</code> sobre un primary que en dark mode es claro: <b>2.11:1</b>.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · Hoy</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div><div class="name">Oikonomia</div><span class="sub">Vista rápida</span></div>
+                    <div class="spacer"></div>
+                    <span class="app-chip">Diciembre ▾</span>
+                    <button class="app-icon-btn" type="button" aria-label="Más opciones">⋯</button>
+                  </div>
+                  <div class="app-scroll">
+                    <div class="app-page-title">Tu diciembre</div>
+                    <p class="app-page-sub">Todo lo importante, sin abrir la plataforma.</p>
+
+                    <div class="app-kpis">
+                      <div class="app-kpi primary">
+                        <div class="k-label">Gastado</div>
+                        <div class="k-value">$1.284.500</div>
+                        <div class="k-sub">+ U$S 120</div>
+                      </div>
+                      <div class="app-kpi">
+                        <div class="k-label">Vs. mismo día</div>
+                        <div class="k-value up">↑ 12%</div>
+                        <div class="k-sub">vs. noviembre</div>
+                      </div>
+                      <div class="app-kpi">
+                        <div class="k-label">Presupuesto</div>
+                        <div class="k-value">76%</div>
+                        <div class="k-sub">Te quedan $415.500</div>
+                      </div>
+                      <div class="app-kpi">
+                        <div class="k-label">Próximo pago</div>
+                        <div class="k-value">$482.300</div>
+                        <div class="k-sub">Próximos 30 días</div>
+                      </div>
+                    </div>
+
+                    <div class="app-insight">
+                      <span class="ii">✦</span>
+                      <p><b>Transporte subió 18%</b> vs. noviembre. Es la categoría que más cambió este mes. <u>Ver análisis</u></p>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title primary">Dónde se fue</span><span class="app-link-btn">Ver todo</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#e5a50a"></span><span class="cn">Supermercado</span><span class="cb"><i style="width:88%;background:#e5a50a"></i></span><span class="ca">$412K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#1c71d8"></span><span class="cn">Vivienda</span><span class="cb"><i style="width:72%;background:#1c71d8"></i></span><span class="ca">$338K</span></div>
+                      <div class="app-cat"><span class="cd" style="background:#26a269"></span><span class="cn">Transporte</span><span class="cb"><i style="width:48%;background:#26a269"></i></span><span class="ca">$225K</span></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Últimos movimientos</span><span class="app-link-btn">Ver todos</span></div>
+                      <div class="app-exp"><span class="ei">💊</span><div class="em"><div class="ed">Farmacity</div><div class="ec">Salud · Hoy</div></div><span class="ea">$3.200</span></div>
+                      <div class="app-exp"><span class="ei">🛒</span><div class="em"><div class="ed">Supermercado</div><div class="ec">Supermercado · Ayer</div></div><span class="ea">$15.200</span></div>
+                      <div class="app-exp"><span class="ei">🚕</span><div class="em"><div class="ed">Uber</div><div class="ec">Transporte · 10 dic</div></div><span class="ea">$1.800</span></div>
+                    </div>
+                    <button class="app-cta" type="button">Ver todos los gastos</button>
+                  </div>
+                  <button class="app-fab" type="button" aria-label="Agregar gasto">+</button>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button" class="active"><span class="ni">🏠</span>Hoy</button>
+                    <button type="button"><span class="ni">📊</span>Presupuesto</button>
+                    <button type="button"><span class="ni">📅</span>Próximos</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> los cuatro KPIs informan y no cambian el contenido. La comparación es una tarjeta de insight, no un botón que borra la lista. Las transacciones muestran fecha y el mes se cambia desde el chip. El header usa el mismo shell que la plataforma.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>KPIs</b></span><span class="from">Tocar cambia el contenido</span><span class="to">4 KPIs estables + insight</span></div>
+            <div class="diff-row"><span><b>Periodo</b></span><span class="from">Mes fijo, sin control</span><span class="to">Chip de mes + “mes actual”</span></div>
+            <div class="diff-row"><span><b>Lista</b></span><span class="from">Sin fecha, 20 items</span><span class="to">Últimos 3 con fecha + “Ver todos”</span></div>
+          </div>
+        </div>
+
+        <!-- Presupuesto -->
+        <div class="mock-panel" id="app-budget" role="tabpanel" aria-label="Presupuesto">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · Presupuesto</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div class="name">Oikonomia</div>
+                    <div class="spacer"></div>
+                    <button class="app-icon-btn" type="button" aria-label="Cambiar tema">☾</button>
+                    <span class="app-chip">Plataforma completa</span>
+                  </div>
+                  <div class="app-scroll">
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Presupuesto del mes</span><span class="app-card-title">76% utilizado</span></div>
+                      <div class="app-progress"><i style="width:76%"></i></div>
+                      <div class="app-meta-row"><span>$1.284.500 gastado</span><span>$1.700.000 total</span></div>
+                      <div class="app-spark" aria-hidden="true"><i style="height:40%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:66%"></i><i style="height:72%"></i><i style="height:76%;background:var(--app-warning)"></i></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Ritmo diario</span><span class="app-card-title" style="color:var(--app-success)">dentro de banda</span></div>
+                      <div class="app-meta-row"><span><b>$41.435</b>/día</span><span>esperado a hoy $708.000</span></div>
+                      <div class="app-progress"><i style="width:62%"></i></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-macro"><div class="ml"><span class="mi">🏠</span>Necesidades</div><span class="mv">50%</span></div>
+                      <div class="app-progress"><i style="width:68%"></i></div>
+                      <div class="app-meta-row"><span>$684.300</span><span>de $850.000</span></div>
+                      <div class="app-macro" style="margin-top:8px"><div class="ml"><span class="mi">🎁</span>Gustos</div><span class="mv" style="color:var(--app-warning)">30%</span></div>
+                      <div class="app-progress warn"><i style="width:84%"></i></div>
+                      <div class="app-meta-row"><span>$428.200</span><span>de $510.000</span></div>
+                      <div class="app-macro" style="margin-top:8px"><div class="ml"><span class="mi">🏦</span>Ahorro</div><span class="mv">20%</span></div>
+                      <div class="app-progress"><i style="width:52%"></i></div>
+                      <div class="app-meta-row"><span>$172.000</span><span>de $340.000</span></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Categorías</span><span class="app-link-btn">Ver todo</span></div>
+                      <div class="app-exp"><span class="ei">🏠</span><div class="em"><div class="ed">Vivienda</div><div class="ec">$338.000 de $350.000</div></div><span class="ea" style="color:var(--app-warning)">Alerta</span></div>
+                      <div class="app-exp"><span class="ei">🚕</span><div class="em"><div class="ed">Transporte</div><div class="ec">$225.000 de $200.000</div></div><span class="ea" style="color:var(--app-danger)">Excedido</span></div>
+                    </div>
+                  </div>
+                  <button class="app-fab" type="button" aria-label="Agregar gasto">+</button>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button"><span class="ni">🏠</span>Resumen</button>
+                    <button type="button" class="active"><span class="ni">📊</span>Presupuesto</button>
+                    <button type="button"><span class="ni">📅</span>Próximos</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falla:</b> “Ritmo diario” y “dentro de banda” son jerga; el sparkline no tiene escala ni etiqueta; la barra total se llena al 100% aunque el usuario esté excedido. No hay forma de editar un límite desde acá.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · Presupuesto</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div><div class="name">Presupuesto</div><span class="sub">Diciembre 2026</span></div>
+                    <div class="spacer"></div>
+                    <span class="app-chip">Diciembre ▾</span>
+                    <button class="app-icon-btn" type="button" aria-label="Más opciones">⋯</button>
+                  </div>
+                  <div class="app-scroll">
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title primary">Presupuesto de diciembre</span><span class="app-card-title">76%</span></div>
+                      <div class="app-meta-row"><span><b>$1.284.500</b> gastado</span><span>de $1.700.000</span></div>
+                      <div class="app-progress"><i style="width:76%"></i></div>
+                      <div class="app-meta-row"><span>Te quedan <b>$415.500</b></span><span>21 días</span></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Promedio diario</span><span class="app-card-title" style="color:var(--app-success)">vas bien</span></div>
+                      <div class="app-meta-row"><span><b>$41.435</b>/día</span><span>proyección $1.284.500</span></div>
+                      <div class="app-progress"><i style="width:62%"></i></div>
+                      <div class="app-meta-row"><span>Esperado a hoy $708.000</span><span>−$58.000</span></div>
+                      <div class="app-callout">Si seguís así, cerrás el mes <b>$58.000 por debajo</b> del límite.</div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-macro"><div class="ml"><span class="mi">🏠</span>Necesidades</div><span class="mv">68%</span></div>
+                      <div class="app-progress"><i style="width:68%"></i></div>
+                      <div class="app-macro" style="margin-top:8px"><div class="ml"><span class="mi">🎁</span>Gustos</div><span class="mv" style="color:var(--app-warning)">84%</span></div>
+                      <div class="app-progress warn"><i style="width:84%"></i></div>
+                      <div class="app-macro" style="margin-top:8px"><div class="ml"><span class="mi">🏦</span>Ahorro</div><span class="mv">52%</span></div>
+                      <div class="app-progress"><i style="width:52%"></i></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Categorías con límite</span><span class="app-link-btn">Editar</span></div>
+                      <div class="app-exp"><span class="ei">🏠</span><div class="em"><div class="ed">Vivienda</div><div class="ec">$338.000 de $350.000</div></div><span class="ea" style="color:var(--app-warning)">97%</span></div>
+                      <div class="app-exp"><span class="ei">🚕</span><div class="em"><div class="ed">Transporte</div><div class="ec">$225.000 de $200.000</div></div><span class="ea" style="color:var(--app-danger)">113%</span></div>
+                    </div>
+                  </div>
+                  <button class="app-fab" type="button" aria-label="Agregar gasto">+</button>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button"><span class="ni">🏠</span>Hoy</button>
+                    <button type="button" class="active"><span class="ni">📊</span>Presupuesto</button>
+                    <button type="button"><span class="ni">📅</span>Próximos</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> “Promedio diario” y una proyección en pesos, no “dentro de banda”. La barra muestra el excedente con el número real. Las categorías se ordenan por riesgo y hay un camino explícito para editar.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Lenguaje</b></span><span class="from">Ritmo diario / dentro de banda</span><span class="to">Promedio diario / proyección</span></div>
+            <div class="diff-row"><span><b>Exceso</b></span><span class="from">Barra llena, sin monto</span><span class="to">Porcentaje + monto real</span></div>
+            <div class="diff-row"><span><b>Acción</b></span><span class="from">Sólo mirar</span><span class="to">Editar en la plataforma</span></div>
+          </div>
+        </div>
+
+        <!-- Próximos -->
+        <div class="mock-panel" id="app-upcoming" role="tabpanel" aria-label="Próximos pagos">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · Próximos</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div class="name">Oikonomia</div>
+                    <div class="spacer"></div>
+                    <button class="app-icon-btn" type="button" aria-label="Cambiar tema">☾</button>
+                    <span class="app-chip">Plataforma completa</span>
+                  </div>
+                  <div class="app-scroll">
+                    <div class="app-kpis">
+                      <div class="app-kpi"><div class="k-label">Total próximo</div><div class="k-value">$482.300</div><div class="k-sub">+ U$S 120</div></div>
+                      <div class="app-kpi"><div class="k-label">Pagos</div><div class="k-value">12</div><div class="k-sub">en el período</div></div>
+                    </div>
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title primary">Diciembre 2026</span><span class="app-card-title">$250.000</span></div>
+                      <div class="app-up"><span class="ui">📺</span><div class="um"><div class="ud">Netflix</div><div class="uc">Recurrente · Mensual · 15 dic</div></div><span class="ua">$5.000</span></div>
+                      <div class="app-up"><span class="ui">🏠</span><div class="um"><div class="ud">Alquiler</div><div class="uc">Programado · 10 dic</div></div><span class="ua">$180.000</span></div>
+                      <div class="app-up"><span class="ui">💳</span><div class="um"><div class="ud">Visa Galicia</div><div class="uc">Cuota 3/12 · 18 dic</div></div><span class="ua">$65.000</span></div>
+                    </div>
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title primary">Enero 2027</span><span class="app-card-title">$232.300</span></div>
+                      <div class="app-up"><span class="ui">🎬</span><div class="um"><div class="ud">Spotify</div><div class="uc">Recurrente · Mensual · 2 ene</div></div><span class="ua">$4.500</span></div>
+                      <div class="app-up"><span class="ui">🏦</span><div class="um"><div class="ud">Préstamo</div><div class="uc">Cuota 8/24 · 5 ene</div></div><span class="ua">$227.800</span></div>
+                    </div>
+                  </div>
+                  <button class="app-fab" type="button" aria-label="Agregar gasto">+</button>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button"><span class="ni">🏠</span>Resumen</button>
+                    <button type="button"><span class="ni">📊</span>Presupuesto</button>
+                    <button type="button" class="active"><span class="ni">📅</span>Próximos</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falla:</b> “Total próximo” suma todos los meses y también dos suscripciones sin fecha que no aparecen en la lista. El usuario ve un número que no puede reconciliar con lo que tiene abajo.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · Próximos</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div><div class="name">Próximos</div><span class="sub">Vista rápida</span></div>
+                    <div class="spacer"></div>
+                    <span class="app-chip">30 días</span>
+                    <button class="app-icon-btn" type="button" aria-label="Más opciones">⋯</button>
+                  </div>
+                  <div class="app-scroll">
+                    <div class="app-card" style="margin-top:0">
+                      <div class="app-card-head"><span class="app-card-title primary">Próximos 30 días</span><span class="app-card-title">12 pagos</span></div>
+                      <div class="app-meta-row"><span><b>$482.300</b></span><span>+ U$S 120</span></div>
+                      <div class="app-callout">No incluye <b>2 suscripciones sin fecha</b>. Están abajo para configurarlas.</div>
+                      <button class="app-cta" type="button" style="margin:6px 0 0">Ver todos los programados</button>
+                    </div>
+
+                    <div class="app-week">
+                      <div class="app-week-head"><span>Esta semana</span><span>$78.000</span></div>
+                      <div class="app-up"><span class="ui">📺</span><div class="um"><div class="ud">Netflix</div><div class="uc">Hoy · Visa Galicia</div></div><span class="ua">$5.000</span></div>
+                      <div class="app-up"><span class="ui">🏠</span><div class="um"><div class="ud">Alquiler</div><div class="uc">10 dic · Transferencia</div></div><span class="ua">$73.000</span></div>
+                    </div>
+                    <div class="app-week">
+                      <div class="app-week-head"><span>Próxima semana</span><span>$160.000</span></div>
+                      <div class="app-up"><span class="ui">💳</span><div class="um"><div class="ud">Visa Galicia</div><div class="uc">18 dic · Cuota 3/12</div></div><span class="ua">$65.000</span></div>
+                      <div class="app-up"><span class="ui">🎬</span><div class="um"><div class="ud">Spotify</div><div class="uc">22 dic · Recurrente</div></div><span class="ua">$4.500</span></div>
+                      <div class="app-up"><span class="ui">🏦</span><div class="um"><div class="ud">Préstamo</div><div class="uc">24 dic · Cuota 8/24</div></div><span class="ua">$90.500</span></div>
+                    </div>
+                    <div class="app-week">
+                      <div class="app-week-head"><span>Más adelante</span><span>$244.300</span></div>
+                      <div class="app-up"><span class="ui">💳</span><div class="um"><div class="ud">Visa Galicia</div><div class="uc">5 ene · Cuota 4/12</div></div><span class="ua">$65.000</span></div>
+                      <div class="app-up"><span class="ui">🏦</span><div class="um"><div class="ud">Préstamo</div><div class="uc">5 ene · Cuota 9/24</div></div><span class="ua">$179.300</span></div>
+                    </div>
+
+                    <div class="app-card">
+                      <div class="app-card-head"><span class="app-card-title">Sin fecha</span><span class="app-link-btn">Configurar</span></div>
+                      <div class="app-up"><span class="ui">📦</span><div class="um"><div class="ud">iCloud</div><div class="uc">Recurrente · sin próximo cobro</div></div><span class="ua">—</span></div>
+                      <div class="app-up"><span class="ui">📦</span><div class="um"><div class="ud">Dominio</div><div class="uc">Recurrente · sin próximo cobro</div></div><span class="ua">—</span></div>
+                    </div>
+                  </div>
+                  <button class="app-fab" type="button" aria-label="Agregar gasto">+</button>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button"><span class="ni">🏠</span>Hoy</button>
+                    <button type="button"><span class="ni">📊</span>Presupuesto</button>
+                    <button type="button" class="active"><span class="ni">📅</span>Próximos</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> la ventana es explícita, los pagos se agrupan por semana y las suscripciones sin fecha viven en su propio bloque, fuera del total. El usuario puede reconciliar el número con la lista.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Ventana</b></span><span class="from">“Total próximo” sin horizonte</span><span class="to">Próximos 30 días</span></div>
+            <div class="diff-row"><span><b>Items sin fecha</b></span><span class="from">Suman, no se listan</span><span class="to">Bloque “Sin fecha”, fuera del total</span></div>
+            <div class="diff-row"><span><b>Lectura</b></span><span class="from">Mes a mes</span><span class="to">Esta semana / próxima / más adelante</span></div>
+          </div>
+        </div>
+
+        <!-- Alta -->
+        <div class="mock-panel" id="app-add" role="tabpanel" aria-label="Alta rápida">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · alta desde el FAB</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div class="name">Oikonomia</div>
+                    <div class="spacer"></div>
+                    <button class="app-icon-btn" type="button" aria-label="Cambiar tema">☾</button>
+                    <span class="app-chip">Plataforma completa</span>
+                  </div>
+                  <div class="app-scroll" style="filter:blur(1px);opacity:.55">
+                    <div class="app-month">Diciembre 2026</div>
+                    <div class="app-kpis"><div class="app-kpi"><div class="k-label">Gasto mes</div><div class="k-value">$1.284.500</div></div><div class="app-kpi"><div class="k-label">vs mismo día</div><div class="k-value up">↑ 12%</div></div></div>
+                    <div class="app-card"><div class="app-card-head"><span class="app-card-title primary">Top categorías</span></div><div class="app-cat"><span class="cd"></span><span class="cn">Supermercado</span><span class="ca">$412K</span></div></div>
+                  </div>
+                  <div class="app-modal-wrap">
+                    <div class="app-modal">
+                      <div class="app-modal-title"><b>Nuevo gasto</b><span>✕</span></div>
+                      <div class="app-modal-tabs"><span class="active">Manual</span><span>Comprobante</span></div>
+                      <div class="app-field amount"><label>Monto</label><div class="val">$ 0</div></div>
+                      <div class="app-field"><label>Descripción</label><div class="val">Farmacity</div></div>
+                      <div class="app-field"><label>Fecha</label><div class="val">13/12/2026</div></div>
+                      <div class="app-field"><label>Categoría</label><div class="val">Salud</div></div>
+                      <div class="app-field"><label>Medio de pago</label><div class="val">Visa Galicia</div></div>
+                      <div class="app-field"><label>Etiquetas</label><div class="val">+ Agregar</div></div>
+                      <div class="app-field"><label>Notas</label><div class="val">Opcional</div></div>
+                      <div class="app-sheet-actions"><button class="secondary" type="button">Cancelar</button><button class="primary" type="button">Guardar</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falla:</b> el FAB abre el mismo formulario que la plataforma: siete controles, pestaña de comprobante compitiendo con la carga manual y el monto en cero. No hay foco inicial, validación inline ni confirmación al guardar.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · alta en 4 campos</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div><div class="name">Oikonomia</div><span class="sub">Vista rápida</span></div>
+                    <div class="spacer"></div>
+                    <span class="app-chip">Diciembre ▾</span>
+                    <button class="app-icon-btn" type="button" aria-label="Más opciones">⋯</button>
+                  </div>
+                  <div class="app-scroll" style="filter:blur(1px);opacity:.5">
+                    <div class="app-page-title">Tu diciembre</div>
+                    <div class="app-kpis"><div class="app-kpi"><div class="k-label">Gastado</div><div class="k-value">$1.284.500</div></div><div class="app-kpi"><div class="k-label">Presupuesto</div><div class="k-value">76%</div></div></div>
+                  </div>
+                  <div class="app-sheet">
+                    <div class="handle"></div>
+                    <div class="sheet-title"><b>Nuevo gasto</b><span>Manual · Comprobante</span></div>
+                    <div class="app-field amount"><label>¿Cuánto?</label><div class="val">$ 3.200</div></div>
+                    <div class="app-field"><label>¿Qué?</label><div class="val">Farmacity</div></div>
+                    <div class="app-field"><label>Categoría</label><div class="val">💊 Salud · sugerida</div></div>
+                    <div class="app-field"><label>Medio de pago</label><div class="val">💳 Visa Galicia · Hoy</div></div>
+                    <div class="app-sheet-actions"><button class="secondary" type="button">Más opciones</button><button class="primary" type="button">Guardar gasto</button></div>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> el monto va primero, la categoría se sugiere y los campos avanzados quedan en “Más opciones”. Al guardar, el formulario se reemplaza por un toast con “Ver” y “Cargar otro”, como en la plataforma.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Campos</b></span><span class="from">7 controles visibles</span><span class="to">4 campos + Más opciones</span></div>
+            <div class="diff-row"><span><b>Foco</b></span><span class="from">Monto en cero, sin foco</span><span class="to">Monto primero, teclado numérico</span></div>
+            <div class="diff-row"><span><b>Feedback</b></span><span class="from">Se cierra sin confirmar</span><span class="to">Toast con Ver / Cargar otro</span></div>
+          </div>
+        </div>
+
+        <!-- Plataforma -->
+        <div class="mock-panel" id="app-platform" role="tabpanel" aria-label="Handoff a plataforma completa">
+          <div class="pair">
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot before"></span> Hoy · plataforma completa</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div class="name">Oikonomia</div>
+                    <div class="spacer"></div>
+                    <button class="app-icon-btn" type="button" aria-label="Cambiar tema">☾</button>
+                    <button class="app-icon-btn" type="button" aria-label="Notificaciones">◌</button>
+                    <button class="app-icon-btn" type="button" aria-label="Mi cuenta">◉</button>
+                  </div>
+                  <div class="app-scroll">
+                    <div class="app-page-title">Gastos</div>
+                    <p class="app-page-sub">Diciembre 2026 · 12 gastos · $1.284.500</p>
+                    <div class="app-card" style="margin-top:8px">
+                      <div class="app-exp"><span class="ei">💊</span><div class="em"><div class="ed">Farmacity</div><div class="ec">Salud · 13 dic · Visa Galicia</div></div><span class="ea">$3.200</span></div>
+                      <div class="app-exp"><span class="ei">🛒</span><div class="em"><div class="ed">Supermercado</div><div class="ec">Supermercado · 12 dic · Visa Galicia</div></div><span class="ea">$15.200</span></div>
+                      <div class="app-exp"><span class="ei">🚕</span><div class="em"><div class="ed">Uber</div><div class="ec">Transporte · 10 dic · Efectivo</div></div><span class="ea">$1.800</span></div>
+                    </div>
+                    <div class="app-card" style="margin-top:8px">
+                      <div class="app-card-head"><span class="app-card-title">Resumen del mes</span><span class="app-link-btn">Ver reporte</span></div>
+                      <div class="app-meta-row"><span>Gastos</span><b>12</b></div>
+                      <div class="app-meta-row"><span>Promedio diario</span><b>$41.435</b></div>
+                      <div class="app-meta-row"><span>Presupuesto usado</span><b>76%</b></div>
+                    </div>
+                    <div class="app-callout" style="border-color:var(--app-warning);background:var(--app-surface-2)">Estás en la plataforma completa. No hay un camino visible de vuelta a la vista rápida.</div>
+                  </div>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button"><span class="ni">🏠</span>Inicio</button>
+                    <button type="button" class="active"><span class="ni">🧾</span>Gastos</button>
+                    <button type="button"><span class="ni">📊</span>Análisis</button>
+                    <button type="button"><span class="ni">💳</span>Presupuesto</button>
+                    <button type="button"><span class="ni">⋯</span>Más</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que falla:</b> el switch desmonta el Quick View y no hay back. El botón nativo de Telegram está oculto, así que el usuario sólo puede cerrar la Mini App y volver a abrirla. Si recarga, vuelve a Quick View y pierde el contexto.</p>
+            </figure>
+
+            <figure class="frame">
+              <figcaption class="frame-head"><span class="dot after"></span> Propuesta · ida y vuelta</figcaption>
+              <div class="frame-body">
+                <div class="app-phone" inert>
+                  <div class="app-status"><span>9:41</span><span class="sys">TG · 4G ▮▮▮</span></div>
+                  <div class="app-header">
+                    <div class="app-brand">N</div>
+                    <div><div class="name">Oikonomia</div><span class="sub">Plataforma completa</span></div>
+                    <div class="spacer"></div>
+                    <span class="app-chip">‹ Vista rápida</span>
+                    <button class="app-icon-btn" type="button" aria-label="Más opciones">⋯</button>
+                  </div>
+                  <div class="app-scroll">
+                    <button class="app-back" type="button">‹ Volver a vista rápida</button>
+                    <div class="app-page-title">Gastos</div>
+                    <p class="app-page-sub">Diciembre 2026 · 12 gastos · $1.284.500</p>
+                    <div class="app-card" style="margin-top:8px">
+                      <div class="app-exp"><span class="ei">💊</span><div class="em"><div class="ed">Farmacity</div><div class="ec">Salud · 13 dic · Visa Galicia</div></div><span class="ea">$3.200</span></div>
+                      <div class="app-exp"><span class="ei">🛒</span><div class="em"><div class="ed">Supermercado</div><div class="ec">Supermercado · 12 dic · Visa Galicia</div></div><span class="ea">$15.200</span></div>
+                      <div class="app-exp"><span class="ei">🚕</span><div class="em"><div class="ed">Uber</div><div class="ec">Transporte · 10 dic · Efectivo</div></div><span class="ea">$1.800</span></div>
+                    </div>
+                    <div class="app-card" style="margin-top:8px">
+                      <div class="app-card-head"><span class="app-card-title">Resumen del mes</span><span class="app-link-btn">Ver reporte</span></div>
+                      <div class="app-meta-row"><span>Gastos</span><b>12</b></div>
+                      <div class="app-meta-row"><span>Promedio diario</span><b>$41.435</b></div>
+                      <div class="app-meta-row"><span>Presupuesto usado</span><b>76%</b></div>
+                    </div>
+                    <div class="app-callout">El back de Telegram vuelve a la vista rápida. La navegación de abajo es la misma en las dos superficies.</div>
+                  </div>
+                  <div class="app-nav" aria-hidden="true">
+                    <button type="button"><span class="ni">🏠</span>Inicio</button>
+                    <button type="button" class="active"><span class="ni">🧾</span>Gastos</button>
+                    <button type="button"><span class="ni">📊</span>Análisis</button>
+                    <button type="button"><span class="ni">💳</span>Presupuesto</button>
+                    <button type="button"><span class="ni">⋯</span>Más</button>
+                  </div>
+                </div>
+              </div>
+              <p class="frame-note"><b>Lo que cambia:</b> la plataforma completa se presenta como una profundización, no como otro producto. Hay un back visible y el botón nativo de Telegram hace lo mismo. El modo se guarda en la sesión: recargar no expulsa al usuario.</p>
+            </figure>
+          </div>
+          <div class="diff">
+            <div class="diff-head"><span>Dimensión</span><span>Hoy</span><span>Propuesta</span></div>
+            <div class="diff-row"><span><b>Vuelta</b></span><span class="from">Cerrar y reabrir</span><span class="to">Back nativo + “Volver a vista rápida”</span></div>
+            <div class="diff-row"><span><b>Persistencia</b></span><span class="from">Se pierde al recargar</span><span class="to">sessionStorage respeta la elección</span></div>
+            <div class="diff-row"><span><b>Shell</b></span><span class="from">Dos headers y dos navs</span><span class="to">Mismo header y misma nav</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="matrix" aria-label="Matriz de decisiones de la Mini App">
+        <div class="matrix-head"><span>Pantalla</span><span>Decisión</span><span>Impacto</span><span>Esfuerzo</span><span>Por qué</span></div>
+        <div class="matrix-row"><span><b>Hoy</b></span><span>4 KPIs estables + insight</span><span class="score high"><i></i>Alto</span><span class="score mid"><i></i>Medio</span><span>Deja de esconder la lista y convierte la comparación en información.</span></div>
+        <div class="matrix-row"><span><b>Presupuesto</b></span><span>Promedio + proyección + editar</span><span class="score high"><i></i>Alto</span><span class="score mid"><i></i>Medio</span><span>Reemplaza jerga por una decisión que el usuario puede tomar.</span></div>
+        <div class="matrix-row"><span><b>Próximos</b></span><span>30 días + “Sin fecha”</span><span class="score high"><i></i>Alto</span><span class="score high"><i></i>Bajo</span><span>El total se puede reconciliar con la lista.</span></div>
+        <div class="matrix-row"><span><b>Alta</b></span><span>Sheet de 4 campos + toast</span><span class="score high"><i></i>Alto</span><span class="score mid"><i></i>Medio</span><span>El FAB deja de abrir un formulario de escritorio.</span></div>
+        <div class="matrix-row"><span><b>Plataforma</b></span><span>Back nativo + shell único</span><span class="score high"><i></i>Alto</span><span class="score high"><i></i>Bajo</span><span>La ida y vuelta es lo que hace que se sienta un producto.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M1</span><h3>El modo oscuro rompe el contraste en todo el Quick View.</h3></div>
+          <span class="sev p1">P1 · accesibilidad</span>
+        </div>
+        <p>El logo y el tab activo usan <code>text-white</code> sobre <code>var(--color-primary)</code>. En light mode el primary es <code>#1c71d8</code> y el blanco pasa (4.77:1). En dark mode #718 lo cambió a <code>#8ab4f8</code> y definió <code>--color-on-primary: #1c1b1f</code>; el Quick View siguió con blanco: <b>2.11:1</b>. No es el único: los estados usan <code>gnome-red-5</code>/<code>green-5</code> y <code>text-success</code>/<code>warning</code>, que sobre surface dark dan <b>1.34:1</b>, <b>1.99:1</b>, <b>2.06:1</b> y <b>3.09:1</b>.</p>
+        <div class="evidence">
+          <span class="evidence">QuickViewLayout.tsx:122</span>
+          <span class="evidence">QuickViewLayout.tsx:166</span>
+          <span class="evidence">QuickViewLayout.tsx:182</span>
+          <span class="evidence">QuickSummary.tsx:187-191</span>
+          <span class="evidence">QuickBudget.tsx:31-39</span>
+          <span class="evidence">index.css:249-256</span>
+        </div>
+        <div class="fix"><b>Fix:</b> usar <code>text-[var(--color-on-primary)]</code> en todo lo que se apoye en <code>--color-primary</code> y los tokens <code>--color-danger-text</code>/<code>success-text</code>/<code>warning-text</code> para estados. Agregar un test de tokens que recorra primary/on-primary y estados en claro y oscuro, y falle por debajo de 4.5:1. El par correcto da 8.13:1.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: es el bug más visible del último cambio de tokens y el más barato de arreglar. También aplica a <code>SpeedDial</code>, <code>ExpenseModals</code> y otros <code>text-white</code> heredados.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M2</span><h3>La safe area nunca se aplica en una Mini App real.</h3></div>
+          <span class="sev p1">P1 · layout</span>
+        </div>
+        <p><code>applyTelegramTheme()</code> retorna temprano si <code>wa.initData</code> existe, antes de agregar la clase <code>.tg-webapp</code>. En una Mini App real <code>initData</code> siempre existe, así que la clase que aplica <code>--safe-area-top</code> y el padding del body no se agrega nunca. El header puede quedar debajo del chrome de Telegram en iOS. Además, el esquema de Telegram se ignora: <code>ThemeProvider</code> arranca en claro y nunca lee <code>colorScheme</code>; un usuario con Telegram dark ve la app clara hasta togglear.</p>
+        <div class="evidence">
+          <span class="evidence">telegramWebApp.ts:176-181</span>
+          <span class="evidence">telegramWebApp.ts:217</span>
+          <span class="evidence">ThemeContext.tsx:39-42</span>
+          <span class="evidence">telegramWebApp.ts:99-104</span>
+          <span class="evidence">index.css:41-50</span>
+        </div>
+        <div class="fix"><b>Fix:</b> separar “no pisar los tokens de tema” de “marcar el documento como Mini App”. Agregar <code>root.classList.add("tg-webapp")</code> antes del early return, inicializar el tema desde <code>colorScheme</code>/<code>isDarkMode()</code> cuando no hay preferencia manual y probar con <code>env(safe-area-inset-top)</code> simulado.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: evita contenido tapado por el header de Telegram y hace que el shell mobile sea confiable en iOS y en dark mode.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M3</span><h3>Un KPI que borra el contenido no es un KPI.</h3></div>
+          <span class="sev p1">P1 · control</span>
+        </div>
+        <p>“Gasto mes” y “vs mismo día” son botones que cambian todo el panel de abajo. Tocar el número para comparar hace desaparecer categorías, cuentas y transacciones. El control no tiene <code>aria-pressed</code> ni un label que anticipe que es un selector de contenido, no una tarjeta informativa.</p>
+        <div class="evidence">
+          <span class="evidence">QuickSummary.tsx:31-34</span>
+          <span class="evidence">QuickSummary.tsx:116-121</span>
+          <span class="evidence">QuickSummary.tsx:176-383</span>
+        </div>
+        <div class="fix"><b>Fix:</b> cuatro KPIs estables (gastado, comparación, presupuesto, próximo pago) y una tarjeta de insight separada para la comparación por categoría. Si se quiere un selector, que sea un segmented control explícito y con <code>aria-selected</code>.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: el usuario deja de perder la lista por tocar un número. La comparación sigue disponible, pero no secuestra la pantalla.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M4</span><h3>“Total próximo” suma cosas que no muestra.</h3></div>
+          <span class="sev p1">P1 · confianza</span>
+        </div>
+        <p><code>recurringNoDate</code> entra en <code>allItems</code> y en el total y el conteo, pero <code>byMonth</code> salta los items sin fecha, así que nunca se renderiza. El usuario ve un total que no puede reconciliar con la lista. Además, el total suma todos los meses, no una ventana de 30 días. El filtro <code>new Date(r.next_charge_date) &gt;= new Date()</code> interpreta la fecha como UTC: un cobro de hoy en Buenos Aires se descarta. Y “Total próximo” en el bot cubre 30 días de recurrentes, no la misma cosa que este total.</p>
+        <div class="evidence">
+          <span class="evidence">QuickUpcoming.tsx:47-96</span>
+          <span class="evidence">QuickUpcoming.tsx:120-141</span>
+          <span class="evidence">QuickUpcoming.tsx:204-209</span>
+          <span class="evidence">report_handlers.py:177</span>
+        </div>
+        <div class="fix"><b>Fix:</b> comparar strings <code>YYYY-MM-DD</code> contra el día local, etiquetar la ventana (“Próximos 30 días”), excluir del total los recurrentes sin fecha y mostrarlos en un bloque “Sin fecha” con “Configurar”. Si se suman, que sea con una etiqueta explícita y una fila visible.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: el número deja de mentir. Es el tipo de bug que erosiona la confianza en toda la app.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M5</span><h3>“Plataforma completa” es un viaje de ida.</h3></div>
+          <span class="sev p1">P1 · navegación</span>
+        </div>
+        <p>El switch desmonta el Quick View y no registra un back. El botón nativo de Telegram se oculta en Quick View y no se vuelve a mostrar en la plataforma completa. Si el usuario recarga, <code>quickView</code> vuelve a <code>false</code> y la elección se pierde. La única salida es cerrar la Mini App.</p>
+        <div class="evidence">
+          <span class="evidence">QuickViewLayout.tsx:107-109</span>
+          <span class="evidence">QuickViewLayout.tsx:136-140</span>
+          <span class="evidence">App.tsx:132</span>
+          <span class="evidence">App.tsx:236-238</span>
+        </div>
+        <div class="fix"><b>Fix:</b> registrar <code>showBackButton(() =&gt; setQuickView(true))</code> al entrar a la plataforma completa y persistir el modo en <code>sessionStorage</code>. Agregar “Volver a vista rápida” en el header. El back nativo y el botón visible deben hacer lo mismo.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: convierte dos productos en dos niveles del mismo producto. Es la corrección que más cambia la percepción de continuidad.</span></div>
+      </div>
+
+      <div class="finding p1">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M6</span><h3>La prompt de vinculación no puede vincular.</h3></div>
+          <span class="sev p1">P1 · primer uso</span>
+        </div>
+        <p>Si no hay token, la Mini App muestra “Vincular Telegram” y llama a <code>getTelegramDeepLink()</code>. Ese endpoint depende de <code>get_current_user</code>: sin token devuelve 401. El interceptor de 401 redirige a <code>/login</code>, así que la copy de error (“Iniciá sesión en la plataforma primero”) ni siquiera se ve. El usuario queda en un callejón sin salida dentro de Telegram.</p>
+        <div class="evidence">
+          <span class="evidence">QuickViewLayout.tsx:28-40</span>
+          <span class="evidence">api/client.ts:229-239</span>
+          <span class="evidence">api/client.ts:314-321</span>
+          <span class="evidence">routers/auth.py:1188-1192</span>
+        </div>
+        <div class="fix"><b>Fix:</b> si no hay token, no ofrecer “Vincular Telegram”: ofrecer “Abrir Oikonomia” (login/registro web) y explicar que después vuelva al bot. Si se quiere un alta desde Telegram, implementar un flujo bot-first que no dependa de un usuario autenticado en la web.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: el primer uso deja de terminar en un error. Es la diferencia entre un usuario nuevo y un usuario perdido.</span></div>
+      </div>
+
+      <div class="finding p2">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M7</span><h3>Dos headers, dos navegaciones, dos productos.</h3></div>
+          <span class="sev p2">P2 · consistencia</span>
+        </div>
+        <p>Quick View tiene su propio header (logo “N”, “Oikonomia”, theme toggle, “Plataforma completa”) y su propia barra de pills. La plataforma completa usa <code>MobileHeader</code> y <code>MobileNav</code>, con otra altura, otro tratamiento activo y otro set de tabs. Los targets de theme y “Plataforma completa” son de ~28 px, por debajo de 44 px.</p>
+        <div class="evidence">
+          <span class="evidence">QuickViewLayout.tsx:119-143</span>
+          <span class="evidence">QuickViewLayout.tsx:174-193</span>
+          <span class="evidence">MobileHeader.tsx:29-41</span>
+          <span class="evidence">MobileNav.tsx:31-63</span>
+        </div>
+        <div class="fix"><b>Fix:</b> un <code>AppHeader</code> y un <code>MobileTabBar</code> compartidos, con una variante <code>quick</code> que sólo cambia el contenido del header (mes/“Vista rápida”). El theme toggle se mueve al overflow. Targets de 44×44.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: el usuario no tiene que reaprender el marco al cambiar de modo. El próximo cambio de shell se hace una vez.</span></div>
+      </div>
+
+      <div class="finding p2">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M8</span><h3>La copy y los datos no cierran.</h3></div>
+          <span class="sev p2">P2 · confianza</span>
+        </div>
+        <p>Quedó “Ritmo diario” donde #729 ya renombró “Promedio diario”; “dentro de banda” y “evidencia limitada” no dicen nada; las transacciones no tienen fecha; y el presupuesto mezcla dos modelos: el KPI usa la suma de presupuestos por categoría y los grupos usan el monto macro, así que pueden no coincidir. Además, QuickBudget hardcodea ARS aunque la API puede devolver USD, y los presupuestos de categorías raíz se pierden porque sólo se recorren las hojas. El resumen ARS-only tampoco reconcilia con categorías convertidas a ARS-equivalente. Cada detalle es chico; juntos hacen que la Mini App se sienta una versión B.</p>
+        <div class="evidence">
+          <span class="evidence">QuickBudget.tsx:31-49</span>
+          <span class="evidence">QuickBudget.tsx:175-177</span>
+          <span class="evidence">QuickBudget.tsx:189</span>
+          <span class="evidence">QuickBudget.tsx:230-235</span>
+          <span class="evidence">QuickBudget.tsx:105-115</span>
+          <span class="evidence">BudgetPage.tsx:2202</span>
+          <span class="evidence">QuickSummary.tsx:61-64</span>
+          <span class="evidence">Design-System.md:127-141</span>
+        </div>
+        <div class="fix"><b>Fix:</b> una función única <code>budgetStatusForPct()</code> para las dos superficies; <code>formatTotals</code>/<code>MoneyTotals</code> para agregados; usar <code>summary.currency</code>; etiquetar el modelo (“Presupuestos por categoría” vs “Grupos”); incluir categorías raíz con presupuesto; fecha visible en cada movimiento; y un glosario de copy (<code>Promedio diario</code>, <code>Próximos 30 días</code>, <code>Vista rápida</code>).</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: la Mini App deja de ser una interpretación paralela de los mismos datos. Los números y las palabras significan lo mismo en los dos lados.</span></div>
+      </div>
+
+      <div class="finding p2">
+        <div class="f-head">
+          <div class="f-title"><span class="f-num">M9</span><h3>No hay estados de error, vacío ni semántica de tabs.</h3></div>
+          <span class="sev p2">P2 · robustez</span>
+        </div>
+        <p>Las tres tabs sólo manejan <code>isLoading</code>. Si la query falla, Quick Summary muestra <code>$0</code> y Quick Budget/Upcoming quedan vacíos, como si el usuario no tuviera datos. No hay empty state con acción en Summary; Budget tiene uno sin CTA. Las tabs son botones sin <code>role=tab</code>/<code>aria-selected</code>; las barras son divs sin <code>role=progressbar</code>; no hay <code>focus-visible</code>. El FAB abre el <code>ExpenseModal</code> completo, no un alta rápida.</p>
+        <div class="evidence">
+          <span class="evidence">QuickSummary.tsx:52-58</span>
+          <span class="evidence">QuickBudget.tsx:167-173</span>
+          <span class="evidence">QuickUpcoming.tsx:37-43</span>
+          <span class="evidence">QuickViewLayout.tsx:176-191</span>
+          <span class="evidence">QuickBudget.tsx:124-137</span>
+          <span class="evidence">ExpenseModals.tsx:29-65</span>
+        </div>
+        <div class="fix"><b>Fix:</b> usar <code>QueryState</code>/<code>EmptyState</code> con CTA (“Cargar gasto”, “Configurar presupuesto”); tablist/tab/tabpanel con <code>aria-selected</code>; <code>role=progressbar</code> con <code>aria-valuenow</code>; foco visible; y un <code>QuickExpenseSheet</code> de 4 campos para el FAB.</div>
+        <div class="impact"><span class="dot"></span><span>Impacto: una caída de red deja de parecer “no gastaste nada”; el usuario de teclado/lector puede navegar; el FAB cumple la promesa de “rápido”.</span></div>
+      </div>
+
+      <div class="card" style="margin-top:22px">
+        <div class="eyebrow-mini">Lo que no cambia</div>
+        <h3>La estructura de tres tabs es correcta.</h3>
+        <p>No proponemos sumar tabs ni mover el FAB. Quick View sigue siendo Resumen, Presupuesto y Próximos, con un “+” para cargar. El cambio es de shell, estados y semántica: el mismo producto, con menos interpretaciones paralelas.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         05 · SISTEMA
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="section" id="sistema">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">05 · Sistema</div>
+          <h2>Un contrato, tres consumidores.</h2>
+        </div>
+        <p>El objetivo no es que todo se vea igual. Es que un cambio en un token, un comando o una navegación se propague una sola vez.</p>
+      </div>
+
+      <p class="lede">
+        El bot, el Quick View y la plataforma completa pueden tener densidades distintas. Lo que no
+        pueden tener es <b>tres copias de la verdad</b>. Este es el mapa mínimo para que la próxima
+        modificación no vuelva a romper una superficie que nadie estaba mirando.
+      </p>
+
+      <div class="contract-map">
+        <div class="cm-col">
+          <div class="cm-box"><b>Bot</b><span>Handlers · copy · keyboards</span></div>
+          <div class="cm-box"><b>Quick View</b><span>Tabs · cards · FAB</span></div>
+          <div class="cm-box"><b>Plataforma</b><span>Shell · navegación · páginas</span></div>
+        </div>
+        <div class="cm-core">
+          <span class="tagline">Shared truth</span>
+          <b>Contratos de Oikonomia</b>
+          <ul>
+            <li><b>Copy tokens:</b> producto, asistente, verbos, estados.</li>
+            <li><b>Command registry:</b> nombre, descripción, handler, grupo.</li>
+            <li><b>Message anatomy:</b> estado → monto → contexto → acciones.</li>
+            <li><b>Mobile shell:</b> header, tabs, back, safe area.</li>
+            <li><b>Money totals:</b> una sola forma de sumar ARS/USD.</li>
+          </ul>
+        </div>
+        <div class="cm-col">
+          <div class="cm-box"><b>Test de comandos</b><span>Todo lo publicado responde.</span></div>
+          <div class="cm-box"><b>Test de tokens</b><span>Primary/on-primary ≥ 4.5:1.</span></div>
+          <div class="cm-box"><b>Test de navegación</b><span>Ida y vuelta entre modos.</span></div>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-top:22px">
+        <table aria-label="Tokens semánticos y su uso">
+          <thead>
+            <tr><th>Token</th><th>Light</th><th>Dark</th><th>Uso correcto</th><th>Error que evita</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>--color-primary</code></td><td><span class="token-dot" style="background:#1c71d8"></span>#1c71d8</td><td><span class="token-dot" style="background:#8ab4f8"></span>#8ab4f8</td><td>Fondo de acciones y acentos.</td><td>Usarlo como color de texto sobre sí mismo.</td></tr>
+            <tr><td><code>--color-on-primary</code></td><td><span class="token-dot" style="background:#ffffff"></span>#ffffff</td><td><span class="token-dot" style="background:#1c1b1f"></span>#1c1b1f</td><td>Texto/icono sobre primary.</td><td>El <code>text-white</code> que da 2.11:1 en dark.</td></tr>
+            <tr><td><code>--text-primary</code></td><td><span class="token-dot" style="background:#1c1b1f"></span>#1c1b1f</td><td><span class="token-dot" style="background:#ffffff"></span>#ffffff</td><td>Contenido principal.</td><td>Texto hardcodeado que no sigue el tema.</td></tr>
+            <tr><td><code>--color-danger-text</code></td><td><span class="token-dot" style="background:#a51d2b"></span>#a51d2b</td><td><span class="token-dot" style="background:#ff9a8f"></span>#ff9a8f</td><td>Texto de error/excedido.</td><td>Usar el rojo de fondo como texto.</td></tr>
+            <tr><td><code>--border-color</code></td><td><span class="token-dot" style="background:rgba(0,0,0,.1)"></span>10% ink</td><td><span class="token-dot" style="background:rgba(255,255,255,.1)"></span>10% white</td><td>Bordes y separadores.</td><td>Bordes que desaparecen en un tema.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="guard" style="margin-top:22px">
+        <h3>Tres guardas que evitan el próximo “toqué esto y se rompió aquello”.</h3>
+        <p>No son tests de snapshot ni de texto: son contratos de comportamiento que fallan cuando una superficie deja de cumplir lo que promete.</p>
+        <div class="guard-grid">
+          <div class="guard-item"><div class="gt">Guarda 01</div><b>Paridad de comandos</b><span>El menú de Telegram, <code>/ayuda</code> y los handlers se generan del mismo registry. Un comando sin handler falla en CI, no en el chat.</span></div>
+          <div class="guard-item"><div class="gt">Guarda 02</div><b>Contraste por token</b><span>Un test recorre los pares <code>primary/on-primary</code>, <code>surface/text</code> y <code>danger</code> en light/dark. Si el ratio baja de 4.5:1, falla.</span></div>
+          <div class="guard-item"><div class="gt">Guarda 03</div><b>Navegación reversible</b><span>Un test de comportamiento entra a la plataforma completa desde la Mini App y verifica que el back vuelve a Quick View y que el modo sobrevive a un reload.</span></div>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-top:18px">
+        <div class="card"><div class="eyebrow-mini">No haremos</div><h3>Un rediseño de identidad.</h3><p>La marca no está en crisis. Oikonomia/Niko ya alcanza; lo que falta es que se use igual en todos lados.</p></div>
+        <div class="card"><div class="eyebrow-mini">No haremos</div><h3>Más tabs en la Mini App.</h3><p>Tres tabs + FAB ya es la estructura correcta. Agregar “Inversiones” o “Análisis” sólo escondería el problema de shell.</p></div>
+        <div class="card"><div class="eyebrow-mini">No haremos</div><h3>Un bot de menú infinito.</h3><p>La ventaja del bot es escribir un gasto, no navegar. El menú persistente es un atajo, no un árbol de opciones.</p></div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         06 · PLAN
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="section" id="plan">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">06 · Plan</div>
+          <h2>Qué haría primero, y qué dejaría para después.</h2>
+        </div>
+        <p>Ordenado por relación impacto / esfuerzo y por dependencias. El primer paquete se puede shipear sin migraciones ni cambios de API.</p>
+      </div>
+
+      <div class="roadmap">
+        <div class="phase">
+          <div class="ph"><b>Ahora</b><span>1–2 días</span></div>
+          <h3>Detener la hemorragia</h3>
+          <ul>
+            <li>Tokens: <code>on-primary</code> en Quick View, SpeedDial y botones heredados.</li>
+            <li>Safe area: agregar <code>.tg-webapp</code> antes del early return.</li>
+            <li>Quitar <code>/inversiones</code> del menú y la ayuda, o implementarlo.</li>
+            <li>“Ritmo diario” → “Promedio diario”; arreglar “Editado cancelado”.</li>
+            <li>Excluir recurrentes sin fecha del total de Próximos.</li>
+          </ul>
+        </div>
+        <div class="phase">
+          <div class="ph"><b>Siguiente</b><span>3–5 días</span></div>
+          <h3>Unificar la gramática</h3>
+          <ul>
+            <li>Registry de comandos + ayuda por intención + menú persistente.</li>
+            <li>Tarjeta de guardado con comercio, Editar y Deshacer.</li>
+            <li>Back nativo y “Volver a vista rápida” en la Mini App.</li>
+            <li>Cuatro KPIs estables + insight en Hoy.</li>
+            <li>Promedio/proyección y edición explícita en Presupuesto.</li>
+          </ul>
+        </div>
+        <div class="phase final">
+          <div class="ph"><b>Después</b><span>cuando duela</span></div>
+          <h3>Profundizar</h3>
+          <ul>
+            <li>Quick add sheet de 4 campos + toast.</li>
+            <li>Selector de mes y comparación por categoría.</li>
+            <li>Estados de error/vacío y semántica de tabs.</li>
+            <li>Prompt de vinculación bot-first para usuarios nuevos.</li>
+            <li>Test de contraste y de navegación en CI.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="matrix" aria-label="Matriz de impacto y esfuerzo">
+        <div class="matrix-head"><span>Cambio</span><span>Qué entra</span><span>Impacto</span><span>Esfuerzo</span><span>Señal de éxito</span></div>
+        <div class="matrix-row"><span><b>01 · Tokens</b></span><span>on-primary + guarda de contraste</span><span class="score high"><i></i>Alto</span><span class="score high"><i></i>Bajo</span><span>Cero textos bajo 4.5:1 en light/dark.</span></div>
+        <div class="matrix-row"><span><b>02 · Safe area</b></span><span>tg-webapp + padding top</span><span class="score high"><i></i>Alto</span><span class="score high"><i></i>Bajo</span><span>Nada tapado por el chrome de Telegram en iOS.</span></div>
+        <div class="matrix-row"><span><b>03 · Comandos</b></span><span>registry + ayuda + menú</span><span class="score high"><i></i>Alto</span><span class="score mid"><i></i>Medio</span><span>Todo comando publicado responde; cero drift.</span></div>
+        <div class="matrix-row"><span><b>04 · Guardado</b></span><span>comercio + Editar/Deshacer</span><span class="score high"><i></i>Alto</span><span class="score high"><i></i>Bajo</span><span>Corrección sin recordar comandos.</span></div>
+        <div class="matrix-row"><span><b>05 · Navegación</b></span><span>back + sessionStorage + shell</span><span class="score high"><i></i>Alto</span><span class="score mid"><i></i>Medio</span><span>Ida y vuelta en 1 tap, reload estable.</span></div>
+      </div>
+
+      <div class="grid-3" style="margin-top:18px">
+        <div class="card"><div class="eyebrow-mini">Señal 01</div><h3>El bot responde a todo lo que muestra.</h3><p>Métrica: 0 comandos publicados sin handler. Test de paridad en CI.</p></div>
+        <div class="card"><div class="eyebrow-mini">Señal 02</div><h3>La Mini App no pierde el estado.</h3><p>Métrica: 0 pantallas con query fallida mostrando <code>$0</code>; back de ida y vuelta en 1 tap.</p></div>
+        <div class="card"><div class="eyebrow-mini">Señal 03</div><h3>Los números se reconciliar.</h3><p>Métrica: total de Próximos = suma de filas visibles; ARS/USD etiquetados; cero “Total próximo” sin ventana.</p></div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         07 · MÉTODO
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section class="method" id="metodo">
+      <div>
+        <h2>Cómo se hizo esta revisión.</h2>
+        <p>Se leyó el bot completo (<b>5.247 líneas</b> en <code>app/telegram/</code>), las tres páginas del Quick View, el shell mobile, la guía pública, las specs y los tokens del Design System. Se contrastó cada hallazgo con archivo y línea.</p>
+        <p>La evaluación se hizo en dos pasadas separadas: una revisión de diseño (heurísticas, carga cognitiva, personas y momentos de dinero) y una pasada de evidencia técnica (contratos de comandos, tokens, safe area, navegación y datos). Después se sintetizaron y se construyeron los mocks con los tokens actuales de Oikonomia.</p>
+        <p><b>Los mocks son HTML/CSS estáticos</b>, no capturas de Telegram ni de la app. Sirven para discutir decisiones, no para medir píxeles finales.</p>
+        <div style="margin-top:18px;padding:13px 15px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.045)">
+          <p style="margin:0 0 5px;font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8fc2f2">Levantar los mocks</p>
+          <p style="margin:0"><code style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.1)">python3 -m http.server 4173 --directory docs/ux-review/2026-12-telegram</code><br><span style="font-size:11px">Abrí <b>http://localhost:4173</b>. No requiere build ni backend.</span></p>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="mcard"><b>Evidencia</b><span>5.247 líneas de bot · 3 tabs del Quick View · 2 specs · guía pública · tokens light/dark · cálculo de contraste · detector estático.</span></div>
+        <div class="mcard"><b>Puntaje</b><span>21/40 bot · 20/40 Mini App · 41/80 combinado. Estimación de diseño, no una medición post-cambio.</span></div>
+        <div class="mcard"><b>Límites</b><span>Sin cliente real de Telegram, sin Safari/iOS real, sin lectores de pantalla y sin datos de producción. Los teléfonos son recreaciones.</span></div>
+        <div class="mcard"><b>Alcance</b><span>Bot: vincular, gasto, banco, ayuda, error. Mini App: Hoy, Presupuesto, Próximos, alta y handoff. No se rediseñó la identidad.</span></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span><b>Oikonomia · Bot + Mini App</b> · Revisión UX/UI · Diciembre 2026</span>
+      <span>Evidencia estática + mocks sobre los tokens existentes · Sin datos de producción</span>
+    </footer>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

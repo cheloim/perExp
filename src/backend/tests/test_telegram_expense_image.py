@@ -121,8 +121,9 @@ def test_valid_image_saves_directly_without_confirmation(
     assert fake_photo_update.message.replies[-1] == "✅ Guardado"
     buttons = fake_photo_update.message.reply_markups[-1].inline_keyboard
     assert len(buttons) == 1
-    assert len(buttons[0]) == 1
+    assert len(buttons[0]) == 2
     assert buttons[0][0].callback_data == "quickedit:99"
+    assert buttons[0][1].callback_data == "undo:99"
     extract.assert_called_once_with(
         b"image-bytes",
         mime_type="image/jpeg",
@@ -680,8 +681,12 @@ def test_image_with_two_drafts_saves_both_and_offers_batch_undo(
 
     assert [item["description"] for item in saved] == ["Comercio A", "Comercio B"]
     assert "2 gastos guardados" in fake_photo_update.message.replies[-1]
-    callback = fake_photo_update.message.reply_markups[-1].inline_keyboard[0][0].callback_data
-    assert callback == "undobatch:last"
+    callbacks = [
+        button.callback_data
+        for row in fake_photo_update.message.reply_markups[-1].inline_keyboard
+        for button in row
+    ]
+    assert "undobatch:last" in callbacks
     assert fake_context.user_data["last_batch_ids"] == "201,202"
 
 

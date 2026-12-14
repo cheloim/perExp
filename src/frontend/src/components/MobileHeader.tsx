@@ -8,6 +8,7 @@ interface MobileHeaderProps {
   unreadCount: number;
   onOpenUserPanel: () => void;
   onOpenNotifications: () => void;
+  onBackToQuickView?: () => void;
 }
 
 /**
@@ -21,14 +22,28 @@ export default function MobileHeader({
   unreadCount,
   onOpenUserPanel,
   onOpenNotifications,
+  onBackToQuickView,
 }: MobileHeaderProps) {
   const appInitial = APP_NAME.trim().charAt(0).toUpperCase();
   const { theme, toggleTheme } = useTheme();
 
   return (
     <header className="md:hidden h-14 border-b border-[var(--border-color)] bg-sidebar flex items-center justify-between px-4 sticky top-0 z-20">
-      {/* Left: logo + app name */}
+      {/* Left: back to Quick View + logo + app name */}
       <div className="flex items-center gap-2">
+        {onBackToQuickView && (
+          <button
+            type="button"
+            onClick={onBackToQuickView}
+            aria-label="Volver a vista rápida"
+            title="Volver a vista rápida"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-[var(--color-sidebar-icon)] hover:bg-[var(--color-base-alt)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+          >
+            <span aria-hidden="true" className="text-xl leading-none">
+              ‹
+            </span>
+          </button>
+        )}
         <div
           className="w-8 h-8 rounded-lg bg-[var(--color-primary-strong)] flex items-center justify-center text-[var(--color-on-primary-strong)] text-sm font-bold"
           aria-hidden="true"

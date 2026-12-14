@@ -391,7 +391,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
             <div className="px-4 py-4 space-y-6">
               {/* User info */}
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-primary flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
+                <div className="w-11 h-11 rounded-full bg-primary flex items-center justify-center text-[var(--color-on-primary)] font-bold text-lg flex-shrink-0">
                   {user ? formatFullName(user.full_name)[0].toUpperCase() : "?"}
                 </div>
                 <div className="min-w-0">
@@ -827,7 +827,7 @@ export default function UserPanel({ open, onClose, adminSlug }: Props) {
                       type="button"
                       onClick={handleTelegramDeepLink}
                       disabled={deepLinkLoading}
-                      className="w-full py-2.5 rounded-lg bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition disabled:opacity-50"
+                      className="w-full py-2.5 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] text-sm font-medium hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/50 transition disabled:opacity-50"
                     >
                       {deepLinkLoading ? "Generando…" : "🔗 Vincular con Telegram"}
                     </button>

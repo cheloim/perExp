@@ -26,6 +26,25 @@ describe("MobileHeader", () => {
     expect(onOpenNotifications).toHaveBeenCalledTimes(1);
   });
 
+  it("vuelve a vista rápida desde el header de la Mini App", () => {
+    const onBackToQuickView = vi.fn();
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <MobileHeader
+            unreadCount={0}
+            onOpenUserPanel={vi.fn()}
+            onOpenNotifications={vi.fn()}
+            onBackToQuickView={onBackToQuickView}
+          />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Volver a vista rápida" }));
+    expect(onBackToQuickView).toHaveBeenCalledTimes(1);
+  });
+
   it("cambia el tema desde el header mobile", () => {
     localStorage.clear();
     document.documentElement.classList.remove("dark");

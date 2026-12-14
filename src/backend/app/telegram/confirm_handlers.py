@@ -325,6 +325,11 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     return ConversationHandler.END
 
 
+async def cmd_cancelar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Global /cancelar fallback when no conversation is active."""
+    await update.message.reply_text("No hay una operación en curso.")
+
+
 async def cancel_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle cancel button press via callback query."""
     query = update.callback_query

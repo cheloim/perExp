@@ -8,6 +8,7 @@ import os
 from telegram import MenuButtonWebApp, WebAppInfo
 from telegram.ext import (
     Application,
+    BaseHandler,
     CallbackQueryHandler,
     CommandHandler,
     ConversationHandler,
@@ -24,6 +25,7 @@ from app.telegram.capture import (
 from app.telegram.confirm_handlers import (
     cancel,
     cancel_callback,
+    cmd_cancelar,
     handle_confirm,
     handle_event_confirm,
 )
@@ -38,6 +40,7 @@ from app.telegram.constants import (
     WAITING_INSTALLMENT_NUMBER,
     WAITING_INSTALLMENT_QUESTION,
 )
+from app.telegram.contracts import menu_commands
 from app.telegram.edit_handlers import (
     cmd_deshacer,
     cmd_editar,
@@ -64,6 +67,40 @@ from app.telegram.report_handlers import (
 )
 from app.telegram.runtime import bot_module, logger
 from app.telegram.text_handlers import handle_message, handle_unsupported_message
+
+# Commands that are handled outside the conversation. The conversation owns
+# /start and /editar; everything else is registered globally in group 1 so an
+# active conversation still gets the first chance to cancel the operation.
+COMMAND_HANDLERS = {
+    "gastos": cmd_gastos,
+    "presupuesto": cmd_presupuesto,
+    "deshacer": cmd_deshacer,
+    "suscripciones": cmd_suscripciones,
+    "cuotas": cmd_cuotas,
+    "ayuda": cmd_ayuda,
+    "cancelar": cmd_cancelar,
+}
+CONVERSATION_COMMANDS = {"start", "editar"}
+
+
+def build_standalone_handlers() -> list[BaseHandler]:
+    """Handlers that work without a conversation, including the saved-card actions."""
+    handlers: list[BaseHandler] = [
+        CommandHandler(name, handler) for name, handler in COMMAND_HANDLERS.items()
+    ]
+    handlers.extend(
+        [
+            CallbackQueryHandler(handle_report_callback, pattern=r"^report:"),
+            CallbackQueryHandler(handle_reportimg_callback, pattern=r"^reportimg:"),
+            CallbackQueryHandler(handle_expense_image_callback, pattern=r"^expenseimg:"),
+            CallbackQueryHandler(handle_undo, pattern=r"^undo:"),
+            CallbackQueryHandler(handle_undo_batch, pattern=r"^undobatch:"),
+            # The saved card must work after the conversation has ended.
+            CallbackQueryHandler(handle_edit_quick, pattern=r"^quickedit:"),
+            CallbackQueryHandler(cancel_callback, pattern=r"^cancel$"),
+        ]
+    )
+    return handlers
 
 
 def start_bot(token: str) -> None:
@@ -96,18 +133,7 @@ async def _post_init(app: Application) -> None:
         except Exception as e:
             logger.warning("Failed to set menu button: %s", e)
 
-    commands = [
-        ("start", "Iniciar o reconectar tu cuenta"),
-        ("gastos", "Ver gastos del mes"),
-        ("presupuesto", "Ver presupuestos"),
-        ("editar", "Editar un gasto reciente"),
-        ("deshacer", "Deshacer el último gasto guardado"),
-        ("suscripciones", "Ver suscripciones recurrentes"),
-        ("inversiones", "Ver inversiones"),
-        ("cuotas", "Ver cuotas pendientes"),
-        ("cancelar", "Cancelar operación actual"),
-        ("ayuda", "Ver ayuda y comandos"),
-    ]
+    commands = [(spec.name, spec.description) for spec in menu_commands()]
     try:
         await app.bot.set_my_commands(commands)
         logger.info("Bot commands registered")
@@ -159,20 +185,17 @@ async def _run_bot(token: str) -> None:
         per_message=False,
     )
 
-    app.add_handler(CommandHandler("presupuesto", cmd_presupuesto))
-    app.add_handler(CommandHandler("gastos", cmd_gastos))
-    app.add_handler(CommandHandler("deshacer", cmd_deshacer))
-    app.add_handler(CommandHandler("cuotas", cmd_cuotas))
-    app.add_handler(CommandHandler("suscripciones", cmd_suscripciones))
-    app.add_handler(CommandHandler("ayuda", cmd_ayuda))
-    app.add_handler(CallbackQueryHandler(handle_report_callback, pattern=r"^report:"))
-    app.add_handler(CallbackQueryHandler(handle_reportimg_callback, pattern=r"^reportimg:"))
-    app.add_handler(CallbackQueryHandler(handle_expense_image_callback, pattern=r"^expenseimg:"))
-    app.add_handler(CallbackQueryHandler(handle_undo, pattern=r"^undo:"))
-    app.add_handler(CallbackQueryHandler(handle_undo_batch, pattern=r"^undobatch:"))
-
     app.add_handler(conv_handler)
-    app.add_handler(MessageHandler(~filters.TEXT & ~filters.COMMAND, handle_unsupported_message))
+
+    # Group 1 runs only when the conversation in group 0 did not consume the
+    # update. This keeps /cancelar working inside a flow and makes every other
+    # published command respond outside of one.
+    for handler in build_standalone_handlers():
+        app.add_handler(handler, group=1)
+    app.add_handler(
+        MessageHandler(~filters.TEXT & ~filters.COMMAND, handle_unsupported_message),
+        group=1,
+    )
 
     logger.info("Telegram bot started (polling)")
     await app.initialize()

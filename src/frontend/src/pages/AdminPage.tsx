@@ -1459,6 +1459,9 @@ function SystemTab() {
       {/* Settings */}
       <div className="card p-4">
         <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-3">Settings</h3>
+        <p className="text-xs text-[var(--text-tertiary)] mb-3">
+          Las credenciales de brokers no se muestran ni se editan desde este panel.
+        </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
@@ -1581,7 +1584,7 @@ function MetricsTab() {
           href={`https://grafana.${window.location.hostname.replace("platform.", "")}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-white hover:opacity-90 transition-opacity"
+          className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:opacity-90 transition-opacity"
         >
           Grafana ↗
         </a>

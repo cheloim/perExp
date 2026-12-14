@@ -3,15 +3,38 @@
 import os
 from datetime import datetime
 
-from telegram import KeyboardButton, ReplyKeyboardMarkup, Update, WebAppInfo
+from telegram import Update
 from telegram.ext import ContextTypes, ConversationHandler
 
 from app.models import User
 from app.telegram.constants import WAITING_AUTH
+from app.telegram.contracts import (
+    ASSISTANT_NAME,
+    PRODUCT_NAME,
+    help_text,
+    linked_reply_keyboard,
+)
+from app.telegram.formatting import _escape_html
 from app.telegram.runtime import bot_module, logger
 
 
+def _is_private_chat(update: Update) -> bool:
+    chat = update.effective_chat
+    return bool(chat and getattr(chat, "type", "") == "private")
+
+
+async def _reject_group_link(update: Update) -> None:
+    await update.message.reply_text(
+        f"🔒 Para vincular tu cuenta, escribime en un chat privado con {ASSISTANT_NAME}. "
+        "No compartas tu clave en un grupo."
+    )
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not _is_private_chat(update):
+        await _reject_group_link(update)
+        return ConversationHandler.END
+
     chat_id = str(update.effective_chat.id)
 
     # Handle deep link: /start CODIGO (auto-linking from web)
@@ -39,24 +62,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
                 db.refresh(user)
 
                 frontend_url = os.getenv("FRONTEND_URL", "")
-                reply_markup = None
-                if frontend_url:
-                    reply_markup = ReplyKeyboardMarkup(
-                        [
-                            [
-                                KeyboardButton(
-                                    "📱 Abrir Oikonomia", web_app=WebAppInfo(url=frontend_url)
-                                )
-                            ]
-                        ],
-                        resize_keyboard=True,
-                    )
+                reply_markup = linked_reply_keyboard(frontend_url)
                 await update.message.reply_text(
-                    f"🎉 ¡Listo, <b>{user.full_name}</b>! Tu cuenta está conectada.\n\n"
-                    "Ahora podés:\n"
-                    "• Mandarme gastos directamente\n"
-                    "• Usar el botón de abajo para abrir Oikonomia\n"
-                    "• Escribir /ayuda para ver todos los comandos",
+                    f"🎉 ¡Listo, <b>{_escape_html(user.full_name)}</b>! "
+                    "Tu cuenta está conectada.\n\n"
+                    "Ahora podés mandarme gastos, audios, fotos del comprobante "
+                    "o reenviar una notificación del banco.\n\n"
+                    "Usá el botón de abajo para abrir Oikonomia o /ayuda para ver los comandos.",
                     parse_mode="HTML",
                     reply_markup=reply_markup,
                 )
@@ -79,15 +91,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         user = db.query(User).filter(User.telegram_chat_hash == chat_hash).first()
         if user:
             frontend_url = os.getenv("FRONTEND_URL", "")
-            reply_markup = None
-            if frontend_url:
-                reply_markup = ReplyKeyboardMarkup(
-                    [[KeyboardButton("📱 Abrir Oikonomia", web_app=WebAppInfo(url=frontend_url))]],
-                    resize_keyboard=True,
-                )
+            reply_markup = linked_reply_keyboard(frontend_url)
             await update.message.reply_text(
-                f"¡Hola <b>{user.full_name}</b>! 👋 ¿Qué gastaste hoy?\n\n"
-                "💡 Mandame un gasto o usá /ayuda para ver los comandos disponibles.",
+                f"¡Hola <b>{_escape_html(user.full_name)}</b>! 👋 ¿Qué gastaste hoy?\n\n"
+                "Mandame un gasto o usá /ayuda para ver los comandos disponibles.",
                 parse_mode="HTML",
                 reply_markup=reply_markup,
             )
@@ -96,20 +103,22 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         db.close()
 
     await update.message.reply_text(
-        "👋 ¡Hola! Soy *NikoFin*, tu asistente de finanzas personales.\n\n"
-        "¿Qué puedo hacer?\n"
-        "• Registrá gastos con lenguaje natural\n"
-        "• Te muestro resúmenes semanales y mensuales\n"
-        "• Te aviso de suscripciones y vencimientos\n"
-        "• Categorizo automáticamente con IA\n\n"
+        f"👋 ¡Hola! Soy <b>{ASSISTANT_NAME}</b>, el asistente de "
+        f"<b>{PRODUCT_NAME}</b>.\n\n"
+        "Podés mandarme un gasto, un audio, una foto del comprobante o "
+        "reenviar una notificación del banco.\n\n"
         "Para empezar, ingresá tu clave de 12 caracteres.\n"
-        "La encontrás en la app → Configuración → Telegram Bot.",
+        "La encontrás en Oikonomia → Configuración → Telegram.",
         parse_mode="HTML",
     )
     return WAITING_AUTH
 
 
 async def handle_auth(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not _is_private_chat(update):
+        await _reject_group_link(update)
+        return ConversationHandler.END
+
     key = update.message.text.strip()
     chat_id = str(update.effective_chat.id)
     db = bot_module().SessionLocal()
@@ -133,26 +142,14 @@ async def handle_auth(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         db.commit()
         db.refresh(user)
         frontend_url = os.getenv("FRONTEND_URL", "")
-        reply_markup = None
-        if frontend_url:
-            reply_markup = ReplyKeyboardMarkup(
-                [[KeyboardButton("📱 Abrir Oikonomia", web_app=WebAppInfo(url=frontend_url))]],
-                resize_keyboard=True,
-            )
+        reply_markup = linked_reply_keyboard(frontend_url)
         await update.message.reply_text(
-            f"🎉 ¡Listo, <b>{user.full_name}</b>! Tu cuenta está conectada.\n\n"
+            f"🎉 ¡Listo, <b>{_escape_html(user.full_name)}</b>! Tu cuenta está conectada.\n\n"
             "Mandame un gasto como le dirías a un amigo:\n"
-            '• _"gasté 1500 en farmacity"_\n'
-            '• _"uber 3200 ayer"_\n'
-            '• _"Netflix U$S 5"_\n\n'
-            "📌 <b>Comandos disponibles:</b>\n"
-            "/gastos — Ver gastos del mes\n"
-            "/presupuesto — Ver presupuestos\n"
-            "/deshacer — Deshacer el último gasto\n"
-            "/suscripciones — Ver suscripciones\n"
-            "/inversiones — Ver inversiones\n"
-            "/cuotas — Ver cuotas pendientes\n"
-            "/ayuda — Ver todos los comandos",
+            '<i>"gasté 1500 en farmacity"</i>\n'
+            '<i>"uber 3200 ayer"</i>\n'
+            '<i>"Netflix U$S 5"</i>\n\n'
+            "Usá /ayuda para ver los comandos o el menú de abajo para abrir Oikonomia.",
             parse_mode="HTML",
             reply_markup=reply_markup,
         )
@@ -161,30 +158,7 @@ async def handle_auth(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int
         db.close()
 
 
-_HELP_TEXT = (
-    "📝 <b>Así registrás tus gastos con NikoFin:</b>\n\n"
-    "Escribime de forma natural — 1 mensaje = 1 gasto guardado:\n"
-    '• <i>"farmacity 3200"</i>\n'
-    '• <i>"almuerzo con el equipo 8500 pesos"</i>\n'
-    '• <i>"uber ayer 1800"</i>\n'
-    '• <i>"Netflix U$S 5"</i>\n'
-    '• <i>"cargué nafta 15000 el viernes"</i>\n\n'
-    "🔔 <b>O reenviame notificaciones de tu banco:</b>\n"
-    '• <i>"Compra aprobada Visa ****4521 $15.200 Supermercado"</i>\n'
-    '• <i>"Débito Mastercard ****1234 $8.500 Netflix"</i>\n\n'
-    "Si mencionás una tarjeta o cuenta, la detecto automáticamente.\n\n"
-    "📌 <b>Comandos disponibles:</b>\n"
-    "/start — Iniciar o reconectar\n"
-    "/gastos — Ver gastos del mes\n"
-    "/presupuesto — Ver presupuestos\n"
-    "/editar — Editar un gasto reciente\n"
-    "/deshacer — Deshacer el último gasto\n"
-    "/suscripciones — Ver suscripciones\n"
-    "/inversiones — Ver inversiones\n"
-    "/cuotas — Ver cuotas pendientes\n"
-    "/cancelar — Cancelar operación actual\n"
-    "/ayuda — Mostrar esta ayuda"
-)
+_HELP_TEXT = help_text()
 
 
 async def _validate_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:

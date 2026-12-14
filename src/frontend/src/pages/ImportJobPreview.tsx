@@ -148,7 +148,7 @@ export default function ImportJobPreview() {
         </p>
         <button
           onClick={() => navigate("/")}
-          className="px-4 py-2 rounded-lg bg-[var(--color-primary)] text-white text-sm"
+          className="px-4 py-2 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] text-sm"
         >
           Volver
         </button>
@@ -186,7 +186,7 @@ export default function ImportJobPreview() {
         </div>
         <button
           onClick={() => navigate("/")}
-          className="px-4 py-2 rounded-lg bg-[var(--color-primary)] text-white text-sm"
+          className="px-4 py-2 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] text-sm"
         >
           Volver
         </button>
@@ -225,7 +225,7 @@ export default function ImportJobPreview() {
           <button
             onClick={handleConfirm}
             disabled={confirmMutation.isPending}
-            className="px-4 py-1.5 text-sm bg-[var(--color-primary)] text-white rounded-lg disabled:opacity-50 transition-opacity"
+            className="px-4 py-1.5 text-sm bg-[var(--color-primary)] text-[var(--color-on-primary)] rounded-lg disabled:opacity-50 transition-opacity"
           >
             {confirmMutation.isPending ? "Importando..." : "Importar"}
           </button>
@@ -502,7 +502,7 @@ export default function ImportJobPreview() {
                 setShowResultModal(false);
                 navigate("/");
               }}
-              className="w-full py-2 rounded-lg bg-[var(--color-primary)] text-white text-sm hover:brightness-110 transition-all"
+              className="w-full py-2 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] text-sm hover:brightness-110 transition-all"
             >
               Ver gastos
             </button>

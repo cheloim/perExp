@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getScheduledSummary, getRecurringExpenses } from "../../api/client";
+import EmptyState from "../../components/ui/EmptyState";
+import QuickErrorState from "../../components/quick/QuickErrorState";
 import { formatMoney, toUpperCase } from "../../utils/format";
 
 interface UpcomingItem {
@@ -9,6 +11,12 @@ interface UpcomingItem {
   date: string;
   type: string;
   card?: string;
+}
+
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate(),
+  ).padStart(2, "0")}`;
 }
 
 function splitByCurrency(items: { amount: number; currency?: string }[]) {
@@ -21,18 +29,45 @@ function splitByCurrency(items: { amount: number; currency?: string }[]) {
   return { ars, usd };
 }
 
+const MONTH_NAMES = [
+  "",
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
+
 export default function QuickUpcoming() {
-  const { data: scheduled, isLoading: schedLoading } = useQuery({
+  const {
+    data: scheduled,
+    isLoading: schedLoading,
+    isError: schedError,
+    refetch: refetchScheduled,
+  } = useQuery({
     queryKey: ["scheduled-summary", "quick"],
     queryFn: getScheduledSummary,
   });
 
-  const { data: recurring, isLoading: recLoading } = useQuery({
+  const {
+    data: recurring,
+    isLoading: recLoading,
+    isError: recError,
+    refetch: refetchRecurring,
+  } = useQuery({
     queryKey: ["recurring", "quick"],
     queryFn: () => getRecurringExpenses("active"),
   });
 
   const isLoading = schedLoading || recLoading;
+  const isError = schedError || recError;
 
   if (isLoading) {
     return (
@@ -42,14 +77,36 @@ export default function QuickUpcoming() {
     );
   }
 
-  const installments = scheduled?.installments ?? [];
-  const manual = scheduled?.manual ?? [];
-  const recurringWithDate = (recurring ?? []).filter(
-    (r) => r.next_charge_date != null && new Date(r.next_charge_date) >= new Date(),
+  if (isError) {
+    return (
+      <QuickErrorState
+        title="No pudimos cargar los próximos pagos."
+        onRetry={() => {
+          void refetchScheduled();
+          void refetchRecurring();
+        }}
+      />
+    );
+  }
+
+  const today = new Date();
+  const todayKey = localDateKey(today);
+  const end = new Date(today);
+  end.setDate(end.getDate() + 30);
+  const endKey = localDateKey(end);
+  const inNext30Days = (date?: string | null): boolean => {
+    if (!date) return false;
+    const key = date.slice(0, 10);
+    return key >= todayKey && key <= endKey;
+  };
+
+  const installments = (scheduled?.installments ?? []).filter((i) =>
+    inNext30Days(i.scheduled_date),
   );
+  const manual = (scheduled?.manual ?? []).filter((m) => inNext30Days(m.scheduled_date));
+  const recurringWithDate = (recurring ?? []).filter((r) => inNext30Days(r.next_charge_date));
   const recurringNoDate = (recurring ?? []).filter((r) => r.next_charge_date == null);
 
-  // Build flat list with currency
   const allItems: UpcomingItem[] = [
     ...installments.map((i) => ({
       description: i.description,
@@ -74,19 +131,11 @@ export default function QuickUpcoming() {
       date: r.next_charge_date ?? "",
       type: `Recurrente · ${toUpperCase(r.frequency)}`,
     })),
-    ...recurringNoDate.map((r) => ({
-      description: r.description,
-      amount: r.amount,
-      currency: r.currency ?? "ARS",
-      date: "",
-      type: `Recurrente · ${toUpperCase(r.frequency)}`,
-    })),
   ];
 
   const totalCount = allItems.length;
   const { ars: totalArs, usd: totalUsd } = splitByCurrency(allItems);
 
-  // Group by month
   const byMonth: Record<string, UpcomingItem[]> = {};
   for (const item of allItems) {
     if (!item.date) continue;
@@ -96,28 +145,12 @@ export default function QuickUpcoming() {
   }
   const sortedMonths = Object.keys(byMonth).sort();
 
-  const MONTH_NAMES = [
-    "",
-    "Ene",
-    "Feb",
-    "Mar",
-    "Abr",
-    "May",
-    "Jun",
-    "Jul",
-    "Ago",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dic",
-  ];
-
   return (
     <div className="p-4 space-y-3">
-      {/* KPI */}
+      {/* KPI: the 30-day window excludes no-date recurring items on purpose. */}
       <div className="grid grid-cols-2 gap-2">
         <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl px-2 py-3 text-center">
-          <div className="text-xs text-[var(--text-secondary)]">Total próximo</div>
+          <div className="text-xs text-[var(--text-secondary)]">Total 30 días</div>
           <div
             className="text-lg font-bold text-[var(--text-primary)] truncate tabular-nums"
             title={formatMoney(totalArs, "ARS")}
@@ -138,10 +171,10 @@ export default function QuickUpcoming() {
           <div className="text-lg font-bold text-[var(--text-primary)] tabular-nums">
             {totalCount}
           </div>
+          <div className="text-xs text-[var(--text-tertiary)]">con fecha</div>
         </div>
       </div>
 
-      {/* Installments by month */}
       {sortedMonths.map((month) => {
         const items = byMonth[month];
         const { ars: monthArs, usd: monthUsd } = splitByCurrency(items);
@@ -200,12 +233,45 @@ export default function QuickUpcoming() {
         );
       })}
 
-      {/* Empty state */}
-      {totalCount === 0 && (
-        <div className="text-center py-12 text-[var(--text-secondary)] text-sm">
-          <div className="text-3xl mb-2">📅</div>
-          <p>No hay pagos próximos.</p>
+      {recurringNoDate.length > 0 && (
+        <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-3">
+          <div className="flex items-baseline justify-between gap-2 mb-2">
+            <span className="text-xs font-semibold text-[var(--color-primary-strong)] uppercase tracking-wider">
+              Sin fecha
+            </span>
+            <span className="text-xs text-[var(--text-tertiary)]">No suma al total</span>
+          </div>
+          <div className="space-y-1.5">
+            {recurringNoDate.map((r) => (
+              <div key={r.id} className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[var(--color-base-alt)] flex items-center justify-center text-sm flex-shrink-0">
+                  📦
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div
+                    className="text-xs font-medium text-[var(--text-primary)] truncate"
+                    title={r.description}
+                  >
+                    {r.description}
+                  </div>
+                  <div className="text-xs text-[var(--text-tertiary)]">
+                    {toUpperCase(r.frequency)} · sin próximo cobro
+                  </div>
+                </div>
+                <span className="text-sm font-semibold text-[var(--text-tertiary)]">—</span>
+              </div>
+            ))}
+          </div>
         </div>
+      )}
+
+      {totalCount === 0 && recurringNoDate.length === 0 && (
+        <EmptyState
+          variant="illustration"
+          icon="installments"
+          title="No hay pagos próximos"
+          description="No hay cuotas, programados ni suscripciones en los próximos 30 días."
+        />
       )}
     </div>
   );

@@ -119,7 +119,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-base flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8 gap-3">
-          <div className="w-12 h-12 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center font-bold text-xl shadow-gnome">
+          <div className="w-12 h-12 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] flex items-center justify-center font-bold text-xl shadow-gnome">
             F
           </div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">

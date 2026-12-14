@@ -2,14 +2,20 @@
 
 import asyncio
 import contextlib
+import os
 import re
 import time
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import Update
 from telegram.ext import ContextTypes, ConversationHandler
 
 from app.models import Category, Tag
 from app.telegram.auth import _HELP_TEXT
+from app.telegram.contracts import (
+    menu_action,
+    saved_batch_keyboard,
+    saved_expense_keyboard,
+)
 from app.telegram.edit_handlers import cmd_deshacer, cmd_editar
 from app.telegram.formatting import _cat_levels_from_categories, _saved_batch_text
 from app.telegram.parsing import (
@@ -18,7 +24,7 @@ from app.telegram.parsing import (
     _resolve_payment_method,
 )
 from app.telegram.persistence import _installment_args
-from app.telegram.report_handlers import _chunk_message
+from app.telegram.report_handlers import _chunk_message, cmd_cuotas, cmd_gastos
 from app.telegram.runtime import bot_module, logger
 
 _UNRECOGNIZED_MESSAGES = [
@@ -56,20 +62,21 @@ async def _process_text_expense(
 
     auth_user = bot_module()._authenticated_user(update)
     if not auth_user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return ConversationHandler.END
     context.user_data["user_id"] = auth_user.id
 
     text = text.strip()
+    normalized = text.lower()
 
-    if "ayuda" in text.lower():
+    if normalized in {"ayuda", "help"}:
         await update.message.reply_text(_HELP_TEXT, parse_mode="HTML")
         return ConversationHandler.END
 
-    if "editar" in text.lower():
+    if normalized in {"editar", "editar gasto"}:
         return await cmd_editar(update, context)
 
-    if text.lower().strip() in {"deshacer", "deshacer gasto", "undo"}:
+    if normalized in {"deshacer", "deshacer gasto", "undo"}:
         await cmd_deshacer(update, context)
         return ConversationHandler.END
 
@@ -189,35 +196,15 @@ async def _process_text_expense(
                     .all()
                 )
 
-            keyboard = InlineKeyboardMarkup(
-                [
-                    [
-                        InlineKeyboardButton(
-                            "✏️ Editar",
-                            callback_data=f"quickedit:{expense.id}",
-                            style="primary",
-                        )
-                    ]
-                ]
-            )
             await update.message.reply_text(
                 bot_module()._quick_saved_text(expense, cat.name if cat else None, expense_tags),
-                reply_markup=keyboard,
+                reply_markup=saved_expense_keyboard(expense.id),
             )
         else:
             context.user_data["last_batch_ids"] = ",".join(
                 str(expense.id) for expense in saved_expenses
             )
-            keyboard = InlineKeyboardMarkup(
-                [
-                    [
-                        InlineKeyboardButton(
-                            "🗑 Deshacer todo",
-                            callback_data="undobatch:last",
-                        )
-                    ]
-                ]
-            )
+            keyboard = saved_batch_keyboard(os.getenv("FRONTEND_URL", ""))
             text = _saved_batch_text(saved_items, payment_label=payment_label)
             for index, chunk in enumerate(_chunk_message(text)):
                 await update.message.reply_text(
@@ -243,6 +230,20 @@ async def _process_text_expense(
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    action = menu_action(update.message.text or "")
+    if action == "gasto":
+        await update.message.reply_text(
+            "Mandame el gasto, por ejemplo: <i>farmacity 3200</i>.",
+            parse_mode="HTML",
+        )
+        return ConversationHandler.END
+    if action == "resumen":
+        await cmd_gastos(update, context)
+        return ConversationHandler.END
+    if action == "cuotas":
+        await cmd_cuotas(update, context)
+        return ConversationHandler.END
+
     return await bot_module()._process_text_expense(
         update,
         context,

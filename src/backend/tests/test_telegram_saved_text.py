@@ -41,6 +41,7 @@ def test_saved_text_shows_the_category_tree_and_the_account_tag():
     assert text == (
         "✅ ¡Listo! Guardé el gasto.\n\n"
         "💰 $ 3.200,00\n"
+        "🛒 Café Tortoni\n"
         "💳 Visa Galicia\n"
         "📅 12 de julio de 2026\n\n"
         "☕ Café y snacks\n"
@@ -49,10 +50,11 @@ def test_saved_text_shows_the_category_tree_and_the_account_tag():
     )
 
 
-def test_saved_text_does_not_render_the_description_or_the_old_leaf_marker():
+def test_saved_text_renders_the_description_and_not_the_old_leaf_marker():
     text = telegram_bot._saved_text(_expense())
 
-    assert "Café Tortoni" not in text
+    assert "Café Tortoni" in text
+    assert "🛒 Café Tortoni" in text
     assert "📝" not in text
 
 
