@@ -749,6 +749,8 @@ jobs:
             echo "Applying alembic upgrade head with ${NEW_TAG}"
             podman run --rm --network "${NETWORK_NAME:-oikonomia}" \
               -e DATABASE_URL="$DB_URL" \
+              -e ENCRYPTION_KEY="${ENCRYPTION_KEY:-}" \
+              -e SECRET_KEY="${SECRET_KEY:-}" \
               --entrypoint alembic "$IMAGE" upgrade head
 
             echo "Current revision:"

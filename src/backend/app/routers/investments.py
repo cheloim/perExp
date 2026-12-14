@@ -31,7 +31,7 @@ router = APIRouter(tags=["investments"])
 @router.get(
     "/settings",
     summary="Get user investment settings",
-    description="Retrieve all investment-related settings for the current user or a family group member, including broker credentials configuration status.",
+    description="Retrieve non-sensitive investment settings and broker configuration status for the current user or a family group member. Credentials are never returned.",
 )
 def get_settings(
     user_id: int | None = None,

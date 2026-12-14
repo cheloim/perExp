@@ -13,6 +13,8 @@ from app.admin.common import _audit_admin, require_step_up
 from app.database import engine, get_db
 from app.models import Notification, PlatformLog, Setting, User
 from app.services.auth import get_current_admin
+from app.services.encryption import is_encrypted
+from app.services.investment_settings import is_sensitive_setting_key
 from app.services.rate_limit import _get_redis
 
 logger = logging.getLogger(__name__)
@@ -274,12 +276,21 @@ def refresh_uva(
 
 @router.get(
     "/system/settings",
-    summary="Get all settings",
-    description="Return all key-value settings from the database.",
+    summary="Get platform settings",
+    description=(
+        "Return non-sensitive key-value settings. Broker credentials and "
+        "encrypted values are omitted."
+    ),
 )
 def get_settings(admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     settings = db.query(Setting).order_by(Setting.key).all()
-    return {"settings": [{"key": s.key, "value": s.value} for s in settings]}
+    return {
+        "settings": [
+            {"key": s.key, "value": s.value}
+            for s in settings
+            if not is_sensitive_setting_key(s.key) and not is_encrypted(s.value)
+        ]
+    }
 
 
 class SettingUpdate(BaseModel):
@@ -290,13 +301,22 @@ class SettingUpdate(BaseModel):
 @router.put(
     "/system/settings",
     summary="Update a setting",
-    description="Create or update a key-value setting in the database.",
+    description=(
+        "Create or update a non-sensitive platform setting. Credential keys "
+        "are rejected: they are managed by each user through the investments "
+        "settings endpoint."
+    ),
 )
 def update_setting(
     body: SettingUpdate,
     admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
+    if is_sensitive_setting_key(body.key):
+        raise HTTPException(
+            400,
+            "Las credenciales de brokers no se editan desde el panel de administración",
+        )
     setting = db.query(Setting).filter(Setting.key == body.key).first()
     if setting:
         setting.value = body.value

@@ -11,10 +11,32 @@ from sqlalchemy.orm import Session
 
 from app.models import Setting
 from app.services.access import scoped_user_ids_for
-from app.services.encryption import decrypt_value, encrypt_value
+from app.services.encryption import decrypt_value, encrypt_value, is_encrypted
 
-# Sensitive setting keys that should be encrypted at rest
-SENSITIVE_KEYS = {"iol_password", "ppi_api_key", "ppi_api_secret"}
+# Sensitive setting keys that are always encrypted at rest. The broker
+# username is half of the IOL credential and is PII too.
+SENSITIVE_KEYS = {"iol_username", "iol_password", "ppi_api_key", "ppi_api_secret"}
+
+# New credential keys should not need to be added to SENSITIVE_KEYS to stay
+# secret: any key whose leaf contains one of these markers is treated the same
+# way (encrypted on write, never serialized to the API).
+SENSITIVE_KEY_MARKERS = ("password", "secret", "api_key", "apikey", "token")
+
+# Task metadata is namespaced and may contain marker words in the task name.
+NON_SECRET_KEY_PREFIXES = ("task_last_run:", "task_last_status:")
+
+
+def is_sensitive_setting_key(key: str) -> bool:
+    """Return whether a setting key holds a credential.
+
+    Accepts both unscoped keys (``ppi_api_key``) and per-user keys
+    (``42:ppi_api_key``).
+    """
+    if key.startswith(NON_SECRET_KEY_PREFIXES):
+        return False
+    leaf = key.rsplit(":", 1)[-1].strip().lower()
+    return leaf in SENSITIVE_KEYS or any(marker in leaf for marker in SENSITIVE_KEY_MARKERS)
+
 
 # Credential keys per broker, in deletion order.
 BROKER_KEYS = {
@@ -35,16 +57,17 @@ def get_setting(db: Session, key: str, user_id: int | None = None) -> str:
     row = db.query(Setting).filter(Setting.key == _scoped_key(key, user_id)).first()
     if not row:
         return ""
-    # Decrypt sensitive values
-    if key in SENSITIVE_KEYS:
-        return decrypt_value(row.value)
+    # Legacy rows may still be plaintext. Decrypt only when the value is
+    # actually a Fernet token; returning "[encrypted]" would break sync.
+    if is_sensitive_setting_key(key):
+        return decrypt_value(row.value) if is_encrypted(row.value) else row.value
     return row.value
 
 
 def set_setting(db: Session, key: str, value: str, user_id: int | None = None) -> None:
     """Create or update a setting, encrypting sensitive values before storage."""
     scoped_key = _scoped_key(key, user_id)
-    stored_value = encrypt_value(value) if key in SENSITIVE_KEYS else value
+    stored_value = encrypt_value(value) if is_sensitive_setting_key(key) else value
     row = db.query(Setting).filter(Setting.key == scoped_key).first()
     if row:
         row.value = stored_value
@@ -78,16 +101,20 @@ def resolve_target_user_id(
 
 
 def load_user_settings(db: Session, user_id: int) -> dict:
-    """Load every setting for a user, decrypting sensitive keys."""
+    """Load the settings that are safe to show in the UI.
+
+    Credentials never leave the backend: the investments page only needs the
+    ``*_configured`` flags below. Encrypted values are also skipped so a new
+    secret cannot leak just because its key was not classified yet.
+    """
     prefix = f"{user_id}:"
     rows = db.query(Setting).filter(Setting.key.like(f"{prefix}%")).all()
     result: dict = {}
     for row in rows:
         key = row.key[len(prefix) :]
-        if key in SENSITIVE_KEYS:
-            result[key] = decrypt_value(row.value)
-        else:
-            result[key] = row.value
+        if is_sensitive_setting_key(key) or is_encrypted(row.value):
+            continue
+        result[key] = row.value
     creds = get_user_creds(db, user_id)
     result["iol_configured"] = bool(creds["iol_username"] and creds["iol_password"])
     result["ppi_configured"] = bool(creds["ppi_api_key"] and creds["ppi_api_secret"])
