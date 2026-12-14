@@ -607,14 +607,13 @@ export function ExpenseModal({
 
         {!initial && !isInstallmentsOnly && (
           <div
-            role="tablist"
+            role="group"
             aria-label="Modo de alta"
             className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--color-base-alt)] p-1"
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={entryMode === "manual"}
+              aria-pressed={entryMode === "manual"}
               onClick={() => setEntryMode("manual")}
               className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
                 entryMode === "manual"
@@ -626,8 +625,7 @@ export function ExpenseModal({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={entryMode === "scan"}
+              aria-pressed={entryMode === "scan"}
               onClick={() => setEntryMode("scan")}
               className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
                 entryMode === "scan"

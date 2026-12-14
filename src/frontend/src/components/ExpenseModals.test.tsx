@@ -43,7 +43,7 @@ function renderExpenseModal(props: Partial<React.ComponentProps<typeof ExpenseMo
 /** Opens the modal in the explicit Comprobante tab used by the scan tests. */
 function renderScanModal(props: Partial<React.ComponentProps<typeof ExpenseModal>> = {}) {
   const result = renderExpenseModal(props);
-  const tab = screen.queryByRole("tab", { name: "Comprobante" });
+  const tab = screen.queryByRole("button", { name: "Comprobante" });
   if (tab) fireEvent.click(tab);
   return result;
 }
@@ -735,9 +735,9 @@ describe("ExpenseModal manual entry", () => {
     await waitFor(() => expect(amount).toHaveFocus());
     expect(screen.queryByRole("button", { name: /escanear comprobante/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Comprobante" }));
-    expect(screen.getByRole("tab", { name: "Comprobante" })).toHaveAttribute(
-      "aria-selected",
+    fireEvent.click(screen.getByRole("button", { name: "Comprobante" }));
+    expect(screen.getByRole("button", { name: "Comprobante" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
     expect(screen.getByRole("button", { name: /escanear comprobante/i })).toBeVisible();
