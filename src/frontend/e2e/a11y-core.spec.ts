@@ -229,11 +229,11 @@ test("a row opens, edits and saves with the keyboard only", async ({ page }) => 
 
 test("closing a budget dialog returns focus to its trigger", async ({ page }) => {
   await open(page, "/budget");
-  const trigger = page.getByRole("button", { name: "Editar presupuesto de Salud" });
+  const trigger = page.getByRole("button", { name: "Asignar presupuesto" });
   await trigger.focus();
   await page.keyboard.press("Enter");
 
-  const dialog = page.getByRole("dialog", { name: "Salud" });
+  const dialog = page.getByRole("dialog", { name: "Todo lo presupuestado" });
   await expect(dialog).toBeVisible();
 
   await page.keyboard.press("Escape");

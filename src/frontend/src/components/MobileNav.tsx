@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { sidebarIcons } from "./SidebarIcons";
+import ImportUploadButton from "./ImportUploadButton";
 import type { SidebarTab } from "./Sidebar";
 
 interface MobileNavProps {
@@ -117,6 +118,26 @@ export default function MobileNav({ tabs, showMore, onToggleMore }: MobileNavPro
                   <span>{tab.label}</span>
                 </NavLink>
               ))}
+              <ImportUploadButton variant="menu" />
+              <NavLink
+                to="/guide"
+                role="menuitem"
+                onClick={() => onToggleMore(false)}
+                className={({ isActive }) => `
+                  flex min-h-11 items-center gap-3 px-4 py-2 text-sm transition-colors
+                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40
+                  ${
+                    isActive
+                      ? "bg-[var(--color-primary)]/10 font-semibold text-[var(--color-primary-strong)]"
+                      : "text-[var(--text-primary)] hover:bg-[var(--color-base-alt)]"
+                  }
+                `}
+              >
+                <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center">
+                  {sidebarIcons.guide}
+                </span>
+                <span>Guía</span>
+              </NavLink>
             </div>
           </>
         )}

@@ -4,7 +4,12 @@ import { sidebarIcons } from "./SidebarIcons";
 import { useUploadProgress } from "../context/UploadProgressContext";
 import { showToast } from "../utils/toast";
 
-export default function ImportUploadButton() {
+export default function ImportUploadButton({
+  variant = "sidebar",
+}: {
+  /** `sidebar` keeps the hover-reveal label; `menu` is a normal menu row. */
+  variant?: "sidebar" | "menu";
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { addUpload, updateUpload } = useUploadProgress();
 
@@ -65,13 +70,24 @@ export default function ImportUploadButton() {
         onClick={handleClick}
         title="Importar archivos"
         aria-label="Importar archivos"
-        data-tour="sidebar-import"
-        className="group/import w-full flex items-center gap-3 px-2.5 py-2 rounded-md text-sm font-medium text-[var(--color-sidebar-icon)] hover:bg-[var(--color-base-alt)] hover:text-[var(--text-primary)] transition-all duration-150"
+        role={variant === "menu" ? "menuitem" : undefined}
+        data-tour={variant === "sidebar" ? "sidebar-import" : undefined}
+        className={
+          variant === "menu"
+            ? "flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--color-base-alt)]"
+            : "group/import flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium text-[var(--color-sidebar-icon)] transition-all duration-150 hover:bg-[var(--color-base-alt)] hover:text-[var(--text-primary)]"
+        }
       >
-        <span className="w-5 h-5 flex-shrink-0 flex items-center justify-center">
+        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center">
           {sidebarIcons.import}
         </span>
-        <span className="whitespace-nowrap overflow-hidden w-0 opacity-0 group-hover:w-auto group-hover:opacity-100 transition-all duration-300">
+        <span
+          className={
+            variant === "menu"
+              ? "whitespace-nowrap"
+              : "w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:w-auto group-hover:opacity-100"
+          }
+        >
           Importar
         </span>
       </button>

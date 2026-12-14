@@ -40,6 +40,14 @@ function renderExpenseModal(props: Partial<React.ComponentProps<typeof ExpenseMo
   );
 }
 
+/** Opens the modal in the explicit Comprobante tab used by the scan tests. */
+function renderScanModal(props: Partial<React.ComponentProps<typeof ExpenseModal>> = {}) {
+  const result = renderExpenseModal(props);
+  const tab = screen.queryByRole("button", { name: "Comprobante" });
+  if (tab) fireEvent.click(tab);
+  return result;
+}
+
 describe("ExpenseModal comprobante scan", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -47,7 +55,7 @@ describe("ExpenseModal comprobante scan", () => {
   });
 
   it("fills the form from a detected payment proof and asks the user to review it", async () => {
-    renderExpenseModal();
+    renderScanModal();
 
     const input = screen.getByLabelText(/escanear comprobante/i);
     expect(input).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
@@ -79,7 +87,7 @@ describe("ExpenseModal comprobante scan", () => {
       drafts: [{ ...accepted.drafts[0], card_hint: "Visa Galicia" }],
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
 
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
@@ -108,7 +116,7 @@ describe("ExpenseModal comprobante scan", () => {
       drafts: [{ ...accepted.drafts[0], card_hint: "Visa" }],
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
 
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
@@ -132,7 +140,7 @@ describe("ExpenseModal comprobante scan", () => {
       ...accepted,
       drafts: [{ ...accepted.drafts[0], card_hint: "Visa Galicia" }],
     });
-    renderExpenseModal();
+    renderScanModal();
 
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
@@ -149,18 +157,18 @@ describe("ExpenseModal comprobante scan", () => {
       reason: "multiple_transactions",
       message: "Detecté más de un movimiento.",
     });
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "p.png", { type: "image/png" })] },
     });
 
     expect(await screen.findByText(/más de un movimiento/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Monto/)).toHaveValue(0);
+    expect(screen.getByLabelText(/^Monto/)).toHaveValue(null);
     expect(screen.getByPlaceholderText("Ej: Supermercado Coto")).toHaveValue("");
   });
 
   it("asks before replacing existing form data", async () => {
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
       target: { value: "Taxi" },
     });
@@ -185,7 +193,7 @@ describe("ExpenseModal comprobante scan", () => {
       ...accepted,
       drafts: [{ ...accepted.drafts[0], card_hint: "Visa Galicia" }],
     });
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
       target: { value: "Taxi" },
     });
@@ -213,7 +221,7 @@ describe("ExpenseModal comprobante scan", () => {
       ...accepted,
       drafts: [{ ...accepted.drafts[0], confidence: "medium" }],
     });
-    const { rerender } = renderExpenseModal({ mode: "installments-only" });
+    const { rerender } = renderScanModal({ mode: "installments-only" });
     expect(screen.queryByLabelText(/escanear comprobante/i)).not.toBeInTheDocument();
 
     rerender(
@@ -235,7 +243,7 @@ describe("ExpenseModal comprobante scan", () => {
       drafts: [{ ...accepted.drafts[0], currency: "USD" }],
     });
     const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL");
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
     });
@@ -264,7 +272,7 @@ describe("ExpenseModal comprobante scan", () => {
       person: "",
       notes: "",
     } satisfies Expense;
-    renderExpenseModal({ initial });
+    renderScanModal({ initial });
 
     expect(screen.queryByLabelText(/escanear comprobante/i)).not.toBeInTheDocument();
   });
@@ -276,7 +284,7 @@ describe("ExpenseModal comprobante scan", () => {
         resolveScan = resolve;
       }),
     );
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
     });
@@ -289,7 +297,7 @@ describe("ExpenseModal comprobante scan", () => {
     expect(
       await screen.findByRole("dialog", { name: "¿Reemplazar los datos actuales?" }),
     ).toBeVisible();
-    expect(screen.getByLabelText(/^Monto/)).toHaveValue(0);
+    expect(screen.getByLabelText(/^Monto/)).toHaveValue(null);
     expect(screen.getByPlaceholderText("Ej: Supermercado Coto")).toHaveValue("Taxi");
     fireEvent.click(screen.getByRole("button", { name: "Reemplazar" }));
     await waitFor(() => expect(screen.getByLabelText(/^Monto/)).toHaveValue(15200));
@@ -302,7 +310,7 @@ describe("ExpenseModal comprobante scan", () => {
         resolveScan = resolve;
       }),
     );
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "ticket.png", { type: "image/png" })] },
     });
@@ -313,7 +321,7 @@ describe("ExpenseModal comprobante scan", () => {
     expect(signal.aborted).toBe(true);
     await act(async () => resolveScan(accepted));
 
-    expect(screen.getByLabelText(/^Monto/)).toHaveValue(0);
+    expect(screen.getByLabelText(/^Monto/)).toHaveValue(null);
     expect(screen.getByPlaceholderText("Ej: Supermercado Coto")).toHaveValue("");
     expect(screen.queryByText(/comprobante detectado/i)).not.toBeInTheDocument();
   });
@@ -332,7 +340,7 @@ describe("ExpenseModal comprobante scan", () => {
           resolveSecond = resolve;
         }),
       );
-    renderExpenseModal();
+    renderScanModal();
     const input = screen.getByLabelText(/escanear comprobante/i);
     fireEvent.change(input, {
       target: { files: [new File(["first"], "first.png", { type: "image/png" })] },
@@ -360,7 +368,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
   });
 
   it("explica que el monto total se divide al activar cuotas", () => {
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
       target: { value: "TV" },
     });
@@ -375,7 +383,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
   });
 
   it("explica cuando se registra una cuota en curso", () => {
-    renderExpenseModal();
+    renderScanModal();
     fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
       target: { value: "Netflix" },
     });
@@ -392,7 +400,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
 
   it("envía el modo total cuando la cuota actual es 1", async () => {
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
       target: { value: "TV" },
     });
@@ -412,7 +420,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
 
   it("envía el modo current cuando la cuota actual es mayor a 1", async () => {
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
       target: { value: "Netflix" },
     });
@@ -458,7 +466,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
       message: "Detecté 2 gastos.",
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "resumen.png", { type: "image/png" })] },
     });
@@ -505,7 +513,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
       message: "Detecté 2 gastos.",
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "resumen.png", { type: "image/png" })] },
     });
@@ -541,7 +549,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
       message: "Detecté un gasto.",
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "resumen.png", { type: "image/png" })] },
     });
@@ -584,7 +592,7 @@ describe("ExpenseModal cuotas y cola de revisión", () => {
       message: "Detecté un gasto.",
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "resumen.png", { type: "image/png" })] },
     });
@@ -640,7 +648,7 @@ describe("ExpenseModal cola: aislamiento entre gastos", () => {
       message: "Detecté 2 gastos.",
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "resumen.png", { type: "image/png" })] },
     });
@@ -695,7 +703,7 @@ describe("ExpenseModal cola: aislamiento entre gastos", () => {
       message: "Detecté 2 gastos.",
     });
     const onSave = vi.fn();
-    renderExpenseModal({ onSave });
+    renderScanModal({ onSave });
     fireEvent.change(screen.getByLabelText(/escanear comprobante/i), {
       target: { files: [new File(["image"], "resumen.png", { type: "image/png" })] },
     });
@@ -716,5 +724,40 @@ describe("ExpenseModal cola: aislamiento entre gastos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(onSave.mock.calls[1][0].category_id).toBeNull();
+  });
+});
+
+describe("ExpenseModal manual entry", () => {
+  it("focuses the amount, keeps scanning out of the way, and reveals tags under More options", async () => {
+    renderExpenseModal();
+
+    const amount = screen.getByLabelText(/^Monto/);
+    await waitFor(() => expect(amount).toHaveFocus());
+    expect(screen.queryByRole("button", { name: /escanear comprobante/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Comprobante" }));
+    expect(screen.getByRole("button", { name: "Comprobante" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: /escanear comprobante/i })).toBeVisible();
+
+    expect(screen.queryByText("Etiquetas")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Más opciones/ }));
+    expect(screen.getByText("Etiquetas")).toBeVisible();
+  });
+
+  it("asks before discarding a dirty manual form", async () => {
+    const onClose = vi.fn();
+    renderExpenseModal({ onClose });
+
+    fireEvent.change(screen.getByPlaceholderText("Ej: Supermercado Coto"), {
+      target: { value: "Supermercado Coto" },
+    });
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(await screen.findByRole("dialog", { name: "¿Descartar este gasto?" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(onClose).toHaveBeenCalled();
   });
 });

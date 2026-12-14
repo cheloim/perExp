@@ -74,7 +74,9 @@ test.describe("chart captions", () => {
 
   test("keeps the Categories chart caption visually hidden", async ({ page }) => {
     await page.goto("/cat-dashboard");
-    await expect(page.getByRole("heading", { name: "Categorías", exact: true })).toBeVisible({
+    await expect(
+      page.getByRole("heading", { name: "Análisis por categoría", exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await expectCaptionHidden(page);

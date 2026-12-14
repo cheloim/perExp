@@ -32,7 +32,7 @@ function getTourSteps(openPanel: (open: boolean) => void): TourStepConfig[] {
       placement: "right",
     },
     {
-      target: '[data-tour="sidebar-accounts"]',
+      target: '[data-tour="sidebar-clasificacion"]',
       title: "Cuentas y tarjetas",
       content:
         "Agregá tus tarjetas de crédito, débito y cuentas bancarias. Es lo primero que deberías hacer.",

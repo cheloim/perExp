@@ -406,7 +406,7 @@ export default function CategoryDashboard() {
   return (
     <div className="@container space-y-8">
       <PageHeader
-        title="Categorías"
+        title="Análisis por categoría"
         subtitle={
           summary
             ? `${formatMonth(month)} · ${summary.total_expenses} movimientos · ${visibleCategoryCount} categorías`

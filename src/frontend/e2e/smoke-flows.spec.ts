@@ -202,7 +202,7 @@ test.describe("critical flows smoke", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
-  test("expense: create one from the modal and send it to the API", async ({ page }) => {
+  test("expense: create one from the modal and send it to the API", async ({ page, isMobile }) => {
     let created: Record<string, unknown> | null = null;
 
     await openApp(page, "/expenses", {
@@ -220,6 +220,10 @@ test.describe("critical flows smoke", () => {
       });
     });
 
+    if (isMobile) {
+      // The compact mobile header leaves Nuevo gasto inside the speed dial.
+      await page.getByRole("button", { name: "Abrir menú de acciones" }).click();
+    }
     await page.getByRole("button", { name: "Nuevo gasto" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Nuevo gasto" });
     await expect(dialog).toBeVisible();

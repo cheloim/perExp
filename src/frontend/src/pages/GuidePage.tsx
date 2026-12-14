@@ -233,8 +233,8 @@ export default function GuidePage() {
 
             <h4 className="font-semibold text-[var(--text-primary)] mb-2">Nuevo gasto rápido</h4>
             <p className="text-sm text-[var(--text-secondary)]">
-              El botón "+ Nuevo gasto" en la parte superior abre el formulario para crear un gasto
-              directamente desde el dashboard.
+              El botón "+ Nuevo gasto" abre el formulario para crear un gasto. En mobile, el acceso
+              principal es el botón flotante de acciones.
             </p>
           </Chapter>
 
@@ -483,7 +483,7 @@ export default function GuidePage() {
             </h4>
             <Steps
               items={[
-                "Entrá a Config. Categorías",
+                "Entrá a Etiquetas y cuentas",
                 'En la pestaña "Categorías Padre", hacé click en "+ Categoría padre"',
                 'Ingresá el nombre (ej: "Mascotas")',
                 "Elegí un color",
@@ -834,7 +834,7 @@ export default function GuidePage() {
             </p>
             <Steps
               items={[
-                'Hacé click en "+ Nuevo evento" en la página de Presupuesto',
+                'En Presupuesto, abrí el menú ⋯ y elegí "Nuevo evento"',
                 "Completá nombre, fechas y presupuesto total",
                 "Cuando registres gastos durante el evento, el bot te preguntará si pertenecen al evento",
                 "El progreso del evento se actualiza automáticamente",

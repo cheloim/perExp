@@ -74,6 +74,41 @@ describe("Dialog", () => {
     expect(container).not.toHaveAttribute("inert");
   });
 
+  it("lets only the topmost nested dialog handle Escape", () => {
+    function NestedHarness() {
+      const [parent, setParent] = useState(false);
+      const [child, setChild] = useState(false);
+
+      return (
+        <div>
+          <button type="button" onClick={() => setParent(true)}>
+            Abrir padre
+          </button>
+          <Dialog isOpen={parent} onClose={() => setParent(false)} title="Editar presupuesto">
+            <button type="button" onClick={() => setChild(true)}>
+              Eliminar
+            </button>
+            <Dialog isOpen={child} onClose={() => setChild(false)} title="Confirmar eliminación">
+              <button type="button" onClick={() => setChild(false)}>
+                Cancelar
+              </button>
+            </Dialog>
+          </Dialog>
+        </div>
+      );
+    }
+
+    render(<NestedHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir padre" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+    expect(screen.getByRole("dialog", { name: "Confirmar eliminación" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog", { name: "Confirmar eliminación" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Editar presupuesto" })).toBeInTheDocument();
+  });
+
   it("focuses the initial field instead of the dialog container", () => {
     function FormHarness() {
       const inputRef = useRef<HTMLInputElement>(null);

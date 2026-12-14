@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import BudgetPage from "./BudgetPage";
@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   getBudgetEvents: vi.fn(),
   getBudgetConfig: vi.fn(),
   getBudgetSuggestions: vi.fn(),
+  getBudgets: vi.fn(),
+  getCategories: vi.fn(),
 }));
 
 vi.mock("../api/client", async (importOriginal) => {
@@ -21,6 +23,8 @@ vi.mock("../api/client", async (importOriginal) => {
     getBudgetEvents: h.getBudgetEvents,
     getBudgetConfig: h.getBudgetConfig,
     getBudgetSuggestions: h.getBudgetSuggestions,
+    getBudgets: h.getBudgets,
+    getCategories: h.getCategories,
   };
 });
 
@@ -46,7 +50,22 @@ const SUMMARY = {
       percentage: 0.95,
       status: "warning",
       has_budget: true,
-      children: [],
+      children: [
+        {
+          category_id: 11,
+          category_name: "Supermercado",
+          category_color: "#3584e4",
+          budget_group: "necesidades",
+          budget_amount: 60_000,
+          spent_amount: 57_000,
+          avg_monthly: 55_000,
+          months_with_data: 3,
+          percentage: 0.95,
+          status: "warning",
+          has_budget: true,
+          children: [],
+        },
+      ],
     },
     {
       category_id: 2,
@@ -145,9 +164,41 @@ beforeEach(() => {
   h.getBudgetEvents.mockResolvedValue([]);
   h.getBudgetConfig.mockResolvedValue({ ahorro_enabled: true });
   h.getBudgetSuggestions.mockResolvedValue({ suggestions: [] });
+  h.getBudgets.mockResolvedValue([]);
+  h.getCategories.mockResolvedValue([]);
 });
 
 describe("BudgetPage summary and comparison", () => {
+  it("opens budget assignment from the primary action and keeps events in the overflow", async () => {
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Presupuesto", level: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Asignar presupuesto" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Todo lo presupuestado" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar diálogo" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones de presupuesto" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Nuevo evento" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Nuevo evento temporal" }),
+    ).toBeInTheDocument();
+  });
+
+  it("edits a category limit in place from the visible Editar button", async () => {
+    renderPage();
+
+    const edit = await screen.findByRole("button", {
+      name: "Editar presupuesto de Supermercado",
+    });
+    fireEvent.click(edit);
+
+    expect(screen.getByLabelText("Límite mensual de Supermercado")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByLabelText("Límite mensual de Supermercado")).not.toBeInTheDocument();
+  });
+
   it("shows the four metrics and compares budget against spend per group", async () => {
     renderPage();
 
@@ -155,7 +206,7 @@ describe("BudgetPage summary and comparison", () => {
       await screen.findByRole("heading", { name: "Presupuesto", level: 1 }),
     ).toBeInTheDocument();
     const summary = screen.getByRole("region", { name: "Resumen del presupuesto" });
-    for (const label of ["Presupuestado", "Gastado", "Disponible", "Ritmo diario"]) {
+    for (const label of ["Presupuestado", "Gastado", "Disponible", "Promedio diario"]) {
       expect(within(summary).getByText(label)).toBeInTheDocument();
     }
 

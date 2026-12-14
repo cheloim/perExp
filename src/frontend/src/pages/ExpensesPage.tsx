@@ -45,8 +45,10 @@ import { expenseQueryKeys, invalidateExpenseQueries } from "../utils/expenseQuer
 import { buildFilterChips, type FilterChip } from "../utils/expenseFilterChips";
 import { hasMorePages, paginationLabel } from "../utils/pagination";
 import { ExpensesFilterBar } from "../components/expenses/ExpensesFilterBar";
+import { SavedViewsMenu } from "../components/expenses/SavedViewsMenu";
 import PeriodNavigator from "../components/PeriodNavigator";
 import PageHeader from "../components/ui/PageHeader";
+import ActionMenu from "../components/ui/ActionMenu";
 import { formatMonth } from "../utils/period";
 
 type SortField = "date" | "category" | "bank" | "person" | "amount";
@@ -74,15 +76,17 @@ function SelectAllCheckbox({
   }, [indeterminate]);
 
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      aria-label={label}
-      title={label}
-      className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
-    />
+    <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={label}
+        title={label}
+        className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
+      />
+    </label>
   );
 }
 
@@ -305,6 +309,7 @@ export default function ExpensesPage() {
   const [detailExpense, setDetailExpense] = useState<Expense | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [showMobileSummary, setShowMobileSummary] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkPicker, setBulkPicker] = useState<{
     type: "category" | "cuenta" | "tags";
@@ -499,9 +504,18 @@ export default function ExpensesPage() {
   const handleSave = async (data: ExpenseCreate) => {
     setSaveError(null);
     if (editing && editing.id) {
-      await updateMut.mutateAsync({ id: editing.id, data });
+      const updated = await updateMut.mutateAsync({ id: editing.id, data });
+      showToast("Gasto actualizado", "success", 5000, "bottom-center", {
+        body: `${updated.description} · ${formatMoney(updated.amount, updated.currency)}`,
+        action: { label: "Ver", onClick: () => setDetailExpense(updated) },
+      });
     } else {
-      await createMut.mutateAsync(data);
+      const saved = await createMut.mutateAsync(data);
+      showToast("Gasto guardado", "success", 5000, "bottom-center", {
+        body: `${saved.description} · ${formatMoney(saved.amount, saved.currency)}`,
+        action: { label: "Ver", onClick: () => setDetailExpense(saved) },
+        secondaryAction: { label: "Cargar otro", onClick: () => setEditing(null) },
+      });
     }
   };
 
@@ -837,43 +851,79 @@ export default function ExpensesPage() {
           No reconocemos estos filtros: {unknownParams.join(", ")}. Se ignoraron.
         </div>
       )}
-      {/* Header */}
+      {/* Header — list-first on mobile: one compact row, then search and rows. */}
       <PageHeader
         title="Gastos"
         subtitle={headerSubtitle}
+        className="max-md:flex-row max-md:items-start max-md:justify-between max-md:gap-2"
+        actionsClassName="max-md:w-auto max-md:flex-nowrap"
         actions={
           <>
-            <PeriodNavigator
-              month={filters.month ?? periodMonth}
-              onChange={setPeriodMonth}
-              className="max-md:w-full max-md:justify-between"
-            />
-            <button
-              onClick={exportCSV}
-              className="gnome-btn-secondary-round text-sm max-md:w-full"
-              title="Exportar gastos a CSV"
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="inline mr-1">
-                <path
-                  d="M3 10v3h10v-3M8 2v8M5 7l3 3 3-3"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              Exportar CSV
-            </button>
-            <button
-              onClick={() => setEditing(null)}
-              className="gnome-btn-primary-round text-sm max-md:w-full"
-            >
-              <span className="text-base leading-none">+</span>
-              <span>Nuevo gasto</span>
-            </button>
+            <div className="flex items-center gap-1 md:hidden">
+              <PeriodNavigator
+                compact
+                month={filters.month ?? periodMonth}
+                onChange={setPeriodMonth}
+              />
+              <button
+                type="button"
+                onClick={() => setFiltersExpanded((current) => !current)}
+                aria-expanded={filtersExpanded}
+                aria-controls="expense-filter-fields"
+                aria-label="Filtros"
+                title="Filtros"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-color)] bg-[var(--color-surface)] text-[var(--text-secondary)] transition-colors hover:text-[var(--color-primary-strong)]"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M4 6h16M7 12h10M10 18h4"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+              <SavedViewsMenu
+                searchParams={searchParams}
+                onApply={(params) => setSearchParams(params)}
+              />
+              <ActionMenu
+                label="Más acciones de gastos"
+                items={[
+                  {
+                    label: "Exportar CSV",
+                    icon: <SymbolicIcon name="upload" size={14} />,
+                    onSelect: () => exportCSV(),
+                  },
+                ]}
+              />
+            </div>
+
+            <div className="hidden items-center gap-2 md:flex">
+              <PeriodNavigator month={filters.month ?? periodMonth} onChange={setPeriodMonth} />
+              <button
+                onClick={exportCSV}
+                className="gnome-btn-secondary-round text-sm"
+                title="Exportar gastos a CSV"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="inline mr-1">
+                  <path
+                    d="M3 10v3h10v-3M8 2v8M5 7l3 3 3-3"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Exportar CSV
+              </button>
+              <button onClick={() => setEditing(null)} className="gnome-btn-primary-round text-sm">
+                <span className="text-base leading-none">+</span>
+                <span>Nuevo gasto</span>
+              </button>
+            </div>
           </>
         }
-        actionsClassName="max-md:flex-col max-md:items-stretch"
       />
 
       {/* Category suggestions banner */}
@@ -882,17 +932,22 @@ export default function ExpensesPage() {
           ref={suggestionsBannerRef}
           className="card border-l-4 border-l-purple-500 bg-purple-500/5"
         >
-          <div className="px-4 py-3 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[var(--text-primary)]">
-                ✨ IA sugirió categorías para {suggestionsData.length} gasto
-                {suggestionsData.length !== 1 ? "s" : ""}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-[var(--text-primary)] sm:text-sm">
+                <SymbolicIcon
+                  name="sparkles"
+                  size={14}
+                  className="mr-1 inline-block align-[-2px] text-[var(--color-primary-strong)]"
+                />
+                {suggestionsData.length} sugerencia
+                {suggestionsData.length !== 1 ? "s" : ""} de categoría
               </p>
-              <p className="text-xs text-[var(--text-tertiary)] mt-0.5">
+              <p className="mt-0.5 hidden text-xs text-[var(--text-tertiary)] sm:block">
                 Revisá las sugerencias inline y aplicá las que correspondan
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <button
                 onClick={async () => {
                   await approveAllSuggestions(0.7);
@@ -900,8 +955,9 @@ export default function ExpensesPage() {
                   refetchSuggestions();
                 }}
                 className="gnome-btn-secondary-round text-xs"
+                title="Aplica las sugerencias con confianza alta (≥70%)"
               >
-                Aplicar todas (≥70%)
+                Aplicar todas
               </button>
               <button
                 onClick={async () => {
@@ -955,64 +1011,126 @@ export default function ExpensesPage() {
                 ? filterDateFrom.slice(0, 7)
                 : undefined
               : monthFilter);
+          const statCards = (
+            <div
+              aria-busy={statsFetching}
+              className={`grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-4 ${
+                statsFetching ? "opacity-70" : ""
+              }`}
+            >
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Total ARS</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    formatMoney(arsTotal, "ARS")
+                  )}
+                </p>
+              </div>
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Gastos</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-10 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    totalCount
+                  )}
+                </p>
+              </div>
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Promedio ARS</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    formatMoney(avg, "ARS")
+                  )}
+                </p>
+              </div>
+              <div className="card p-3">
+                <p className="text-xs text-tertiary uppercase">Gasto más alto</p>
+                <p className="text-lg font-bold text-primary">
+                  {expenseStats === undefined ? (
+                    <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
+                  ) : (
+                    formatMoney(max, "ARS")
+                  )}
+                </p>
+              </div>
+            </div>
+          );
+
           return (
             <>
-              <div className="flex items-center justify-between">
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Resumen</h2>
-                <Link
-                  to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
-                  className="text-xs text-[var(--color-primary-strong)] hover:underline"
-                >
-                  Ver análisis por categoría →
-                </Link>
+              <div className="md:hidden">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileSummary((current) => !current)}
+                    aria-expanded={showMobileSummary}
+                    className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] px-4 py-2.5 text-left shadow-[var(--shadow-sm)]"
+                  >
+                    <span className="min-w-0 truncate text-sm text-[var(--text-primary)]">
+                      {expenseStats === undefined ? (
+                        "Cargando resumen…"
+                      ) : (
+                        <>
+                          <b>{totalCount}</b> gastos · <b>{formatMoney(arsTotal, "ARS")}</b> · prom.{" "}
+                          {formatMoney(avg, "ARS")}
+                        </>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                      Resumen
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 12 12"
+                        fill="none"
+                        aria-hidden="true"
+                        className={`transition-transform ${showMobileSummary ? "rotate-180" : ""}`}
+                      >
+                        <path
+                          d="M3 4.5L6 7.5L9 4.5"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </span>
+                  </button>
+                  <Link
+                    to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
+                    aria-label="Ver análisis por categoría"
+                    title="Ver análisis por categoría"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] text-[var(--color-primary-strong)] shadow-[var(--shadow-sm)] transition-colors hover:bg-[var(--color-primary)]/10"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M4 20V10M10 20V4M16 20v-7M22 20H2"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </Link>
+                </div>
+                {showMobileSummary && <div className="mt-3">{statCards}</div>}
               </div>
-              {/* Stats cards */}
-              <div
-                aria-busy={statsFetching}
-                className={`grid grid-cols-2 sm:grid-cols-4 gap-3 transition-opacity ${
-                  statsFetching ? "opacity-70" : ""
-                }`}
-              >
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Total ARS</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      formatMoney(arsTotal, "ARS")
-                    )}
-                  </p>
+
+              <div className="hidden md:block">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Resumen</h2>
+                  <Link
+                    to={monthForLink ? `/cat-dashboard?month=${monthForLink}` : "/cat-dashboard"}
+                    className="text-xs text-[var(--color-primary-strong)] hover:underline"
+                  >
+                    Ver análisis por categoría →
+                  </Link>
                 </div>
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Gastos</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-10 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      totalCount
-                    )}
-                  </p>
-                </div>
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Promedio ARS</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      formatMoney(avg, "ARS")
-                    )}
-                  </p>
-                </div>
-                <div className="card p-3">
-                  <p className="text-xs text-tertiary uppercase">Mayor ARS</p>
-                  <p className="text-lg font-bold text-primary">
-                    {expenseStats === undefined ? (
-                      <span className="inline-block h-5 w-20 animate-pulse rounded bg-[var(--color-base-alt)]" />
-                    ) : (
-                      formatMoney(max, "ARS")
-                    )}
-                  </p>
-                </div>
+                {statCards}
               </div>
             </>
           );
@@ -1028,7 +1146,7 @@ export default function ExpensesPage() {
           <table className="w-full">
             <thead className="bg-[var(--color-surface)] border-b border-[var(--border-color)]">
               <tr>
-                <th className="w-10 px-3 py-3">
+                <th className="w-12 px-0 py-1 text-center">
                   <SelectAllCheckbox
                     checked={allVisibleSelected}
                     indeterminate={someVisibleSelected}
@@ -1071,20 +1189,23 @@ export default function ExpensesPage() {
                   sort={sort}
                   onSort={handleSort}
                 />
+                <th className="w-12 px-1 py-3">
+                  <span className="sr-only">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-color)]">
               {isLoading ? (
                 [...Array(8)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={6}>
+                    <td colSpan={7}>
                       <SkeletonRow />
                     </td>
                   </tr>
                 ))
               ) : expenses.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-4">
+                  <td colSpan={7} className="px-4 py-4">
                     <EmptyState
                       icon="list"
                       title={
@@ -1119,7 +1240,7 @@ export default function ExpensesPage() {
                         {showDateHeader && (
                           <tr key={`date-${exp.date}`}>
                             <td
-                              colSpan={6}
+                              colSpan={7}
                               className="px-4 py-2 text-xs font-medium text-[var(--text-tertiary)] bg-[var(--color-base-alt)]"
                             >
                               {formatDateDMY(exp.date)}
@@ -1135,15 +1256,17 @@ export default function ExpensesPage() {
                           }`}
                           style={missing ? { borderLeft: "3px solid #f6d32d" } : undefined}
                         >
-                          <td className="w-10 px-3 py-3">
-                            <input
-                              type="checkbox"
-                              checked={selectedIds.has(exp.id)}
-                              onClick={(e) => toggleRowSelection(exp.id, e.shiftKey)}
-                              onChange={() => {}}
-                              aria-label={`Seleccionar ${exp.description}`}
-                              className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
-                            />
+                          <td className="w-12 px-0 py-1 text-center">
+                            <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                              <input
+                                type="checkbox"
+                                checked={selectedIds.has(exp.id)}
+                                onClick={(e) => toggleRowSelection(exp.id, e.shiftKey)}
+                                onChange={() => {}}
+                                aria-label={`Seleccionar ${exp.description}`}
+                                className="h-4 w-4 cursor-pointer accent-[var(--color-primary)]"
+                              />
+                            </label>
                           </td>
                           {isDateSort ? (
                             <td className="px-4 py-3 hidden sm:table-cell" />
@@ -1207,48 +1330,6 @@ export default function ExpensesPage() {
                                   )}
                                 </span>
                               </button>
-                              <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditing(exp);
-                                  }}
-                                  className="p-1 rounded text-[var(--text-tertiary)] hover:text-primary hover:bg-[var(--color-base-alt)] transition"
-                                  title="Editar"
-                                  aria-label={`Editar ${exp.description}`}
-                                >
-                                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                                    <path
-                                      d="M10.5 1.5l2 2-8 8H2.5v-2l8-8z"
-                                      stroke="currentColor"
-                                      strokeWidth="1.2"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDeleteConfirm({
-                                      id: exp.id,
-                                      description: exp.description,
-                                    });
-                                  }}
-                                  className="p-1 rounded text-[var(--text-tertiary)] hover:text-danger hover:bg-[var(--color-base-alt)] transition"
-                                  title="Eliminar"
-                                  aria-label={`Eliminar ${exp.description}`}
-                                >
-                                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                                    <path
-                                      d="M3 4h8M5 4V3a1 1 0 011-1h2a1 1 0 011 1v1M4.5 4v7a1 1 0 001 1h3a1 1 0 001-1V4"
-                                      stroke="currentColor"
-                                      strokeWidth="1.2"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                </button>
-                              </div>
                             </div>
                             {/* Mobile: category + cuenta chip + otros tags under title */}
                             <div className="text-xs flex gap-1.5 items-center flex-wrap md:hidden">
@@ -1483,6 +1564,53 @@ export default function ExpensesPage() {
                               </span>
                             </button>
                           </td>
+                          <td className="px-1 py-3">
+                            <ActionMenu
+                              label={`Acciones para ${exp.description}`}
+                              items={[
+                                {
+                                  label: "Ver detalle",
+                                  icon: <SymbolicIcon name="search" size={14} />,
+                                  onSelect: () => setDetailExpense(exp),
+                                },
+                                {
+                                  label: "Editar gasto",
+                                  icon: <SymbolicIcon name="pencil" size={14} />,
+                                  onSelect: () => setEditing(exp),
+                                },
+                                {
+                                  label: "Cambiar categoría",
+                                  icon: <SymbolicIcon name="tag" size={14} />,
+                                  onSelect: (rect) =>
+                                    setQuickEdit({
+                                      expenseId: exp.id,
+                                      type: "category",
+                                      rect,
+                                    }),
+                                },
+                                {
+                                  label: "Cambiar cuenta",
+                                  icon: <SymbolicIcon name="card" size={14} />,
+                                  onSelect: (rect) =>
+                                    setQuickEdit({
+                                      expenseId: exp.id,
+                                      type: "cuenta",
+                                      rect,
+                                    }),
+                                },
+                                {
+                                  label: "Eliminar gasto",
+                                  icon: <SymbolicIcon name="trash" size={14} />,
+                                  danger: true,
+                                  onSelect: () =>
+                                    setDeleteConfirm({
+                                      id: exp.id,
+                                      description: exp.description,
+                                    }),
+                                },
+                              ]}
+                            />
+                          </td>
                         </tr>
                       </Fragment>
                     );
@@ -1580,6 +1708,13 @@ export default function ExpensesPage() {
           onEdit={() => {
             setDetailExpense(null);
             setEditing(detailExpense);
+          }}
+          onDelete={() => {
+            setDetailExpense(null);
+            setDeleteConfirm({
+              id: detailExpense.id,
+              description: detailExpense.description,
+            });
           }}
         />
       )}

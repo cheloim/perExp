@@ -7,6 +7,9 @@ import {
   getBudgetEvents,
   getBudgetSuggestions,
   getBudgetConfig,
+  getBudgets,
+  createBudget,
+  updateBudget,
   createBudgetEvent,
   deleteBudgetEvent,
   initBudgetGroups,
@@ -14,6 +17,7 @@ import {
 import { Select } from "../components/ui/Select";
 import ChartCard from "../components/ui/ChartCard";
 import Dialog from "../components/ui/Dialog";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import Field from "../components/ui/Field";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
@@ -21,6 +25,7 @@ import QueryState, { QueryErrorBanner } from "../components/ui/QueryState";
 import Skeleton, { SkeletonCard } from "../components/ui/Skeleton";
 import SummaryBar from "../components/ui/SummaryBar";
 import type { SummaryItem } from "../components/ui/SummaryBar";
+import ActionMenu from "../components/ui/ActionMenu";
 import SymbolicIcon from "../components/SymbolicIcon";
 import type { IconName } from "../components/SymbolicIcon";
 import PeriodNavigator from "../components/PeriodNavigator";
@@ -120,6 +125,7 @@ function CategoryBar({
   currency = "ARS",
   onClick,
   onEdit,
+  onSave,
 }: {
   name: string;
   color: string;
@@ -130,7 +136,14 @@ function CategoryBar({
   currency?: string;
   onClick?: () => void;
   onEdit?: () => void;
+  /** When present, the visible Editar button edits the amount in place. */
+  onSave?: (amount: number) => Promise<void>;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(budget > 0 ? String(budget) : "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const limitedEvidence = monthsWithData < 3;
   // Only hide if no budget AND no spending at all
   if (budget === 0 && spent === 0) return null;
@@ -158,6 +171,92 @@ function CategoryBar({
       : avgMonthly > 0
         ? Math.min((spent / avgMonthly) * 100, 100)
         : 0;
+
+  const startEdit = () => {
+    setDraft(budget > 0 ? String(budget) : avgMonthly > 0 ? String(Math.round(avgMonthly)) : "");
+    setError(null);
+    setEditing(true);
+  };
+
+  const commitEdit = async () => {
+    const next = Number(draft.replace(",", "."));
+    if (!Number.isFinite(next) || next <= 0) {
+      setError("Ingresá un monto mayor a cero. Para quitarlo, usá Eliminar.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave?.(next);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar el límite.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <div className="rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/5 p-3">
+        <div className="flex items-center gap-2.5">
+          <span
+            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full"
+            style={{ backgroundColor: `${color}20` }}
+          >
+            {icon ? (
+              <SymbolicIcon name={icon} size={14} />
+            ) : (
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
+            )}
+          </span>
+          <span className="truncate text-sm font-medium text-[var(--text-primary)]">{name}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="flex-1">
+            <span className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+              Límite mensual
+            </span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void commitEdit();
+                if (event.key === "Escape") setEditing(false);
+              }}
+              aria-label={`Límite mensual de ${name}`}
+              className="h-11 w-full rounded-md border border-[var(--border-color)] bg-[var(--color-base-container)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30"
+              autoFocus
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => void commitEdit()}
+            disabled={saving}
+            className="gnome-btn-primary min-h-11 px-4 text-sm disabled:opacity-60"
+          >
+            {saving ? "Guardando…" : "Guardar"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            disabled={saving}
+            className="gnome-btn-secondary min-h-11 px-4 text-sm disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="mt-2 text-xs text-[var(--color-danger-text)]">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="group relative rounded-lg transition-colors hover:bg-[var(--color-base-alt)]">
@@ -233,15 +332,16 @@ function CategoryBar({
           </span>
         </div>
       </button>
-      {onEdit && (
+      {(onSave || onEdit) && (
         <button
           type="button"
-          onClick={onEdit}
+          onClick={onSave ? startEdit : onEdit}
           title="Editar presupuesto"
           aria-label={`Editar presupuesto de ${name}`}
-          className="absolute right-3 top-2 w-7 h-7 rounded-lg text-[var(--text-tertiary)] hover:text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition flex items-center justify-center"
+          className="absolute right-3 top-1/2 flex min-h-11 -translate-y-1/2 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--color-primary-strong)] transition-colors hover:bg-[var(--color-primary)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
         >
-          <SymbolicIcon name="pencil" size={13} />
+          <SymbolicIcon name="pencil" size={12} />
+          Editar
         </button>
       )}
     </div>
@@ -258,6 +358,7 @@ function CategoryGroupSection({
   onAddBudget,
   onCategoryClick,
   onCategoryEdit,
+  onCategorySave,
   onEditGroup,
 }: {
   name: string;
@@ -268,6 +369,7 @@ function CategoryGroupSection({
   onAddBudget: () => void;
   onCategoryClick: (cat: BudgetSummaryItem) => void;
   onCategoryEdit: (cat: BudgetSummaryItem) => void;
+  onCategorySave: (categoryId: number, amount: number) => Promise<void>;
   onEditGroup: () => void;
 }) {
   const [expanded, setExpanded] = useState(true);
@@ -365,6 +467,11 @@ function CategoryGroupSection({
               currency={cat.currency ?? currency}
               onClick={() => onCategoryClick(cat)}
               onEdit={() => onCategoryEdit(cat)}
+              onSave={
+                cat.category_id !== null
+                  ? (amount) => onCategorySave(cat.category_id as number, amount)
+                  : undefined
+              }
             />
           ))}
           <div className="px-5 py-3 border-t border-[var(--border-color)]">
@@ -604,6 +711,7 @@ function EditBudgetModal({
   const [group, setGroup] = useState<string | null>(null);
   const [levelsText, setLevelsText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const value = amount ?? fallback;
   const levelsFallback =
     existing?.alert_thresholds?.map((l) => Math.round(l * 100)).join(", ") ?? "75, 90, 100";
@@ -677,7 +785,7 @@ function EditBudgetModal({
           {existing && (
             <button
               type="button"
-              onClick={() => deleteMutation.mutate()}
+              onClick={() => setConfirmDelete(true)}
               disabled={deleteMutation.isPending || saveMutation.isPending}
               className="px-4 py-2 rounded-lg text-sm font-medium text-[var(--color-danger-text)] border border-[var(--color-danger)]/30 hover:bg-[var(--color-danger)]/10 disabled:opacity-50"
             >
@@ -765,6 +873,17 @@ function EditBudgetModal({
           />
         </Field>
       </div>
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        title="Eliminar presupuesto"
+        message={`¿Eliminar el límite de ${category.category_name}? Los gastos se conservan.`}
+        confirmLabel="Eliminar"
+        onConfirm={() => {
+          setConfirmDelete(false);
+          deleteMutation.mutate();
+        }}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </Dialog>
   );
 }
@@ -988,7 +1107,7 @@ function BudgetHelpPanel({ groups, onClose }: { groups: BudgetGroup[]; onClose: 
           </section>
 
           <section>
-            <p className="text-sm font-semibold text-primary">Ritmo diario y eventos</p>
+            <p className="text-sm font-semibold text-primary">Promedio diario y eventos</p>
             <p className={block}>
               El ritmo compara tu gasto por día contra el ideal según tu presupuesto. Dentro de
               banda = vas a cerrar bien el mes. Los eventos (vacaciones, mudanza) son presupuestos
@@ -1213,7 +1332,7 @@ function QuickConfigModal({
               onClick={() => onEditCategory(toEditItem(r))}
               title={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
               aria-label={r.hasBudget ? `Editar ${r.name}` : `Asignar presupuesto a ${r.name}`}
-              className="h-7 px-2 rounded-lg text-xs font-medium text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition-colors"
+              className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-[var(--color-primary-strong)] transition-colors hover:bg-[var(--color-primary)]/10"
             >
               {r.hasBudget ? "Editar" : "Asignar"}
             </button>
@@ -1916,6 +2035,7 @@ export default function BudgetPage() {
   const [showHelp, setShowHelp] = useState(false);
   const [linkingEvent, setLinkingEvent] = useState<BudgetEvent | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<BudgetEvent | null>(null);
+  const [deleteEventConfirm, setDeleteEventConfirm] = useState<number | null>(null);
 
   const {
     data: summary,
@@ -1950,6 +2070,27 @@ export default function BudgetPage() {
   const { data: budgetConfig } = useQuery({
     queryKey: ["budget-config"],
     queryFn: getBudgetConfig,
+  });
+
+  const { data: budgets = [] } = useQuery({
+    queryKey: ["budgets"],
+    queryFn: getBudgets,
+  });
+
+  const saveBudgetAmount = useMutation({
+    mutationFn: ({ categoryId, amount }: { categoryId: number; amount: number }) => {
+      const existing = budgets.find((budget) => budget.category_id === categoryId);
+      return existing
+        ? updateBudget(existing.id, { amount })
+        : createBudget({ category_id: categoryId, amount });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["budgets"] });
+      qc.invalidateQueries({ queryKey: ["budget-summary"] });
+      qc.invalidateQueries({ queryKey: ["budget-suggestions"] });
+      qc.invalidateQueries({ queryKey: ["budget-groups"] });
+      qc.invalidateQueries({ queryKey: ["categories"] });
+    },
   });
 
   const initGroupsMutation = useMutation({
@@ -2058,9 +2199,9 @@ export default function BudgetPage() {
       tone: totalAvailable < 0 ? "danger" : "success",
     },
     {
-      label: "Ritmo diario",
+      label: "Promedio diario",
       value: formatMoney(dailyAvg, budgetCurrency),
-      meta: `esperado ${formatMoney(expectedToday, budgetCurrency)}`,
+      meta: `acumulado esperado ${formatMoney(expectedToday, budgetCurrency)}`,
       tone: paceOk ? "default" : "warning",
     },
   ];
@@ -2144,11 +2285,30 @@ export default function BudgetPage() {
               ?
             </button>
             <button
-              onClick={() => setShowNewEvent(true)}
-              className="gnome-btn-primary max-md:flex-1"
+              onClick={() => setShowQuickConfig(true)}
+              className="gnome-btn-primary max-md:flex-1 gap-2"
             >
-              + Nuevo evento
+              <span aria-hidden="true" className="text-base leading-none">
+                +
+              </span>
+              Asignar presupuesto
             </button>
+            <ActionMenu
+              label="Más acciones de presupuesto"
+              items={[
+                {
+                  label: "Nuevo evento",
+                  icon: <SymbolicIcon name="installments" size={14} />,
+                  onSelect: () => setShowNewEvent(true),
+                },
+                {
+                  label: "Editar grupos",
+                  icon: <SymbolicIcon name="settings" size={14} />,
+                  disabled: groups.length === 0,
+                  onSelect: () => setEditingGroup(groups[0] ?? null),
+                },
+              ]}
+            />
           </>
         }
       />
@@ -2289,6 +2449,9 @@ export default function BudgetPage() {
                     onAddBudget={() => setShowQuickConfig(true)}
                     onCategoryClick={setSelectedCategory}
                     onCategoryEdit={setEditingCategory}
+                    onCategorySave={async (categoryId, amount) => {
+                      await saveBudgetAmount.mutateAsync({ categoryId, amount });
+                    }}
                     onEditGroup={() => setEditingGroup(groups[0])}
                   />
                 ))}
@@ -2322,7 +2485,7 @@ export default function BudgetPage() {
                     key={event.id}
                     event={event}
                     currency={budgetCurrency}
-                    onDelete={(id) => deleteEventMutation.mutate(id)}
+                    onDelete={(id) => setDeleteEventConfirm(id)}
                     onLinkExpenses={setLinkingEvent}
                     onClick={setSelectedEvent}
                   />
@@ -2464,6 +2627,17 @@ export default function BudgetPage() {
           onClose={() => setSelectedEvent(null)}
         />
       )}
+      <ConfirmDialog
+        isOpen={deleteEventConfirm !== null}
+        title="Eliminar evento"
+        message="Los gastos vinculados se conservan; solo se elimina el evento temporal. Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        onConfirm={() => {
+          if (deleteEventConfirm !== null) deleteEventMutation.mutate(deleteEventConfirm);
+          setDeleteEventConfirm(null);
+        }}
+        onCancel={() => setDeleteEventConfirm(null)}
+      />
     </div>
   );
 }

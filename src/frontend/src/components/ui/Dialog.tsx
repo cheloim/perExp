@@ -135,7 +135,7 @@ export default function Dialog({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="flex-shrink-0 text-xl text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+            className="-mr-2 -mt-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-xl text-[var(--text-tertiary)] transition-colors hover:bg-[var(--color-base-alt)] hover:text-[var(--text-primary)]"
           >
             <span aria-hidden="true">×</span>
           </button>

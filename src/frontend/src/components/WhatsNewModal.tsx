@@ -1,5 +1,6 @@
 import { useState } from "react";
 import SymbolicIcon from "./SymbolicIcon";
+import Dialog from "./ui/Dialog";
 import { CHANGES, LATEST_VERSION } from "../data/changes";
 
 // Set this to false to hide the "What's New" modal for all users
@@ -14,73 +15,77 @@ function WhatsNewModal({ onClose }: WhatsNewModalProps) {
   const latestVersion = CHANGES[0];
   const [dontRemind, setDontRemind] = useState(false);
 
-  if (!SHOW_WHATS_NEW) return null;
+  if (!SHOW_WHATS_NEW || !latestVersion) return null;
 
   return (
-    <div className="dialog-backdrop fixed inset-0 flex items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-[var(--color-primary)] to-[#62a0ea] p-6 text-white shrink-0">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
-              <SymbolicIcon name="sparkles" size={20} />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold">¡Novedades!</h2>
-              <p className="text-sm text-white/80">
-                {latestVersion.version} — {latestVersion.title}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Features (scrollable) */}
-        <div className="p-6 space-y-4 overflow-y-auto flex-1">
-          {latestVersion.features.map((feature, i) => (
-            <div key={i} className="flex items-start gap-3">
-              <div
-                className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: feature.color + "15" }}
-              >
-                <SymbolicIcon name={feature.icon} size={18} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-[var(--text-primary)]">{feature.title}</p>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">{feature.description}</p>
-              </div>
-            </div>
-          ))}
-
-          <div className="mt-4 pt-4 border-t border-[var(--border-color)]">
-            <a
-              href={`/changes/${LATEST_VERSION}`}
-              className="text-sm text-[var(--color-primary-strong)] hover:underline font-medium"
-            >
-              Ver cambios →
-            </a>
-          </div>
-        </div>
-
-        {/* Footer (always visible) */}
-        <div className="px-6 pb-6 pt-2 space-y-3 shrink-0">
-          <label className="flex items-center gap-2 cursor-pointer">
+    <Dialog
+      isOpen
+      onClose={() => onClose()}
+      title="Novedades"
+      description={`${latestVersion.version} — ${latestVersion.title}`}
+      closeLabel="Cerrar novedades"
+      size="lg"
+      footer={
+        <div className="flex flex-col gap-3">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={dontRemind}
-              onChange={(e) => setDontRemind(e.target.checked)}
-              className="w-4 h-4 rounded border-[var(--border-color)]"
+              onChange={(event) => setDontRemind(event.target.checked)}
+              className="h-4 w-4 rounded border-[var(--border-color)]"
             />
             <span className="text-xs text-[var(--text-tertiary)]">No recordarme esta versión</span>
           </label>
           <button
+            type="button"
             onClick={() => onClose(dontRemind)}
-            className="w-full px-4 py-2.5 bg-[var(--color-primary)] text-white rounded-lg text-sm font-medium hover:opacity-90"
+            className="gnome-btn-primary w-full text-sm"
           >
             Entendido
           </button>
         </div>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 rounded-lg bg-[var(--color-primary)]/10 p-3">
+          <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary)]/15 text-[var(--color-primary-strong)]">
+            <SymbolicIcon name="sparkles" size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              {latestVersion.version}
+            </p>
+            <p className="text-xs text-[var(--text-secondary)]">{latestVersion.title}</p>
+          </div>
+        </div>
+
+        {latestVersion.features.map((feature, index) => (
+          <div key={index} className="flex items-start gap-3">
+            <div
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg"
+              style={{ backgroundColor: feature.color + "15" }}
+            >
+              <SymbolicIcon name={feature.icon} size={18} />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--text-primary)]">{feature.title}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {feature.description}
+              </p>
+            </div>
+          </div>
+        ))}
+
+        <div className="border-t border-[var(--border-color)] pt-4">
+          <a
+            href={`/changes/${LATEST_VERSION}`}
+            className="text-sm font-medium text-[var(--color-primary-strong)] hover:underline"
+          >
+            Ver cambios →
+          </a>
+        </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

@@ -80,16 +80,31 @@ function ToastCard({ toast }: { toast: ToastRecord }) {
             {toast.body}
           </p>
         )}
-        {toast.action && (
-          <button
-            onClick={() => {
-              dismissToast(toast.id);
-              toast.action?.onClick();
-            }}
-            className="mt-1.5 text-xs font-semibold text-[var(--color-primary-strong)] hover:underline"
-          >
-            {toast.action.label}
-          </button>
+        {(toast.action || toast.secondaryAction) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {toast.action && (
+              <button
+                onClick={() => {
+                  dismissToast(toast.id);
+                  toast.action?.onClick();
+                }}
+                className="text-xs font-semibold text-[var(--color-primary-strong)] hover:underline"
+              >
+                {toast.action.label}
+              </button>
+            )}
+            {toast.secondaryAction && (
+              <button
+                onClick={() => {
+                  dismissToast(toast.id);
+                  toast.secondaryAction?.onClick();
+                }}
+                className="text-xs font-semibold text-[var(--color-primary-strong)] hover:underline"
+              >
+                {toast.secondaryAction.label}
+              </button>
+            )}
+          </div>
         )}
       </div>
 

@@ -73,14 +73,6 @@ export function ExpenseModal({
     queryFn: getTags,
   });
 
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeGuardRef.current();
-    };
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, []);
-
   const [aiSuggested, setAiSuggested] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -107,7 +99,6 @@ export function ExpenseModal({
     return { ...EMPTY_FORM };
   });
   const formRef = useRef(form);
-  const closeGuardRef = useRef<() => void>(onClose);
   const updateForm = useCallback(
     (updater: ExpenseCreate | ((current: ExpenseCreate) => ExpenseCreate)) => {
       const nextForm = typeof updater === "function" ? updater(formRef.current) : updater;
@@ -123,6 +114,10 @@ export function ExpenseModal({
   const [showAdvanced, setShowAdvanced] = useState(
     !!initial?.notes || !!(initial?.installment_total && initial.installment_total > 1),
   );
+  // Manual entry is the common path; scanning is an explicit mode, not the
+  // first thing every new expense has to scroll past.
+  const [entryMode, setEntryMode] = useState<"manual" | "scan">("manual");
+  const amountInputRef = useRef<HTMLInputElement>(null);
 
   // Track dirty state for unsaved changes warning (GNOME HIG: confirmation before destructive actions)
   const [isDirty, setIsDirty] = useState(false);
@@ -522,12 +517,14 @@ export function ExpenseModal({
       setConfirmDiscard(true);
       return;
     }
+    // A manual draft is just as easy to lose as an OCR queue. Ask before
+    // throwing away what the user already typed.
+    if (!isQueueActive && isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
     onClose();
   };
-
-  useEffect(() => {
-    closeGuardRef.current = requestClose;
-  });
 
   const footer = queueFinished ? (
     <div className="space-y-2">
@@ -546,35 +543,42 @@ export function ExpenseModal({
       </button>
     </div>
   ) : (
-    <div className="flex gap-2">
-      <button
-        type="button"
-        onClick={requestClose}
-        className="flex-1 px-4 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
-      >
-        Cancelar
-      </button>
-      {isQueueActive && draftStatuses[draftIndex] === "pending" && (
+    <div className="space-y-2">
+      {!isValid && !submitError && !saveError && (
+        <p className="text-xs text-[var(--text-tertiary)]">
+          Completá monto y descripción para guardar.
+        </p>
+      )}
+      <div className="flex gap-2">
         <button
           type="button"
-          onClick={handleSkip}
-          className="px-3 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+          onClick={requestClose}
+          className="flex-1 px-4 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
         >
-          Omitir
+          Cancelar
         </button>
-      )}
-      <button
-        type="button"
-        onClick={() => void handleSubmit()}
-        disabled={!isValid || isSaving || isSubmitting}
-        className="flex-1 px-4 py-2 rounded-md bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
-      >
-        {isSaving || isSubmitting
-          ? "Guardando..."
-          : isQueueActive && pendingDrafts > 1
-            ? "Guardar y siguiente"
-            : "Guardar"}
-      </button>
+        {isQueueActive && draftStatuses[draftIndex] === "pending" && (
+          <button
+            type="button"
+            onClick={handleSkip}
+            className="px-3 py-2 rounded-md border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+          >
+            Omitir
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void handleSubmit()}
+          disabled={!isValid || isSaving || isSubmitting}
+          className="flex-1 px-4 py-2 rounded-md bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
+        >
+          {isSaving || isSubmitting
+            ? "Guardando..."
+            : isQueueActive && pendingDrafts > 1
+              ? "Guardar y siguiente"
+              : "Guardar"}
+        </button>
+      </div>
     </div>
   );
 
@@ -586,6 +590,7 @@ export function ExpenseModal({
       closeLabel="Cerrar diálogo"
       size="md"
       footer={footer}
+      initialFocusRef={amountInputRef}
     >
       <div className="space-y-2.5">
         {(submitError || saveError) && (
@@ -601,7 +606,45 @@ export function ExpenseModal({
         )}
 
         {!initial && !isInstallmentsOnly && (
-          <section className="rounded-md border border-[var(--border-color)] p-3 space-y-2">
+          <div
+            role="group"
+            aria-label="Modo de alta"
+            className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--color-base-alt)] p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={entryMode === "manual"}
+              onClick={() => setEntryMode("manual")}
+              className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
+                entryMode === "manual"
+                  ? "bg-[var(--color-surface)] text-[var(--text-primary)] shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Manual
+            </button>
+            <button
+              type="button"
+              aria-pressed={entryMode === "scan"}
+              onClick={() => setEntryMode("scan")}
+              className={`flex min-h-9 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
+                entryMode === "scan"
+                  ? "bg-[var(--color-surface)] text-[var(--text-primary)] shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Comprobante
+            </button>
+          </div>
+        )}
+
+        {!initial && !isInstallmentsOnly && (
+          <section
+            aria-hidden={entryMode === "manual" ? true : undefined}
+            className={`rounded-md border border-[var(--border-color)] p-3 space-y-2 ${
+              entryMode === "manual" ? "hidden" : ""
+            }`}
+          >
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -736,9 +779,12 @@ export function ExpenseModal({
           <div className="col-span-2">
             <Field label="Monto" required>
               <input
+                ref={amountInputRef}
                 type="number"
                 inputMode="decimal"
-                value={form.amount}
+                value={form.amount || ""}
+                placeholder="0"
+                autoComplete="off"
                 onChange={(e) => set("amount", parseFloat(e.target.value) || 0)}
                 className="w-full px-3 py-1.5 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
               />
@@ -873,87 +919,6 @@ export function ExpenseModal({
           </div>
         </div>
 
-        {/* Etiquetas (multi-select + create) */}
-        <div role="group" aria-labelledby="expense-tags-label">
-          <span
-            id="expense-tags-label"
-            className="text-xs font-medium text-[var(--text-secondary)]"
-          >
-            Etiquetas
-          </span>
-          {(() => {
-            const selectedOtros = selectedTags.filter((t) => t.group_name === "otros");
-            return selectedOtros.length > 0 ? (
-              <div className="flex flex-wrap gap-1 mb-1.5">
-                {selectedOtros.map((tag) => (
-                  <span
-                    key={tag.id}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium text-white"
-                    style={{ backgroundColor: tag.color }}
-                  >
-                    {tag.name}
-                    <button
-                      type="button"
-                      onClick={() => toggleTag(tag.id)}
-                      className="ml-0.5 hover:opacity-70"
-                    >
-                      ✕
-                    </button>
-                  </span>
-                ))}
-              </div>
-            ) : null;
-          })()}
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              value={newTagName}
-              onChange={(e) => setNewTagName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  if (filteredNewTag) handleCreateInlineTag();
-                }
-              }}
-              placeholder="Buscar o crear etiqueta..."
-              aria-label="Buscar o crear etiqueta"
-              className="flex-1 px-3 py-1.5 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
-            />
-          </div>
-          {(() => {
-            const otrosAvailable = availableTags.filter((t) => t.group_name === "otros");
-            return otrosAvailable.length > 0 || filteredNewTag ? (
-              <div className="mt-1.5">
-                <div className="flex flex-wrap gap-1">
-                  {otrosAvailable.map((tag) => (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      onClick={() => toggleTag(tag.id)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: tag.color }}
-                      />
-                      {tag.name}
-                    </button>
-                  ))}
-                  {filteredNewTag && (
-                    <button
-                      type="button"
-                      onClick={handleCreateInlineTag}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed border-[var(--color-primary)] text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition"
-                    >
-                      + Crear "{newTagName.trim()}"
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : null;
-          })()}
-        </div>
-
         {/* Advanced toggle */}
         <button
           type="button"
@@ -963,6 +928,89 @@ export function ExpenseModal({
           <span>{showAdvanced ? "▾" : "▸"}</span>
           Más opciones
         </button>
+
+        {/* Etiquetas (multi-select + create) */}
+        {showAdvanced && (
+          <div role="group" aria-labelledby="expense-tags-label">
+            <span
+              id="expense-tags-label"
+              className="text-xs font-medium text-[var(--text-secondary)]"
+            >
+              Etiquetas
+            </span>
+            {(() => {
+              const selectedOtros = selectedTags.filter((t) => t.group_name === "otros");
+              return selectedOtros.length > 0 ? (
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {selectedOtros.map((tag) => (
+                    <span
+                      key={tag.id}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium text-white"
+                      style={{ backgroundColor: tag.color }}
+                    >
+                      {tag.name}
+                      <button
+                        type="button"
+                        onClick={() => toggleTag(tag.id)}
+                        className="ml-0.5 hover:opacity-70"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null;
+            })()}
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={newTagName}
+                onChange={(e) => setNewTagName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (filteredNewTag) handleCreateInlineTag();
+                  }
+                }}
+                placeholder="Buscar o crear etiqueta..."
+                aria-label="Buscar o crear etiqueta"
+                className="flex-1 px-3 py-1.5 rounded-md border border-[var(--border-color)] text-sm text-[var(--text-primary)] bg-[var(--color-base-container)] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+              />
+            </div>
+            {(() => {
+              const otrosAvailable = availableTags.filter((t) => t.group_name === "otros");
+              return otrosAvailable.length > 0 || filteredNewTag ? (
+                <div className="mt-1.5">
+                  <div className="flex flex-wrap gap-1">
+                    {otrosAvailable.map((tag) => (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        onClick={() => toggleTag(tag.id)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--color-base-alt)] transition"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: tag.color }}
+                        />
+                        {tag.name}
+                      </button>
+                    ))}
+                    {filteredNewTag && (
+                      <button
+                        type="button"
+                        onClick={handleCreateInlineTag}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-dashed border-[var(--color-primary)] text-[var(--color-primary-strong)] hover:bg-[var(--color-primary)]/10 transition"
+                      >
+                        + Crear "{newTagName.trim()}"
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : null;
+            })()}
+          </div>
+        )}
 
         {/* Advanced section: Cuotas + Notas */}
         {showAdvanced && (
@@ -1088,10 +1136,14 @@ export function ExpenseModal({
         />
         <ConfirmDialog
           isOpen={confirmDiscard}
-          title="¿Descartar los gastos sin guardar?"
-          message={`Quedan ${pendingDrafts} ${pendingDrafts === 1 ? "gasto" : "gastos"} sin guardar del comprobante.`}
+          title={isQueueActive ? "¿Descartar los gastos sin guardar?" : "¿Descartar este gasto?"}
+          message={
+            isQueueActive
+              ? `Quedan ${pendingDrafts} ${pendingDrafts === 1 ? "gasto" : "gastos"} sin guardar del comprobante.`
+              : "Vas a perder los datos que ingresaste."
+          }
           confirmLabel="Descartar"
-          cancelLabel="Seguir revisando"
+          cancelLabel={isQueueActive ? "Seguir revisando" : "Seguir editando"}
           onConfirm={onClose}
           onCancel={() => setConfirmDiscard(false)}
           variant="danger"

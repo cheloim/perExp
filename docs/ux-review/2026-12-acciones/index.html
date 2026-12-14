@@ -1,0 +1,2036 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oikonomia · Revisión UX de acciones · Diciembre 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* ─────────────────────────────────────────────────────────────
+   Review shell — editorial audit on warm paper
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --paper:#f1ede6;
+  --paper-deep:#e7e1d7;
+  --ink:#191a1e;
+  --ink-soft:#3c3b40;
+  --muted:#6c6860;
+  --line:#d7d0c5;
+  --line-strong:#bdb4a7;
+  --blue:#1c71d8;
+  --blue-strong:#1a5fb4;
+  --blue-soft:#e7f0fb;
+  --red:#b31722;
+  --red-soft:#f8e6e7;
+  --green:#1b6e43;
+  --green-soft:#e5f3ea;
+  --amber:#8a5300;
+  --amber-soft:#f8eed9;
+  --white:#fffefa;
+  --sans:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --radius:16px;
+  --shadow:0 24px 60px rgba(38,33,25,.16),0 2px 0 rgba(38,33,25,.04);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:28px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+body{
+  margin:0;
+  background:
+    radial-gradient(circle at 12% 0%,rgba(28,113,216,.07),transparent 30rem),
+    radial-gradient(circle at 92% 8%,rgba(193,97,203,.05),transparent 26rem),
+    var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:16px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(25,26,30,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(25,26,30,.028) 1px,transparent 1px);
+  background-size:40px 40px;
+  mask-image:linear-gradient(to bottom,rgba(0,0,0,.6),transparent 80%);
+}
+a{color:var(--blue-strong);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--blue)}
+button{font:inherit;color:inherit}
+svg{display:block}
+::selection{background:#bcd7f8;color:#0d2b4e}
+
+.shell{position:relative;z-index:1;display:grid;grid-template-columns:220px minmax(0,1fr);gap:56px;max-width:1320px;margin:0 auto;padding:38px 36px 120px}
+.toc{position:sticky;top:32px;align-self:start;font-size:12px}
+.toc-brand{display:flex;align-items:center;gap:10px;margin-bottom:26px}
+.toc-mark{width:34px;height:34px;border-radius:10px;background:var(--blue-strong);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;letter-spacing:-.03em;box-shadow:0 4px 10px rgba(25,26,30,.18)}
+.toc-brand b{display:block;font-size:13px;letter-spacing:-.01em;line-height:1.1}
+.toc-brand span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);margin-top:3px}
+.toc-label{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 10px}
+.toc-nav{display:flex;flex-direction:column;gap:1px;border-left:1px solid var(--line);padding-left:0}
+.toc-nav a{display:flex;align-items:center;gap:8px;padding:6px 10px;margin-left:-1px;border-left:2px solid transparent;color:var(--ink-soft);text-decoration:none;font-size:12px;line-height:1.3;transition:color .15s,border-color .15s,background .15s}
+.toc-nav a:hover{color:var(--blue-strong);background:rgba(255,255,255,.45)}
+.toc-nav a.active{color:var(--blue-strong);border-left-color:var(--blue);font-weight:600;background:rgba(255,255,255,.55)}
+.toc-nav .num{font-variant-numeric:tabular-nums;font-size:10px;color:var(--muted);min-width:18px}
+.toc-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted);line-height:1.5}
+.toc-footer b{color:var(--ink-soft)}
+.progress{height:3px;background:var(--line);border-radius:99px;margin-top:16px;overflow:hidden}
+.progress span{display:block;height:100%;width:0;background:var(--blue);border-radius:99px;transition:width .2s}
+
+main{min-width:0}
+.hero{padding:18px 0 44px;border-bottom:1px solid var(--line-strong)}
+.eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:10px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:var(--muted);margin-bottom:22px}
+.eyebrow .pill{display:inline-flex;align-items:center;gap:6px;background:var(--white);border:1px solid var(--line);border-radius:99px;padding:4px 9px;letter-spacing:.08em;color:var(--ink-soft)}
+.eyebrow .live{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(27,110,67,.12)}
+h1{font-size:clamp(42px,5.2vw,68px);line-height:.98;letter-spacing:-.045em;font-weight:700;margin:0 0 24px;max-width:870px}
+h1 em{font-style:normal;position:relative;white-space:nowrap}
+h1 em::after{content:"";position:absolute;left:-2px;right:-2px;bottom:.07em;height:.22em;background:#b9d5f7;z-index:-1;transform:rotate(-.6deg);border-radius:2px}
+.hero-sub{font-size:18px;line-height:1.5;color:var(--ink-soft);max-width:730px;margin:0}
+.hero-sub b{font-weight:600;color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:38px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat{padding:16px 18px 15px 0;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat strong{display:block;font-size:31px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.stat strong small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0}
+.stat span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-top:7px;font-weight:600}
+.stat .good{color:var(--green)}.stat .warn{color:var(--amber)}
+
+.section{margin-top:74px;scroll-margin-top:24px}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:26px}
+.section-kicker{font-size:9.5px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:var(--blue-strong);margin-bottom:8px}
+h2{font-size:34px;line-height:1.05;letter-spacing:-.035em;margin:0;font-weight:700}
+.section-head p{max-width:420px;margin:0;font-size:13.5px;color:var(--muted)}
+.lede{font-size:17px;line-height:1.55;color:var(--ink-soft);max-width:790px;margin:0}
+.lede b{color:var(--ink);font-weight:600}
+
+/* diagnosis */
+.diagnosis{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:26px}
+.diag-main{background:var(--ink);color:#f6f2ea;border-radius:var(--radius);padding:30px 32px;position:relative;overflow:hidden}
+.diag-main::after{content:"";position:absolute;width:260px;height:260px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:-110px;top:-120px}
+.diag-main .label{font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#b9b3a8;margin-bottom:14px}
+.diag-main p{font-size:21px;line-height:1.35;letter-spacing:-.015em;margin:0;max-width:520px}
+.diag-main p b{color:#fff;font-weight:600}
+.diag-main .sig{margin-top:24px;display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:#c9c3b8}
+.diag-main .sig span{display:inline-flex;align-items:center;gap:6px}
+.diag-main .sig i{width:5px;height:5px;border-radius:50%;background:#7fb3ef;display:inline-block}
+.diag-side{display:grid;grid-template-rows:1fr 1fr;gap:18px}
+.works{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
+.works h3{font-size:11px;text-transform:uppercase;letter-spacing:.12em;margin:0 0 12px;color:var(--muted)}
+.works ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+.works li{display:flex;gap:9px;font-size:12.5px;line-height:1.4;color:var(--ink-soft)}
+.works li b{font-weight:600;color:var(--ink)}
+.works .ic{flex:0 0 auto;color:var(--green);margin-top:2px}
+
+/* action map */
+.action-map{margin-top:38px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--white)}
+.action-map .am-head,.action-map .am-row{display:grid;grid-template-columns:1.1fr 1.05fr 1.1fr 1.2fr;gap:14px;padding:13px 18px;align-items:center}
+.action-map .am-head{background:var(--paper-deep);font-size:10.5px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:#4a4741;border-bottom:1px solid var(--line)}
+.action-map .am-row{border-bottom:1px solid var(--line);font-size:12.5px;line-height:1.35}
+.action-map .am-row:last-child{border-bottom:0}
+.action-map .job{font-weight:600;color:var(--ink)}
+.action-map .before{color:var(--red);display:flex;gap:7px;align-items:flex-start}
+.action-map .after{color:var(--green);display:flex;gap:7px;align-items:flex-start}
+.action-map .metric{font-variant-numeric:tabular-nums;color:var(--muted);font-size:11px}
+.action-map .arrow{color:var(--line-strong);margin:0 4px}
+
+/* findings */
+.finding{margin-top:92px;padding-top:34px;border-top:1px solid var(--line-strong);scroll-margin-top:20px}
+.f-head{display:grid;grid-template-columns:86px minmax(0,1fr);gap:24px;align-items:start;margin-bottom:22px}
+.f-num{font-size:13px;font-weight:700;letter-spacing:.12em;color:var(--blue-strong);padding-top:5px;font-variant-numeric:tabular-nums}
+.f-num span{display:block;font-size:10px;letter-spacing:.12em;color:var(--muted);margin-top:4px;font-weight:600}
+.sev{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 9px;font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;vertical-align:middle;margin-left:8px}
+.sev.p1{background:var(--red-soft);color:var(--red)}
+.sev.p2{background:var(--amber-soft);color:var(--amber)}
+.f-head h3{font-size:clamp(26px,3.2vw,38px);line-height:1.06;letter-spacing:-.035em;margin:0 0 12px;font-weight:700;max-width:830px}
+.f-head .lede{font-size:15.5px;max-width:820px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.fact{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.62);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:11px;color:var(--ink-soft)}
+.fact b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.fact .dot{width:5px;height:5px;border-radius:50%;background:var(--red)}
+
+.compare{margin-top:30px;background:#e9e4db;border:1px solid #d3cabd;border-radius:20px;padding:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px 2px}
+.tab{border:1px solid transparent;background:rgba(255,255,255,.55);border-radius:9px;padding:8px 13px;font-size:11.5px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:7px}
+.tab:hover{background:#fff;color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 3px 10px rgba(25,26,30,.16)}
+.tab .tag{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.07);color:inherit;opacity:.7}
+.tab[aria-selected="true"] .tag{background:rgba(255,255,255,.16);opacity:.9}
+.panel{display:none}
+.panel.active{display:block;animation:panel-in .22s ease both}
+@keyframes panel-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.panel-note{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 2px 12px;font-size:11.5px;color:var(--muted)}
+.panel-note b{color:var(--ink);font-weight:600}
+.panel-note .stamp{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;white-space:nowrap;padding:4px 7px;border-radius:5px;background:rgba(255,255,255,.7);border:1px solid var(--line);color:var(--ink-soft)}
+.stage{background:var(--paper);border:1px solid #d4cbbd;border-radius:14px;padding:18px;overflow:hidden;position:relative}
+.stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(25,26,30,.1) 1px,transparent 1px);background-size:18px 18px;opacity:.35;pointer-events:none}
+.stage-inner{position:relative;z-index:1}
+
+/* before shots */
+.shot-shell{background:#fff;border:1px solid #c9c0b3;border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.shot-bar{height:30px;background:#f3efe8;border-bottom:1px solid #d8d1c5;display:flex;align-items:center;padding:0 11px;gap:5px;position:relative}
+.shot-bar .dot{width:7px;height:7px;border-radius:50%;background:#d5cec2}
+.shot-bar .dot:nth-child(1){background:#e69089}.shot-bar .dot:nth-child(2){background:#e7c77b}.shot-bar .dot:nth-child(3){background:#9bca9e}
+.shot-url{position:absolute;left:50%;transform:translateX(-50%);font-size:9px;color:#8a8479;background:#fff;border:1px solid #e1dad0;border-radius:5px;padding:2px 18px;white-space:nowrap}
+.shot-wrap{position:relative;line-height:0}
+.shot-wrap img{width:100%;height:auto;display:block}
+.ring{position:absolute;border:2px dashed #c51d29;border-radius:7px;box-shadow:0 0 0 4px rgba(197,29,41,.12);pointer-events:none}
+.ring::after{content:attr(data-n);position:absolute;top:-10px;left:-10px;width:18px;height:18px;background:#c51d29;color:#fff;border-radius:50%;font:700 10px/18px var(--sans);text-align:center;line-height:18px;letter-spacing:0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:11px;color:var(--ink-soft);line-height:1.4}
+.legend span{display:inline-flex;gap:7px;align-items:flex-start;max-width:100%}
+.legend i{flex:0 0 auto;width:17px;height:17px;border-radius:50%;background:#c51d29;color:#fff;font:700 9px/17px var(--sans);text-align:center;font-style:normal}
+.legend b{font-weight:600}
+.shot-secondary{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* verdict and matrix */
+.verdict{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:22px}
+.readout{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px}
+.readout .label{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+.readout h4{font-size:17px;line-height:1.25;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+.readout p{margin:0;font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+.readout ul{margin:10px 0 0;padding:0 0 0 16px;font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+.readout li{margin:4px 0}
+.recommend{background:var(--blue-soft);border:1px solid #c3d9f2;border-radius:var(--radius);padding:22px 24px;position:relative;overflow:hidden}
+.recommend::after{content:"✓";position:absolute;right:18px;top:12px;font-size:58px;line-height:1;color:rgba(28,113,216,.12);font-weight:800}
+.recommend .label{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--blue-strong);margin-bottom:9px}
+.recommend h4{font-size:17px;line-height:1.25;margin:0 0 8px;font-weight:700}
+.recommend p{margin:0;font-size:12.5px;color:#23456d;line-height:1.5}
+.matrix{width:100%;border-collapse:collapse;margin-top:16px;background:var(--white);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:11.5px}
+.matrix th,.matrix td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.matrix th{background:var(--paper-deep);font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:#4a4741;font-weight:700}
+.matrix tr:last-child td{border-bottom:0}
+.matrix td:first-child{font-weight:600;color:var(--ink)}
+.matrix .yes{color:var(--green);font-weight:700}
+.matrix .no{color:var(--red);font-weight:600}
+.matrix .mid{color:var(--amber);font-weight:600}
+.matrix .rec{background:var(--blue-soft)}
+.score{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums;font-weight:700}
+.score i{width:6px;height:6px;border-radius:50%;display:inline-block;background:currentColor}
+.score.s5{color:var(--green)}.score.s4{color:#2c7a4b}.score.s3{color:var(--amber)}.score.s2{color:#b45a1f}.score.s1{color:var(--red)}
+
+/* quick wins */
+.quick-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:24px}
+.quick{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;position:relative}
+.quick .qtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.quick h3{font-size:15px;line-height:1.25;margin:0;font-weight:700;letter-spacing:-.01em}
+.quick .qtag{font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:3px 6px;border-radius:4px;background:var(--red-soft);color:var(--red);white-space:nowrap}
+.quick p{margin:0;font-size:12.5px;color:var(--ink-soft);line-height:1.5}
+.quick .fix{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--ink-soft)}
+.quick .fix b{color:var(--ink)}
+.quick .mini{display:flex;align-items:center;gap:8px;margin-top:12px;background:#f7f4ef;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:11px;color:var(--ink-soft)}
+.quick .mini .x{color:var(--red);font-weight:700;margin-left:auto}
+
+/* roadmap */
+.roadmap{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
+.phase{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
+.phase .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.phase .ph b{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--blue-strong)}
+.phase .ph span{font-size:11px;color:var(--muted)}
+.phase h3{font-size:16px;margin:0 0 8px;line-height:1.2;letter-spacing:-.01em}
+.phase ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--ink-soft);line-height:1.4}
+.phase li{display:flex;gap:7px}
+.phase li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--blue);margin-top:6px;flex:0 0 auto}
+.phase.final{background:var(--ink);color:#f4f0e8;border-color:var(--ink)}
+.phase.final .ph b{color:#9cc6f5}.phase.final .ph span{color:#b8b1a5}
+.phase.final h3{color:#fff}.phase.final li{color:#d8d2c7}.phase.final li::before{background:#7fb3ef}
+
+/* method / footer */
+.method{margin-top:72px;border-top:1px solid var(--line-strong);padding-top:32px;display:grid;grid-template-columns:1.1fr .9fr;gap:34px}
+.method h2{font-size:26px;margin-bottom:12px}
+.method p{font-size:13px;color:var(--ink-soft);line-height:1.55;margin:0 0 10px}
+.method .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.method .mcard{background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.method .mcard b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:7px}
+.method .mcard span{font-size:12px;color:var(--ink-soft);line-height:1.45;display:block}
+.footer{margin-top:56px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;font-size:11px;color:var(--muted)}
+.footer b{color:var(--ink-soft)}
+
+/* ─────────────────────────────────────────────────────────────
+   Mock device frames + app UI
+   ───────────────────────────────────────────────────────────── */
+.ic{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.ic.fill{fill:currentColor;stroke:none}
+
+.browser{background:#fff;border:1px solid #bfb6a8;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);position:relative}
+.browser-bar{height:32px;background:#f2eee7;border-bottom:1px solid #d2cabd;display:flex;align-items:center;padding:0 12px;gap:6px;position:relative}
+.b-dot{width:8px;height:8px;border-radius:50%;background:#d2cabd}
+.b-dot:nth-child(1){background:#e69089}.b-dot:nth-child(2){background:#e7c77b}.b-dot:nth-child(3){background:#9bca9e}
+.b-url{position:absolute;left:50%;transform:translateX(-50%);font-size:9px;color:#8a8479;background:#fff;border:1px solid #e0d8cd;border-radius:5px;padding:2px 26px;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.b-url .lock{width:7px;height:7px;border:1px solid #9a9489;border-radius:1px;position:relative}
+.b-url .lock::before{content:"";position:absolute;width:5px;height:4px;border:1px solid #9a9489;border-bottom:0;border-radius:3px 3px 0 0;left:0;top:-4px}
+
+.m-app{background:#f6f5f4;color:#1c1b1f;display:flex;height:620px;font-size:12px;font-family:var(--sans);line-height:1.35;overflow:hidden;position:relative}
+.m-side{width:190px;flex:0 0 190px;background:#fff;border-right:1px solid rgba(0,0,0,.1);display:flex;flex-direction:column;padding:12px 9px 10px;overflow:hidden}
+.m-brand{display:flex;align-items:center;gap:8px;padding:2px 7px 13px;border-bottom:1px solid rgba(0,0,0,.07);margin-bottom:9px}
+.m-logo{width:27px;height:27px;border-radius:8px;background:#1a5fb4;color:#fff;display:grid;place-items:center;font-weight:800;font-size:11px;flex:0 0 auto}
+.m-brand b{font-size:11px;line-height:1.05;letter-spacing:-.01em;display:block}
+.m-brand span{font-size:8px;color:#77767b;display:block}
+.m-sec{font-size:7.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:#8a8781;padding:8px 8px 3px}
+.m-nav{display:flex;flex-direction:column;gap:1px}
+.m-nav a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;color:#5e5c64;text-decoration:none;font-size:10.5px;font-weight:500;line-height:1.2}
+.m-nav a .ic{width:13px;height:13px;color:#77767b}
+.m-nav a.on{background:rgba(28,113,216,.1);color:#1a5fb4;font-weight:600}
+.m-nav a.on .ic{color:#1a5fb4}
+.m-nav a .badge{margin-left:auto;background:#1c71d8;color:#fff;border-radius:99px;font-size:7px;padding:1px 4px;font-weight:700}
+.m-user{margin-top:auto;border-top:1px solid rgba(0,0,0,.07);padding-top:8px;display:flex;align-items:center;gap:7px}
+.m-avatar{width:24px;height:24px;border-radius:50%;background:#e7f0fb;color:#1a5fb4;display:grid;place-items:center;font-size:8px;font-weight:700}
+.m-user b{display:block;font-size:9.5px;line-height:1.1}.m-user span{display:block;font-size:8px;color:#77767b}
+.m-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.m-top{height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 17px;border-bottom:1px solid rgba(0,0,0,.07);background:#f6f5f4}
+.m-top .crumb{font-size:9px;color:#77767b;display:flex;align-items:center;gap:5px}
+.m-top .crumb b{color:#3d3846;font-weight:600}
+.m-top .right{display:flex;align-items:center;gap:4px}
+.m-iconbtn{width:27px;height:27px;border-radius:50%;border:0;background:transparent;color:#5e5c64;display:grid;place-items:center}
+.m-iconbtn:hover{background:#e9e6e0}
+.m-content{padding:14px 17px 18px;overflow:hidden;flex:1;position:relative}
+.m-pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.m-h1{font-size:21px;line-height:1.05;letter-spacing:-.03em;font-weight:700;margin:0}
+.m-sub{font-size:9.5px;color:#5e5c64;margin-top:3px}
+.m-hact{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.m-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(0,0,0,.13);background:#fff;color:#1c1b1f;border-radius:7px;padding:5px 9px;font-size:9.5px;font-weight:600;line-height:1.1;white-space:nowrap;box-shadow:0 1px 1px rgba(0,0,0,.04)}
+.m-btn .ic{width:11px;height:11px}
+.m-btn.pri{background:#1c71d8;border-color:#1c71d8;color:#fff}
+.m-btn.ghost{background:transparent;border-color:transparent;color:#5e5c64}
+.m-btn.soft{background:#ece9e3;border-color:transparent;color:#3d3846}
+.m-btn.danger{color:#b31722;background:transparent;border-color:transparent}
+.m-btn.sm{padding:3px 7px;font-size:8.5px;border-radius:6px}
+.m-btn.icon{width:27px;height:27px;padding:0;border-radius:7px}
+.m-btn.wide{width:100%}
+.m-card{background:#fff;border:1px solid rgba(0,0,0,.1);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.035)}
+.m-chip{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:2px 5px;font-size:8.5px;font-weight:500;line-height:1.25;white-space:nowrap}
+.m-chip .d{width:5px;height:5px;border-radius:50%;flex:0 0 auto}
+.m-chip.bordered{border:1px solid rgba(0,0,0,.12);background:#fff}
+.m-search{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:9px;padding:7px 9px;color:#77767b;font-size:9.5px;flex:1}
+.m-search .ic{width:12px;height:12px}
+.m-toolbar{display:flex;gap:6px;margin-bottom:9px}
+.m-toolbar .m-search{min-width:0}
+.m-toolbar .m-btn{height:31px}
+.m-table{overflow:hidden}
+.m-thead,.m-trow{display:grid;grid-template-columns:18px 52px minmax(0,1fr) 80px 84px 64px 28px;gap:5px;align-items:center;padding:7px 9px}
+.m-thead{font-size:7.5px;text-transform:uppercase;letter-spacing:.08em;color:#77767b;font-weight:600;background:#fff;border-bottom:1px solid rgba(0,0,0,.08)}
+.m-trow{border-top:1px solid rgba(0,0,0,.065);position:relative;background:#fff;font-size:9.5px}
+.m-trow:first-of-type{border-top:0}
+.m-trow .date{color:#77767b;font-size:8.5px}
+.m-trow .desc{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.m-trow .desc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-trow .amt{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.m-cat-ico{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}
+.m-cat-ico .ic{width:10px;height:10px}
+.m-table-simple .m-thead,.m-table-simple .m-trow{grid-template-columns:18px minmax(0,1fr) 94px 74px 30px}
+.m-table-simple .m-thead > :nth-child(2),.m-table-simple .m-trow > :nth-child(2),.m-table-simple .m-thead > :nth-child(5),.m-table-simple .m-trow > :nth-child(5){display:none}
+.m-dateband{background:#e9e6e0;color:#5e5c64;font-size:8px;font-weight:600;padding:3px 11px;letter-spacing:.02em}
+.m-check{width:11px;height:11px;border:1px solid #b9b4ab;border-radius:2px;background:#fff;display:inline-block}
+.m-kebab{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;border:1px solid transparent;background:transparent;color:#5e5c64;position:relative}
+.m-kebab:hover,.m-kebab.open{background:#e9e6e0;border-color:rgba(0,0,0,.08)}
+.m-kebab .ic{width:13px;height:13px}
+.m-menu{position:absolute;right:0;top:calc(100% + 4px);width:172px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:9px;box-shadow:0 16px 38px rgba(0,0,0,.2);padding:4px;z-index:20}
+.m-menu .mi{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:5px;font-size:9.5px;color:#1c1b1f;white-space:nowrap}
+.m-menu .mi:hover{background:#f0ede7}
+.m-menu .mi .ic{width:11px;height:11px;color:#6c6860}
+.m-menu .mi.danger{color:#b31722}.m-menu .mi.danger .ic{color:#b31722}
+.m-menu .sep{height:1px;background:rgba(0,0,0,.08);margin:3px 4px}
+.m-menu .mh{font-size:7px;text-transform:uppercase;letter-spacing:.09em;color:#8a8781;padding:4px 7px 2px;font-weight:700}
+
+.m-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.42);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:30;padding:14px}
+.m-modal{width:520px;max-width:100%;max-height:100%;background:#fff;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column}
+.m-modal.sm{width:430px}
+.m-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:13px 16px 11px;border-bottom:1px solid rgba(0,0,0,.08)}
+.m-modal-head h3{font-size:14px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em}
+.m-modal-head p{font-size:8.5px;color:#77767b;margin:3px 0 0}
+.m-x{width:24px;height:24px;border:0;background:transparent;border-radius:6px;color:#77767b;display:grid;place-items:center;flex:0 0 auto}
+.m-x:hover{background:#f0ede7}
+.m-x .ic{width:12px;height:12px}
+.m-modal-body{padding:12px 16px;overflow:auto;display:flex;flex-direction:column;gap:9px}
+.m-modal-foot{display:flex;justify-content:flex-end;gap:6px;padding:9px 16px;border-top:1px solid rgba(0,0,0,.08);background:#fbfaf8}
+.m-field label{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:#6c6860;margin-bottom:3px}
+.m-field .hint{font-size:7.5px;color:#8a8781;margin-top:3px}
+.m-input,.m-select{width:100%;border:1px solid rgba(0,0,0,.15);background:#fff;border-radius:6px;padding:6px 8px;font:inherit;font-size:9.5px;color:#1c1b1f;outline:none}
+.m-input:focus,.m-select:focus{border-color:#1c71d8;box-shadow:0 0 0 3px rgba(28,113,216,.16)}
+.m-input.big{font-size:23px;font-weight:700;letter-spacing:-.03em;padding:7px 10px;font-variant-numeric:tabular-nums}
+.m-input.err{border-color:#b31722;box-shadow:0 0 0 3px rgba(179,23,34,.1)}
+.m-grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.m-grid3{display:grid;grid-template-columns:1.6fr .9fr;gap:7px}
+.m-rowline{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.m-seg{display:inline-flex;align-items:center;background:#ece9e3;border-radius:7px;padding:2px;gap:2px}
+.m-seg button{border:0;background:transparent;border-radius:5px;padding:4px 8px;font-size:8.5px;font-weight:600;color:#6c6860;display:inline-flex;align-items:center;gap:4px}
+.m-seg button.on{background:#fff;color:#1c1b1f;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.m-seg .ic{width:10px;height:10px}
+.m-suggest{display:flex;gap:4px;flex-wrap:wrap}
+.m-suggest span{font-size:8px;border:1px solid rgba(0,0,0,.11);border-radius:99px;padding:2px 6px;color:#5e5c64;background:#faf9f6}
+.m-helper{font-size:8px;color:#6c6860;display:flex;align-items:center;gap:4px}
+.m-helper.warn{color:#8a5300}
+.m-toast{position:absolute;right:14px;bottom:14px;background:#1d1e22;color:#fff;border-radius:9px;padding:9px 11px;display:flex;align-items:center;gap:9px;box-shadow:0 14px 34px rgba(0,0,0,.28);font-size:9.5px;z-index:35;max-width:330px}
+.m-toast .ok{width:18px;height:18px;border-radius:50%;background:#2ec27e;display:grid;place-items:center;flex:0 0 auto}
+.m-toast .ok .ic{width:10px;height:10px;color:#0b3a24}
+.m-toast b{display:block;font-size:9.5px;line-height:1.15}
+.m-toast span{display:block;font-size:8px;color:#c9c4bb}
+.m-toast .acts{display:flex;gap:4px;margin-left:auto}
+.m-toast .acts button{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:5px;padding:3px 6px;font-size:8px;font-weight:600;white-space:nowrap}
+
+.m-detail{width:470px}
+.m-detail .amount{background:#e9e6e0;border-radius:8px;padding:10px;text-align:center;font-size:21px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.m-dl{display:grid;grid-template-columns:82px 1fr;gap:7px 10px;font-size:9.5px}
+.m-dl dt{font-size:7.5px;letter-spacing:.07em;text-transform:uppercase;color:#8a8781;font-weight:600;padding-top:2px}
+.m-dl dd{margin:0;color:#1c1b1f;font-weight:500}
+.m-detail .foot-actions{display:flex;align-items:center;gap:6px;width:100%}
+.m-detail .foot-actions .m-btn.danger{margin-right:auto;padding-left:0}
+
+.m-budget-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:11px}
+.m-summary{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid rgba(0,0,0,.1);border-radius:9px;overflow:hidden;background:#fff;margin-bottom:11px}
+.m-summary div{padding:8px 10px;border-right:1px solid rgba(0,0,0,.08)}
+.m-summary div:last-child{border-right:0}
+.m-summary span{display:block;font-size:7px;text-transform:uppercase;letter-spacing:.08em;color:#77767b;font-weight:600}
+.m-summary b{display:block;font-size:12px;font-weight:700;letter-spacing:-.01em;margin-top:2px;font-variant-numeric:tabular-nums}
+.m-note{display:flex;align-items:center;gap:8px;background:#f8eed9;border:1px solid #e5c98f;border-radius:8px;padding:7px 9px;font-size:8.5px;color:#6b4300;margin-bottom:9px}
+.m-note .ic{width:12px;height:12px}
+.m-note .m-btn{margin-left:auto}
+.m-group{border:1px solid rgba(0,0,0,.1);border-radius:9px;background:#fff;overflow:hidden;margin-bottom:8px}
+.m-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.07)}
+.m-group-head b{font-size:10px}
+.m-group-head .right{display:flex;align-items:center;gap:7px;font-size:8px;color:#5e5c64}
+.m-brow{display:grid;grid-template-columns:1fr 78px 64px 58px;gap:6px;align-items:center;padding:6px 10px;border-top:1px solid rgba(0,0,0,.055);font-size:8.5px}
+.m-brow:first-of-type{border-top:0}
+.m-brow .name{display:flex;align-items:center;gap:6px;min-width:0;font-weight:500}
+.m-brow .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-brow .bar{height:4px;border-radius:99px;background:#e9e6e0;overflow:hidden}
+.m-brow .bar i{display:block;height:100%;border-radius:99px;background:#1c71d8}
+.m-brow .money{text-align:right;font-variant-numeric:tabular-nums;color:#3d3846;white-space:nowrap}
+.m-brow .edit{border:0;background:transparent;color:#1a5fb4;font-size:8px;font-weight:600;padding:2px 4px;border-radius:4px;text-align:right}
+.m-brow .edit:hover{background:#e7f0fb}
+.m-brow.editing{background:#f7fbff;grid-template-columns:1fr 82px 58px;padding-top:5px;padding-bottom:5px}
+.m-brow.editing .m-input{padding:3px 6px;font-size:9px}
+.m-brow.editing .acts{display:flex;gap:3px;justify-content:flex-end}
+.m-brow.editing .mini{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.12);background:#fff;display:grid;place-items:center;padding:0}
+.m-brow.editing .mini.pri{background:#1c71d8;border-color:#1c71d8;color:#fff}
+.m-brow.editing .mini .ic{width:9px;height:9px}
+.m-totalline{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-top:1px solid rgba(0,0,0,.07);font-size:8.5px;color:#5e5c64;background:#fbfaf8}
+
+.m-phone{width:300px;flex:0 0 300px;margin:0 auto;background:#1d1e22;border-radius:34px;padding:5px;box-shadow:0 30px 70px rgba(24,20,14,.28);position:relative}
+.m-phone-screen{background:#f6f5f4;border-radius:29px;overflow:hidden;height:600px;position:relative;display:flex;flex-direction:column}
+.m-status{height:20px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:7.5px;font-weight:600;color:#3d3846;background:#f6f5f4;flex:0 0 auto}
+.m-status .dots{display:flex;gap:3px;align-items:center}
+.m-status .batt{width:13px;height:6px;border:1px solid #3d3846;border-radius:1px;position:relative}
+.m-status .batt::after{content:"";position:absolute;inset:1px;right:3px;background:#3d3846;border-radius:.5px}
+.m-mtop{height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid rgba(0,0,0,.07);flex:0 0 auto;background:#f6f5f4}
+.m-mtop .brand{display:flex;align-items:center;gap:6px;font-size:9px;font-weight:600}
+.m-mtop .logo{width:20px;height:20px;border-radius:6px;background:#1a5fb4;color:#fff;display:grid;place-items:center;font-size:7.5px;font-weight:800}
+.m-mtop .icons{display:flex;gap:2px}
+.m-mtop .mi{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#5e5c64}
+.m-mtop .mi .ic{width:13px;height:13px}
+.m-mcontent{padding:11px 12px 56px;overflow:hidden;flex:1}
+.m-mbelly{padding-bottom:60px}
+.m-mnav{position:absolute;left:0;right:0;bottom:0;height:47px;background:#fff;border-top:1px solid rgba(0,0,0,.1);display:flex;align-items:stretch;justify-content:space-around;z-index:12}
+.m-mnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:7px;font-weight:600;color:#77767b;text-decoration:none;min-width:0}
+.m-mnav a.on{color:#1a5fb4}
+.m-mnav a .ic{width:14px;height:14px}
+.m-mnav a .lbl{font-size:6.5px;line-height:1;white-space:nowrap}
+.m-fab{position:absolute;right:12px;bottom:58px;width:34px;height:34px;border-radius:50%;background:#1c71d8;color:#fff;display:grid;place-items:center;box-shadow:0 6px 16px rgba(25,26,30,.22);z-index:13}
+.m-fab .ic{width:15px;height:15px}
+.m-msheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -16px 40px rgba(0,0,0,.2);padding:9px 12px 12px;z-index:20;max-height:70%;overflow:auto}
+.m-msheet .handle{width:30px;height:3px;border-radius:99px;background:#d7d2ca;margin:0 auto 10px}
+.m-msheet h3{font-size:12px;margin:0 0 2px;font-weight:700}
+.m-msheet p{font-size:8px;color:#77767b;margin:0 0 8px}
+.m-mgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.m-mitem{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:7px;font-size:9px;font-weight:500;color:#3d3846;background:#faf9f6;border:1px solid rgba(0,0,0,.055)}
+.m-mitem .ic{width:12px;height:12px;color:#1a5fb4}
+.m-mitem small{display:block;font-size:7px;color:#8a8781;font-weight:400}
+
+.m-mrow{display:flex;align-items:flex-start;gap:7px;padding:7px 0;border-top:1px solid rgba(0,0,0,.06);font-size:9px}
+.m-mrow:first-of-type{border-top:0}
+.m-mrow .m-cat-ico{width:21px;height:21px}
+.m-mrow .body{min-width:0;flex:1}
+.m-mrow .body .t{font-weight:600;font-size:9.5px;line-height:1.2}
+.m-mrow .body .meta{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.m-mrow .amt{font-weight:700;font-variant-numeric:tabular-nums;font-size:9.5px;white-space:nowrap}
+.m-mrow .m-kebab{width:22px;height:22px}
+.m-mday{font-size:7.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#8a8781;padding:7px 0 3px;border-bottom:1px solid rgba(0,0,0,.06);margin-bottom:1px}
+.m-mcompact{display:flex;gap:5px;align-items:center;margin-bottom:8px}
+.m-mcompact .month{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(0,0,0,.11);background:#fff;border-radius:7px;padding:5px 8px;font-size:8.5px;font-weight:600;white-space:nowrap}
+.m-mcompact .m-iconbtn{width:28px;height:28px;border:1px solid rgba(0,0,0,.1);background:#fff;border-radius:7px}
+.m-mcompact .m-iconbtn .ic{width:12px;height:12px}
+.m-msearch{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:8px;padding:6px 8px;font-size:8.5px;color:#8a8781;margin-bottom:7px}
+.m-msearch .ic{width:11px;height:11px}
+.m-mline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:#fff;border:1px solid rgba(0,0,0,.09);border-radius:7px;margin-bottom:7px;font-size:8.5px}
+.m-mline b{font-weight:700;color:#1c1b1f}
+.m-mline .link{font-size:8px;font-weight:600;color:#1a5fb4;display:inline-flex;align-items:center;gap:3px}
+.m-mline .sugg{display:flex;align-items:center;gap:5px;color:#5e5c64}
+.m-mseg{display:flex;background:#e9e6e0;border-radius:7px;padding:2px;margin-bottom:8px}
+.m-mseg button{flex:1;border:0;background:transparent;border-radius:5px;padding:4px 6px;font-size:8px;font-weight:600;color:#6c6860;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.m-mseg button.on{background:#fff;color:#1c1b1f;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.m-mseg .ic{width:10px;height:10px}
+
+/* pairing layout */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.pair.equal{grid-template-columns:1fr 1fr}
+.stack{display:flex;flex-direction:column;gap:12px}
+.caption{font-size:10px;color:#6c6860;margin:9px 2px 0;line-height:1.4}
+.caption b{color:#3c3b40;font-weight:600}
+.callout-note{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:10px;color:#3c3b40;margin-top:8px}
+.callout-note .d{width:6px;height:6px;border-radius:50%;background:#1c71d8}
+
+/* mobile responsive review */
+@media (max-width:1100px){
+  .shell{grid-template-columns:1fr;gap:0;padding:26px 22px 90px}
+  .toc{position:static;margin-bottom:32px}
+  .toc-nav{flex-direction:row;flex-wrap:wrap;border-left:0;gap:4px}
+  .toc-nav a{border-left:0;border:1px solid var(--line);border-radius:6px;margin:0;background:rgba(255,255,255,.45)}
+  .toc-nav a.active{border-color:var(--blue);background:var(--blue-soft)}
+  .toc-footer,.progress{display:none}
+  .diagnosis,.verdict,.method{grid-template-columns:1fr}
+  .quick-grid,.roadmap{grid-template-columns:1fr 1fr}
+  .pair{grid-template-columns:1fr}
+  .pair .m-phone{margin-top:6px}
+  .hero-stats{grid-template-columns:1fr 1fr}
+  .stat:nth-child(2){border-right:0}
+  .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+}
+@media (max-width:760px){
+  .shell{padding:20px 15px 70px}
+  .hero{padding-top:8px}
+  h1{font-size:40px}
+  .hero-sub{font-size:16px}
+  .hero-stats{grid-template-columns:1fr 1fr}
+  .stat strong{font-size:25px}
+  .f-head{grid-template-columns:1fr;gap:8px}
+  .f-num{display:flex;gap:8px;align-items:center;padding:0}
+  .f-num span{margin:0}
+  .f-head h3{font-size:27px}
+  .section-head{display:block}
+  .section-head p{margin-top:8px}
+  .action-map .am-head{display:none}
+  .action-map .am-row{grid-template-columns:1fr;gap:5px;padding:13px 14px}
+  .action-map .am-row .metric{display:none}
+  .compare{padding:10px;border-radius:14px}
+  .stage{padding:10px}
+  .tabs{gap:4px}
+  .tab{padding:6px 9px;font-size:10px}
+  .verdict{grid-template-columns:1fr}
+  .quick-grid,.roadmap{grid-template-columns:1fr}
+  .shot-secondary{grid-template-columns:1fr}
+  .pair.equal{grid-template-columns:1fr}
+  .matrix{display:block;overflow-x:auto;font-size:10.5px;max-width:100%}
+  .matrix th,.matrix td{padding:7px 8px;min-width:96px}
+  .matrix th:first-child,.matrix td:first-child{min-width:120px}
+  .m-app{height:520px}
+  .m-side{width:150px;flex-basis:150px}
+  .m-thead,.m-trow{grid-template-columns:18px 54px minmax(100px,1fr) 78px 78px 34px}
+  .m-thead span:nth-child(5),.m-trow > :nth-child(5){display:none}
+  .m-summary{grid-template-columns:1fr 1fr}
+  .m-summary div:nth-child(2){border-right:0}
+  .m-summary div:nth-child(-n+2){border-bottom:1px solid rgba(0,0,0,.08)}
+  .m-brow{grid-template-columns:1fr 64px 52px}
+  .m-brow .bar{display:none}
+  .diag-main p{font-size:18px}
+  .method .cols{grid-template-columns:1fr}
+  .footer{display:block}
+  .footer span{display:block;margin-top:6px}
+}
+.phone-shot{width:300px;margin:0 auto;border:5px solid #1d1e22;border-radius:36px;overflow:hidden;background:#1d1e22;box-shadow:0 30px 70px rgba(24,20,14,.28);line-height:0}
+.phone-shot img{width:100%;height:auto;display:block}
+.m-mitem small{display:block;font-size:7px;color:#8a8781;font-weight:400;line-height:1.3;margin-top:1px}
+.m-mitem{line-height:1.2}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3v18l2-1 2 1 2-1 2 1 2-1 2 1V3l-2 1-2-1-2 1-2-1-2 1L5 3Z"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2Z"/><path d="M16 14h2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9"/><path d="M15 6h6v6"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="m3 9 9-6 9 6"/><path d="M4 9h16v11H4z"/><path d="M8 13v4M12 13v4M16 13v4M2 20h20"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20 13 13 20a2 2 0 0 1-3 0L3 13V4h9l8 8a2 2 0 0 1 0 1Z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v6h5M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v4h16v-4"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h6z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevdown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m4 20 4.5-1L20 7.5 16.5 4 5 15.5 4 20Z"/><path d="m13.5 7 3.5 3.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15a5 5 0 0 1 5 5v1"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5M12 18h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></symbol>
+    <symbol id="i-duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell">
+  <aside class="toc" aria-label="Índice de la revisión">
+    <div class="toc-brand">
+      <div class="toc-mark">O</div>
+      <div><b>Oikonomia</b><span>UX review</span></div>
+    </div>
+    <p class="toc-label">Contenido</p>
+    <nav class="toc-nav">
+      <a href="#diagnostico" class="active"><span class="num">00</span> Diagnóstico</a>
+      <a href="#hallazgo-1"><span class="num">01</span> Acciones de fila</a>
+      <a href="#hallazgo-2"><span class="num">02</span> Alta de gasto</a>
+      <a href="#hallazgo-3"><span class="num">03</span> Presupuesto</a>
+      <a href="#hallazgo-4"><span class="num">04</span> Navegación</a>
+      <a href="#hallazgo-5"><span class="num">05</span> Gastos mobile</a>
+      <a href="#quick-wins"><span class="num">06</span> Quick wins</a>
+      <a href="#comparativa"><span class="num">07</span> Comparativa</a>
+      <a href="#plan"><span class="num">08</span> Plan</a>
+      <a href="#metodo"><span class="num">09</span> Método</a>
+    </nav>
+    <div class="toc-footer">
+      <b>Diciembre 2026</b><br>
+      17 capturas reales · DOM medido · axe · detector estático.<br>
+      Sin rediseño visual.
+    </div>
+    <div class="progress" aria-hidden="true"><span id="read-progress"></span></div>
+  </aside>
+
+  <main>
+    <header class="hero">
+      <div class="eyebrow">
+        <span class="pill"><i class="live"></i> Auditoría UX</span>
+        <span>Dashboard · Gastos · Presupuesto · Navegación</span>
+        <span>11 dic 2026</span>
+      </div>
+      <h1>La interfaz ya está prolija. Ahora tiene que ser <em>rápida</em>.</h1>
+      <p class="hero-sub">La revisión no pide otro rebump visual. Pide <b>menos pasos, acciones visibles y una sola cosa importante por pantalla</b>. Sobre 17 capturas reales de la app, medimos dónde se esconde la fricción y armamos cinco comparativas antes/después con dos alternativas cada una.</p>
+
+      <div class="hero-stats">
+        <div class="stat"><strong>25<small>/40</small></strong><span>Salud UX · aceptable</span></div>
+        <div class="stat"><strong>5</strong><span>Hallazgos · 4 son P1</span></div>
+        <div class="stat"><strong>5</strong><span>Decisiones con alternativas</span></div>
+        <div class="stat"><strong class="good">0</strong><span>Rediseños necesarios</span></div>
+      </div>
+    </header>
+
+    <section class="section" id="diagnostico">
+      <div class="section-head">
+        <div>
+          <h2>La estética ya ganó. La fricción está en las acciones.</h2>
+        </div>
+        <p>La app es consistente, legible y accesible en lo esencial. Lo que todavía no está resuelto es la economía de gestos: varias acciones centrales están escondidas, duplicadas o debajo del fold.</p>
+      </div>
+
+      <div class="diagnosis">
+        <div class="diag-main">
+          <div class="label">La tesis en una línea</div>
+          <p>El problema no es <b>cómo se ve</b> Oikonomia. Es que <b>editar, borrar, presupuestar y cargar un gasto</b> todavía piden descubrir el lugar donde vive la acción.</p>
+          <div class="sig">
+            <span><i></i> 21 px: iconos de fila</span>
+            <span><i></i> 7 controles en el alta</span>
+            <span><i></i> 13 destinos en desktop</span>
+            <span><i></i> 0 filas visibles en el fold mobile</span>
+          </div>
+        </div>
+        <div class="diag-side">
+          <div class="works">
+            <h3>Lo que hay que preservar</h3>
+            <ul>
+              <li><svg class="ic"><use href="#i-check"/></svg><span><b>Quick edit + acciones masivas.</b> El popover con búsqueda y la barra flotante que no bloquea la lista son el mejor patrón de la app.</span></li>
+              <li><svg class="ic"><use href="#i-check"/></svg><span><b>Captura de comprobante.</b> Confianza del OCR, cola de borradores y guardias de descarte: el diferenciador más fuerte.</span></li>
+              <li><svg class="ic"><use href="#i-check"/></svg><span><b>Primitivas de accesibilidad.</b> Foco atrapado, fondo <i>inert</i>, tablas <i>sr-only</i> y estados con icono + texto, no solo color.</span></li>
+            </ul>
+          </div>
+          <div class="works">
+            <h3>El costo de no tocarlo</h3>
+            <ul>
+              <li><svg class="ic"><use href="#i-alert"/></svg><span><b>Touch.</b> Eliminar un gasto o editar un presupuesto no tiene una acción visible: queda un tap a ciegas o un recorrido alternativo.</span></li>
+              <li><svg class="ic"><use href="#i-alert"/></svg><span><b>Primer uso.</b> El alta abre con el escaneo primero, el monto en cero y Guardar apagado sin explicar por qué.</span></li>
+              <li><svg class="ic"><use href="#i-alert"/></svg><span><b>Mobile.</b> La lista de gastos —el trabajo principal— empieza después de tres botones y cuatro tarjetas.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-map" role="table" aria-label="Mapa de acciones y fricción">
+        <div class="am-head" role="row">
+          <span role="columnheader">Trabajo</span><span role="columnheader">Hoy</span><span role="columnheader">Costo</span><span role="columnheader">Propuesta</span>
+        </div>
+        <div class="am-row" role="row">
+          <span class="job" role="cell">Editar / eliminar un gasto</span>
+          <span class="before" role="cell"><svg class="ic"><use href="#i-alert"/></svg>Hover invisible</span>
+          <span class="metric" role="cell">21×21 px · 0 acción en detalle</span>
+          <span class="after" role="cell"><svg class="ic"><use href="#i-check"/></svg>Menú ⋯ visible + Eliminar en detalle</span>
+        </div>
+        <div class="am-row" role="row">
+          <span class="job" role="cell">Cargar un gasto manual</span>
+          <span class="before" role="cell"><svg class="ic"><use href="#i-alert"/></svg>7 controles, sin foco</span>
+          <span class="metric" role="cell">4–6 clics + tecleo · sin feedback</span>
+          <span class="after" role="cell"><svg class="ic"><use href="#i-check"/></svg>4 campos, monto primero, toast</span>
+        </div>
+        <div class="am-row" role="row">
+          <span class="job" role="cell">Asignar / editar presupuesto</span>
+          <span class="before" role="cell"><svg class="ic"><use href="#i-alert"/></svg>CTA “Nuevo evento”</span>
+          <span class="metric" role="cell">Lápiz 28 px en hover · 3 pasos mobile</span>
+          <span class="after" role="cell"><svg class="ic"><use href="#i-check"/></svg>CTA “Asignar” + edición inline</span>
+        </div>
+        <div class="am-row" role="row">
+          <span class="job" role="cell">Encontrar una función</span>
+          <span class="before" role="cell"><svg class="ic"><use href="#i-alert"/></svg>13 destinos, nombres vecinos</span>
+          <span class="metric" role="cell">Importar y Guía no existen en mobile</span>
+          <span class="after" role="cell"><svg class="ic"><use href="#i-check"/></svg>Renombrar + completar “Más”</span>
+        </div>
+        <div class="am-row" role="row">
+          <span class="job" role="cell">Ver gastos en el teléfono</span>
+          <span class="before" role="cell"><svg class="ic"><use href="#i-alert"/></svg>3 bloques full-width</span>
+          <span class="metric" role="cell">0 filas en el primer viewport</span>
+          <span class="after" role="cell"><svg class="ic"><use href="#i-check"/></svg>Lista primero, resumen colapsado</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════
+         HALLAZGO 01 — Acciones de fila
+         ═══════════════════════════════════════════════════════ -->
+    <article class="finding" id="hallazgo-1">
+      <div class="f-head">
+        <div class="f-num">01<span>P1 · touch</span></div>
+        <div>
+          <h3>Editar y eliminar un gasto depende de un hover invisible.<span class="sev p1">P1</span></h3>
+          <p class="lede">Los dos iconos de la fila miden <b>21×21 px</b> y viven en <b>opacity: 0</b> hasta que el mouse entra. En touch siguen invisibles; el detalle no ofrece eliminar. La única alternativa visible es seleccionar la fila con un checkbox de 16 px y usar la barra masiva.</p>
+          <div class="facts">
+            <span class="fact"><i class="dot"></i><b>21×21</b> px editar / eliminar</span>
+            <span class="fact"><i class="dot"></i><b>opacity 0</b> hasta hover</span>
+            <span class="fact"><i class="dot"></i><b>0</b> “Eliminar” en el detalle</span>
+            <span class="fact"><i class="dot"></i><b>44</b> px es el target mínimo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="compare" data-compare="f1">
+        <div class="tabs" role="tablist" aria-label="Comparativa de acciones de fila">
+          <button class="tab" role="tab" aria-selected="true" data-panel="f1-before">Antes <span class="tag">real</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f1-a">Alternativa A <span class="tag">menú</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f1-b">Alternativa B <span class="tag">detalle</span></button>
+        </div>
+
+        <!-- ANTES -->
+        <div class="panel active" id="f1-before" role="tabpanel">
+          <div class="panel-note"><span><b>La fila real.</b> Los iconos existen, pero no se ven hasta que el puntero entra. En mobile quedan en <code>opacity: 0</code> incluso después de tocar.</span><span class="stamp">Captura real · 1440×900</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="shot-shell">
+              <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="shot-url">platform.oikonomia.ar/gastos</span></div>
+              <div class="shot-wrap">
+                <img src="assets/03-gastos-desktop.webp" alt="Pantalla real de Gastos con acciones de fila ocultas">
+                <div class="ring" data-n="1" style="left:65.15%;top:60.1%;width:3.7%;height:3.4%"></div>
+                <div class="ring" data-n="2" style="left:89.4%;top:6.4%;width:8.7%;height:4.7%"></div>
+                <div class="ring" data-n="3" style="left:95.2%;top:91.4%;width:3.6%;height:5.8%"></div>
+              </div>
+            </div>
+            <div class="legend">
+              <span><i>1</i><b>Editar / eliminar:</b> 21×21 px, invisibles sin hover.</span>
+              <span><i>2</i><b>“Nuevo gasto” en el header.</b></span>
+              <span><i>3</i><b>El mismo “Nuevo gasto” otra vez</b> en el FAB: dos entradas y ningún menú de fila.</span>
+            </div>
+            <div class="shot-secondary">
+              <div class="shot-shell">
+                <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="shot-url">detalle del gasto</span></div>
+                <div class="shot-wrap"><img src="assets/04-gasto-detalle-desktop.webp" alt="Detalle de gasto sin acción de eliminar"></div>
+              </div>
+              <div class="readout" style="align-self:stretch">
+                <div class="label">La prueba de fuego</div>
+                <h4>El detalle tiene Cerrar y Editar. No tiene Eliminar.</h4>
+                <p>Quien ya está mirando el gasto —el lugar más seguro para una acción destructiva— tiene que volver a la tabla, encontrar la fila y adivinar el hover. En mobile, ese hover no existe.</p>
+              </div>
+            </div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA A -->
+        <div class="panel" id="f1-a" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa A · Menú ⋯ siempre visible.</b> Un único punto de entrada por fila, con target de 44 px, que funciona con mouse, teclado y touch.</span><span class="stamp">Mock · desktop + mobile</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="pair">
+              <div class="browser">
+                <div class="browser-bar"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span><span class="b-url"><span class="lock"></span>platform.oikonomia.ar/gastos</span></div>
+                <div class="m-app" aria-hidden="true" inert>
+                  <aside class="m-side">
+                    <div class="m-brand"><div class="m-logo">O</div><div><b>Oikonomia</b><span>Ana Doe</span></div></div>
+                    <div class="m-sec">Principal</div>
+                    <nav class="m-nav">
+                      <a href="#"><svg class="ic"><use href="#i-home"/></svg>Dashboard</a>
+                      <a href="#" class="on"><svg class="ic"><use href="#i-receipt"/></svg>Gastos</a>
+                      <a href="#"><svg class="ic"><use href="#i-chart"/></svg>Categorías</a>
+                      <a href="#"><svg class="ic"><use href="#i-wallet"/></svg>Presupuesto</a>
+                      <a href="#"><svg class="ic"><use href="#i-calendar"/></svg>Programados</a>
+                    </nav>
+                    <div class="m-sec">Herramientas</div>
+                    <nav class="m-nav">
+                      <a href="#"><svg class="ic"><use href="#i-trend"/></svg>Inversiones</a>
+                      <a href="#"><svg class="ic"><use href="#i-bank"/></svg>Créditos</a>
+                      <a href="#"><svg class="ic"><use href="#i-tag"/></svg>Clasificación</a>
+                    </nav>
+                    <div class="m-user"><div class="m-avatar">AD</div><div><b>Ana Doe</b><span>Mi cuenta</span></div></div>
+                  </aside>
+                  <div class="m-main">
+                    <div class="m-top">
+                      <div class="crumb"><b>Gastos</b><span>· Diciembre 2026</span></div>
+                      <div class="right"><button class="m-iconbtn"><svg class="ic"><use href="#i-bell"/></svg></button><button class="m-iconbtn"><svg class="ic"><use href="#i-sun"/></svg></button><div class="m-avatar" style="width:24px;height:24px">AD</div></div>
+                    </div>
+                    <div class="m-content">
+                      <div class="m-pagehead">
+                        <div><h1 class="m-h1">Gastos</h1><div class="m-sub">Diciembre 2026 · 16 movimientos</div></div>
+                        <div class="m-hact"><button class="m-btn"><svg class="ic"><use href="#i-upload"/></svg>Exportar</button><button class="m-btn pri"><svg class="ic"><use href="#i-plus"/></svg>Nuevo gasto</button></div>
+                      </div>
+                      <div class="m-toolbar">
+                        <div class="m-search"><svg class="ic"><use href="#i-search"/></svg>Buscar por descripción, nota o categoría…</div>
+                        <button class="m-btn"><svg class="ic"><use href="#i-filter"/></svg>Filtros</button>
+                        <button class="m-btn"><svg class="ic"><use href="#i-book"/></svg>Vistas</button>
+                      </div>
+                      <div class="m-card m-table m-table-simple">
+                        <div class="m-thead"><span></span><span>Fecha</span><span>Descripción</span><span>Categoría</span><span>Cuenta</span><span style="text-align:right">Monto</span><span></span></div>
+                        <div class="m-dateband">10 · diciembre 2026</div>
+                        <div class="m-trow">
+                          <span class="m-check"></span><span class="date">10-12-26</span>
+                          <div class="desc"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><span>Supermercado Coto</span></div>
+                          <span><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span></span>
+                          <span><span class="m-chip" style="background:#1c71d81f"><span class="d" style="background:#1c71d8"></span>Visa Nación</span></span>
+                          <span class="amt">$ 48.350,00</span>
+                          <div style="position:relative">
+                            <button class="m-kebab open" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button>
+                            <div class="m-menu" style="right:0">
+                              <div class="mh">Supermercado Coto</div>
+                              <div class="mi"><svg class="ic"><use href="#i-file"/></svg>Ver detalle</div>
+                              <div class="mi"><svg class="ic"><use href="#i-pencil"/></svg>Editar gasto</div>
+                              <div class="mi"><svg class="ic"><use href="#i-tag"/></svg>Cambiar categoría</div>
+                              <div class="mi"><svg class="ic"><use href="#i-card"/></svg>Cambiar cuenta</div>
+                              <div class="sep"></div>
+                              <div class="mi danger"><svg class="ic"><use href="#i-trash"/></svg>Eliminar gasto</div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="m-trow">
+                          <span class="m-check"></span><span class="date">10-12-26</span>
+                          <div class="desc"><span class="m-cat-ico" style="background:#c061cb1f"><svg class="ic" style="color:#8e44ad"><use href="#i-receipt"/></svg></span><span>Café Martínez</span></div>
+                          <span><span class="m-chip" style="background:#c061cb1f"><span class="d" style="background:#c061cb"></span>Restaurantes</span></span>
+                          <span><span class="m-chip" style="background:#e01b241f"><span class="d" style="background:#e01b24"></span>Mastercard</span></span>
+                          <span class="amt">$ 6.800,00</span>
+                          <button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button>
+                        </div>
+                        <div class="m-dateband">09 · diciembre 2026</div>
+                        <div class="m-trow">
+                          <span class="m-check"></span><span class="date">09-12-26</span>
+                          <div class="desc"><span class="m-cat-ico" style="background:#33d17a1f"><svg class="ic" style="color:#1b6e43"><use href="#i-trend"/></svg></span><span>SUBE</span></div>
+                          <span><span class="m-chip" style="background:#33d17a1f"><span class="d" style="background:#33d17a"></span>Transporte</span></span>
+                          <span><span class="m-chip" style="background:#26a2691f"><span class="d" style="background:#26a269"></span>Efectivo</span></span>
+                          <span class="amt">$ 3.500,00</span>
+                          <button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button>
+                        </div>
+                        <div class="m-dateband">08 · diciembre 2026</div>
+                        <div class="m-trow">
+                          <span class="m-check"></span><span class="date">08-12-26</span>
+                          <div class="desc"><span class="m-cat-ico" style="background:#e01b241f"><svg class="ic" style="color:#a51d2b"><use href="#i-receipt"/></svg></span><span>Farmacia Central</span></div>
+                          <span><span class="m-chip" style="background:#e01b241f"><span class="d" style="background:#e01b24"></span>Salud</span></span>
+                          <span><span class="m-chip" style="background:#1c71d81f"><span class="d" style="background:#1c71d8"></span>Visa Nación</span></span>
+                          <span class="amt">$ 12.400,00</span>
+                          <button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button>
+                        </div>
+                      </div>
+                      <div class="callout-note"><span class="d"></span>El menú es la garantía; el lápiz y el tacho pueden seguir como atajo al hover.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="m-phone" aria-hidden="true" inert>
+                <div class="m-phone-screen">
+                  <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                  <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                  <div class="m-mcontent">
+                    <div class="m-pagehead" style="margin-bottom:7px"><div><h1 class="m-h1" style="font-size:20px">Gastos</h1><div class="m-sub">Diciembre 2026</div></div><button class="m-btn icon"><svg class="ic"><use href="#i-search"/></svg></button></div>
+                    <div class="m-msearch"><svg class="ic"><use href="#i-search"/></svg>Buscar por descripción…</div>
+                    <div class="m-mline"><span class="sugg"><svg class="ic" style="width:11px;height:11px;color:#1a5fb4"><use href="#i-spark"/></svg><b>1</b> sugerencia de categoría</span><span class="link">Revisar <svg class="ic" style="width:9px;height:9px"><use href="#i-chevron"/></svg></span></div>
+                    <div class="m-mday">10 · diciembre</div>
+                    <div class="m-mrow">
+                      <span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span>
+                      <div class="body"><div class="t">Supermercado Coto</div><div class="meta"><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span><span class="m-chip" style="background:#1c71d81f"><span class="d" style="background:#1c71d8"></span>Visa Nación</span></div></div>
+                      <div class="amt">$48.350</div>
+                      <button class="m-kebab open" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button>
+                    </div>
+                    <div class="m-mrow">
+                      <span class="m-cat-ico" style="background:#c061cb1f"><svg class="ic" style="color:#8e44ad"><use href="#i-receipt"/></svg></span>
+                      <div class="body"><div class="t">Café Martínez</div><div class="meta"><span class="m-chip" style="background:#c061cb1f"><span class="d" style="background:#c061cb"></span>Restaurantes</span></div></div>
+                      <div class="amt">$6.800</div>
+                      <button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button>
+                    </div>
+                    <div class="m-mrow">
+                      <span class="m-cat-ico" style="background:#33d17a1f"><svg class="ic" style="color:#1b6e43"><use href="#i-trend"/></svg></span>
+                      <div class="body"><div class="t">SUBE</div><div class="meta"><span class="m-chip" style="background:#33d17a1f"><span class="d" style="background:#33d17a"></span>Transporte</span></div></div>
+                      <div class="amt">$3.500</div>
+                      <button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button>
+                    </div>
+                  </div>
+                  <div class="m-msheet">
+                    <div class="handle"></div>
+                    <h3>Supermercado Coto</h3>
+                    <p>$ 48.350 · 10 de diciembre</p>
+                    <div class="m-mgrid">
+                      <div class="m-mitem"><svg class="ic"><use href="#i-file"/></svg><span>Ver detalle<small>Abrir el gasto</small></span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-pencil"/></svg><span>Editar<small>Monto, fecha, notas</small></span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-tag"/></svg><span>Categoría<small>Supermercado</small></span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-card"/></svg><span>Cuenta<small>Visa Nación</small></span></div>
+                    </div>
+                    <div class="m-mitem" style="margin-top:4px;color:#b31722;background:#f8e6e7;border-color:#efc4c7"><svg class="ic" style="color:#b31722"><use href="#i-trash"/></svg><span>Eliminar gasto</span></div>
+                  </div>
+                  <div class="m-fab"><svg class="ic"><use href="#i-plus"/></svg></div>
+                  <div class="m-mnav"><a href="#" class="on"><svg class="ic"><use href="#i-home"/></svg><span class="lbl">Dashboard</span></a><a href="#"><svg class="ic"><use href="#i-receipt"/></svg><span class="lbl">Gastos</span></a><a href="#"><svg class="ic"><use href="#i-chart"/></svg><span class="lbl">Categorías</span></a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg><span class="lbl">Presupuesto</span></a><a href="#"><svg class="ic"><use href="#i-more"/></svg><span class="lbl">Más</span></a></div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>Por qué funciona:</b> el menú no compite con la fila, el target real es 44×44 y “Eliminar” queda a dos pasos tanto en desktop como en mobile. No hace falta aprender un gesto nuevo.</div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA B -->
+        <div class="panel" id="f1-b" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa B · El detalle como centro de acciones.</b> La fila se vuelve un acceso y el detalle concentra todo: Editar, Duplicar y Eliminar. Menos controles en la tabla.</span><span class="stamp">Mock · detalle accionable</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="browser">
+              <div class="browser-bar"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span><span class="b-url"><span class="lock"></span>platform.oikonomia.ar/gastos</span></div>
+              <div class="m-app" aria-hidden="true" inert>
+                <aside class="m-side">
+                  <div class="m-brand"><div class="m-logo">O</div><div><b>Oikonomia</b><span>Ana Doe</span></div></div>
+                  <div class="m-sec">Principal</div>
+                  <nav class="m-nav">
+                    <a href="#"><svg class="ic"><use href="#i-home"/></svg>Dashboard</a>
+                    <a href="#" class="on"><svg class="ic"><use href="#i-receipt"/></svg>Gastos</a>
+                    <a href="#"><svg class="ic"><use href="#i-chart"/></svg>Categorías</a>
+                    <a href="#"><svg class="ic"><use href="#i-wallet"/></svg>Presupuesto</a>
+                    <a href="#"><svg class="ic"><use href="#i-calendar"/></svg>Programados</a>
+                  </nav>
+                  <div class="m-sec">Herramientas</div>
+                  <nav class="m-nav">
+                    <a href="#"><svg class="ic"><use href="#i-trend"/></svg>Inversiones</a>
+                    <a href="#"><svg class="ic"><use href="#i-bank"/></svg>Créditos</a>
+                    <a href="#"><svg class="ic"><use href="#i-tag"/></svg>Clasificación</a>
+                  </nav>
+                  <div class="m-user"><div class="m-avatar">AD</div><div><b>Ana Doe</b><span>Mi cuenta</span></div></div>
+                </aside>
+                <div class="m-main">
+                  <div class="m-top"><div class="crumb"><b>Gastos</b><span>· Diciembre 2026</span></div><div class="right"><button class="m-iconbtn"><svg class="ic"><use href="#i-bell"/></svg></button><button class="m-iconbtn"><svg class="ic"><use href="#i-sun"/></svg></button><div class="m-avatar" style="width:24px;height:24px">AD</div></div></div>
+                  <div class="m-content">
+                    <div class="m-pagehead"><div><h1 class="m-h1">Gastos</h1><div class="m-sub">Diciembre 2026 · 16 movimientos</div></div><div class="m-hact"><button class="m-btn"><svg class="ic"><use href="#i-upload"/></svg>Exportar</button><button class="m-btn pri"><svg class="ic"><use href="#i-plus"/></svg>Nuevo gasto</button></div></div>
+                    <div class="m-toolbar"><div class="m-search"><svg class="ic"><use href="#i-search"/></svg>Buscar por descripción, nota o categoría…</div><button class="m-btn"><svg class="ic"><use href="#i-filter"/></svg>Filtros</button></div>
+                    <div class="m-card m-table m-table-simple">
+                      <div class="m-thead"><span></span><span>Fecha</span><span>Descripción</span><span>Categoría</span><span>Cuenta</span><span style="text-align:right">Monto</span><span></span></div>
+                      <div class="m-dateband">10 · diciembre 2026</div>
+                      <div class="m-trow"><span class="m-check"></span><span class="date">10-12-26</span><div class="desc"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><span>Supermercado Coto</span></div><span><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span></span><span><span class="m-chip" style="background:#1c71d81f"><span class="d" style="background:#1c71d8"></span>Visa Nación</span></span><span class="amt">$ 48.350,00</span><span style="color:#8a8781;display:grid;place-items:center"><svg class="ic" style="width:11px;height:11px"><use href="#i-chevron"/></svg></span></div>
+                      <div class="m-trow"><span class="m-check"></span><span class="date">10-12-26</span><div class="desc"><span class="m-cat-ico" style="background:#c061cb1f"><svg class="ic" style="color:#8e44ad"><use href="#i-receipt"/></svg></span><span>Café Martínez</span></div><span><span class="m-chip" style="background:#c061cb1f"><span class="d" style="background:#c061cb"></span>Restaurantes</span></span><span><span class="m-chip" style="background:#e01b241f"><span class="d" style="background:#e01b24"></span>Mastercard</span></span><span class="amt">$ 6.800,00</span><span style="color:#8a8781;display:grid;place-items:center"><svg class="ic" style="width:11px;height:11px"><use href="#i-chevron"/></svg></span></div>
+                      <div class="m-dateband">09 · diciembre 2026</div>
+                      <div class="m-trow"><span class="m-check"></span><span class="date">09-12-26</span><div class="desc"><span class="m-cat-ico" style="background:#33d17a1f"><svg class="ic" style="color:#1b6e43"><use href="#i-trend"/></svg></span><span>SUBE</span></div><span><span class="m-chip" style="background:#33d17a1f"><span class="d" style="background:#33d17a"></span>Transporte</span></span><span><span class="m-chip" style="background:#26a2691f"><span class="d" style="background:#26a269"></span>Efectivo</span></span><span class="amt">$ 3.500,00</span><span style="color:#8a8781;display:grid;place-items:center"><svg class="ic" style="width:11px;height:11px"><use href="#i-chevron"/></svg></span></div>
+                    </div>
+                    <div class="callout-note"><span class="d"></span>La fila deja de esconder acciones: muestra un chevron y abre el detalle.</div>
+                  </div>
+                </div>
+                <div class="m-backdrop">
+                  <div class="m-modal m-detail">
+                    <div class="m-modal-head">
+                      <div><h3>Supermercado Coto</h3><p>10 de diciembre de 2026 · Gasto</p></div>
+                      <div style="display:flex;gap:2px"><button class="m-x" aria-label="Duplicar"><svg class="ic"><use href="#i-duplicate"/></svg></button><button class="m-x" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button></div>
+                    </div>
+                    <div class="m-modal-body">
+                      <div class="amount">$ 48.350,00</div>
+                      <dl class="m-dl">
+                        <dt>Fecha</dt><dd>10-12-2026</dd>
+                        <dt>Medio de pago</dt><dd>Visa · Banco Nación</dd>
+                        <dt>Categoría</dt><dd><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span></dd>
+                        <dt>Etiquetas</dt><dd><span class="m-chip bordered">Familia</span></dd>
+                        <dt>Notas</dt><dd style="color:#8a8781;font-style:italic">Sin notas</dd>
+                      </dl>
+                    </div>
+                    <div class="m-modal-foot">
+                      <div class="foot-actions">
+                        <button class="m-btn danger"><svg class="ic"><use href="#i-trash"/></svg>Eliminar</button>
+                        <span style="flex:1"></span>
+                        <button class="m-btn">Cerrar</button>
+                        <button class="m-btn pri"><svg class="ic"><use href="#i-pencil"/></svg>Editar</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>Por qué funciona:</b> elimina la duplicación de “Cuenta” y pone la acción destructiva donde el usuario ya tiene contexto. El costo: editar una fila ahora pide un clic más.</div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div class="readout">
+          <div class="label">Lectura</div>
+          <h4>La acción tiene que existir antes de que el usuario la busque.</h4>
+          <p>Hoy el hover es la única puerta visible a editar y borrar en la tabla. En touch no hay hover; en teclado el foco existe pero la fila se ve vacía hasta tabular. El detalle, que debería ser el refugio, no tiene “Eliminar”.</p>
+          <ul>
+            <li>La alternativa A resuelve descubribilidad, touch y teclado con un solo patrón.</li>
+            <li>La alternativa B resuelve el detalle, pero deja la tabla sin acción directa.</li>
+            <li>La mejor combinación es <b>A + Eliminar en el detalle</b>: menú para explorar, detalle para confirmar.</li>
+          </ul>
+        </div>
+        <div class="recommend">
+          <div class="label">Recomendación</div>
+          <h4>Menú ⋯ de 44 px en cada fila + “Eliminar” en el detalle.</h4>
+          <p>Mantené el lápiz y el tacho actuales como atajo de hover para power users, pero que no sean la única vía. En mobile, el mismo menú se abre como hoja inferior. Costo bajo: un componente de menú y dos handlers que ya existen.</p>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead><tr><th>Criterio</th><th>Alternativa A · Menú</th><th>Alternativa B · Detalle</th><th>Recomendado</th></tr></thead>
+        <tbody>
+          <tr><td>Descubribilidad</td><td><span class="score s5"><i></i>5/5</span> · siempre visible</td><td><span class="score s4"><i></i>4/5</span> · el chevron indica que hay algo</td><td class="rec">A</td></tr>
+          <tr><td>Pasos para eliminar</td><td>⋯ → Eliminar → confirmar (3)</td><td>Fila → Eliminar → confirmar (3)</td><td class="rec">Empate</td></tr>
+          <tr><td>Touch</td><td class="yes">Sí · hoja inferior</td><td class="yes">Sí · footer del detalle</td><td class="rec">Empate</td></tr>
+          <tr><td>Teclado</td><td class="yes">Sí · menú con roving focus</td><td class="yes">Sí · botones visibles</td><td class="rec">Empate</td></tr>
+          <tr><td>Impacto en la tabla</td><td class="mid">Medio · una columna más</td><td class="yes">Bajo · solo chevron</td><td class="rec">B</td></tr>
+          <tr><td>Esfuerzo</td><td class="yes">Bajo</td><td class="mid">Medio · rediseñar detalle</td><td class="rec">A</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <!-- ═══════════════════════════════════════════════════════
+         HALLAZGO 02 — Alta de gasto
+         ═══════════════════════════════════════════════════════ -->
+    <article class="finding" id="hallazgo-2">
+      <div class="f-head">
+        <div class="f-num">02<span>P1 · alta</span></div>
+        <div>
+          <h3>El alta manual pide siete controles antes de dejarte guardar.<span class="sev p1">P1</span></h3>
+          <p class="lede">El modal abre con el escaneo primero, el monto en <b>0</b>, sin foco y con Etiquetas siempre visible. “Guardar” está deshabilitado sin explicar qué falta. Escape descarta lo escrito. El flujo más frecuente —cargar un gasto— se siente como un formulario administrativo.</p>
+          <div class="facts">
+            <span class="fact"><i class="dot"></i><b>7</b> controles visibles</span>
+            <span class="fact"><i class="dot"></i><b>0</b> foco en el monto</span>
+            <span class="fact"><i class="dot"></i><b>0</b> feedback inline</span>
+            <span class="fact"><i class="dot"></i><b>2</b> modos mezclados</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="compare" data-compare="f2">
+        <div class="tabs" role="tablist" aria-label="Comparativa de alta de gasto">
+          <button class="tab" role="tab" aria-selected="true" data-panel="f2-before">Antes <span class="tag">real</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f2-a">Alternativa A <span class="tag">compacta</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f2-b">Alternativa B <span class="tag">2 pasos</span></button>
+        </div>
+
+        <!-- ANTES -->
+        <div class="panel active" id="f2-before" role="tabpanel">
+          <div class="panel-note"><span><b>El modal real.</b> El escaneo ocupa el primer bloque; después vienen fecha, monto, moneda, descripción, categoría, cuenta y etiquetas. “Más opciones” esconde notas y cuotas, no lo secundario.</span><span class="stamp">Captura real · desktop + mobile</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="pair">
+              <div class="stack">
+                <div class="shot-shell">
+                  <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="shot-url">platform.oikonomia.ar/gastos · Nuevo gasto</span></div>
+                  <div class="shot-wrap">
+                    <img src="assets/02-nuevo-gasto-desktop.webp" alt="Modal real de Nuevo gasto con siete controles">
+                    <div class="ring" data-n="1" style="left:36.4%;top:21.5%;width:28.7%;height:8.7%"></div>
+                    <div class="ring" data-n="2" style="left:36.4%;top:40.2%;width:18.6%;height:4.9%"></div>
+                    <div class="ring" data-n="3" style="left:36.4%;top:68.4%;width:28.7%;height:9.7%"></div>
+                    <div class="ring" data-n="4" style="left:50.2%;top:80.9%;width:15.1%;height:4.9%"></div>
+                  </div>
+                </div>
+                <div class="legend">
+                  <span><i>1</i><b>Escaneo primero:</b> el modo menos frecuente manda en el orden visual.</span>
+                  <span><i>2</i><b>Monto en 0 y sin foco:</b> el primer gesto no es escribir el importe.</span>
+                  <span><i>3</i><b>Etiquetas siempre visibles:</b> secundario con el mismo peso que lo obligatorio.</span>
+                  <span><i>4</i><b>Guardar apagado:</b> sin decir qué falta.</span>
+                </div>
+              </div>
+              <div class="m-phone" aria-hidden="true" inert style="width:290px;flex-basis:290px">
+                <div class="m-phone-screen" style="height:560px">
+                  <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                  <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                  <div style="flex:1;background:rgba(0,0,0,.35);position:relative">
+                    <div style="position:absolute;left:0;right:0;top:8px;bottom:0;background:#fff;border-radius:14px 14px 0 0;padding:11px 12px 56px;overflow:hidden">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:12px">Nuevo gasto</b><span style="color:#8a8781;font-size:14px">×</span></div>
+                      <div style="border:1px solid rgba(0,0,0,.11);border-radius:8px;padding:8px;margin-bottom:9px;background:#faf9f6">
+                        <div class="m-btn" style="font-size:8px"><svg class="ic"><use href="#i-scan"/></svg>Escanear comprobante</div>
+                        <div style="font-size:7.5px;color:#77767b;margin-top:4px">Ticket, transferencia o notificación del banco</div>
+                      </div>
+                      <div class="m-field"><label>Fecha *</label><div class="m-input" style="font-size:8.5px">12/11/2026 <span style="float:right;color:#8a8781">▣</span></div></div>
+                      <div class="m-grid3" style="margin-top:7px"><div class="m-field"><label>Monto *</label><div class="m-input" style="font-size:8.5px">0</div></div><div class="m-field"><label>Moneda</label><div class="m-input" style="font-size:8.5px">ARS ($)⌄</div></div></div>
+                      <div class="m-grid2" style="margin-top:7px"><div class="m-field"><label>Descripción *</label><div class="m-input" style="font-size:8.5px;color:#8a8781">Ej: Supermercado Coto</div></div><div class="m-field"><label>Categoría</label><div class="m-input" style="font-size:8.5px;color:#8a8781">Sin categoría ⌄</div></div></div>
+                      <div class="m-field" style="margin-top:7px"><label>Cuenta</label><div class="m-rowline"><span class="m-chip bordered" style="font-size:7.5px">● Visa Banco Nación</span><span class="m-chip bordered" style="font-size:7.5px">● Mastercard Santander</span></div></div>
+                      <div class="m-field" style="margin-top:7px"><label>Etiquetas</label><div class="m-input" style="font-size:8.5px;color:#8a8781">Buscar o crear etiqueta…</div><div class="m-rowline" style="margin-top:4px"><span class="m-chip bordered" style="font-size:7.5px">Trabajo</span><span class="m-chip bordered" style="font-size:7.5px">Familia</span></div></div>
+                      <div style="font-size:8px;color:#5e5c64;margin-top:7px">▸ Más opciones</div>
+                      <div style="position:absolute;left:0;right:0;bottom:0;padding:9px 12px;border-top:1px solid rgba(0,0,0,.08);background:#fbfaf8;display:flex;gap:6px"><div class="m-btn" style="flex:1;justify-content:center">Cancelar</div><div class="m-btn" style="flex:1;justify-content:center;background:#a8c8ef;border-color:#a8c8ef;color:#fff">Guardar</div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>El problema no es la cantidad de campos, es el orden y el peso.</b> Escanear, etiquetar y elegir moneda no son parte del camino mínimo; hoy compiten con monto y descripción.</div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA A -->
+        <div class="panel" id="f2-a" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa A · Alta compacta.</b> Primero el monto, después descripción, categoría y medio de pago. Fecha como chip “Hoy”; etiquetas, notas y cuotas dentro de “Más opciones”. Validación inline y toast al guardar.</span><span class="stamp">Mock · estado vacío + guardado</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="browser">
+              <div class="browser-bar"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span><span class="b-url"><span class="lock"></span>platform.oikonomia.ar/gastos</span></div>
+              <div class="m-app" aria-hidden="true" inert>
+                <aside class="m-side">
+                  <div class="m-brand"><div class="m-logo">O</div><div><b>Oikonomia</b><span>Ana Doe</span></div></div>
+                  <div class="m-sec">Principal</div>
+                  <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-home"/></svg>Dashboard</a><a href="#" class="on"><svg class="ic"><use href="#i-receipt"/></svg>Gastos</a><a href="#"><svg class="ic"><use href="#i-chart"/></svg>Categorías</a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg>Presupuesto</a><a href="#"><svg class="ic"><use href="#i-calendar"/></svg>Programados</a></nav>
+                  <div class="m-sec">Herramientas</div>
+                  <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-trend"/></svg>Inversiones</a><a href="#"><svg class="ic"><use href="#i-bank"/></svg>Créditos</a><a href="#"><svg class="ic"><use href="#i-tag"/></svg>Clasificación</a></nav>
+                  <div class="m-user"><div class="m-avatar">AD</div><div><b>Ana Doe</b><span>Mi cuenta</span></div></div>
+                </aside>
+                <div class="m-main">
+                  <div class="m-top"><div class="crumb"><b>Gastos</b><span>· Diciembre 2026</span></div><div class="right"><button class="m-iconbtn"><svg class="ic"><use href="#i-bell"/></svg></button><button class="m-iconbtn"><svg class="ic"><use href="#i-sun"/></svg></button><div class="m-avatar" style="width:24px;height:24px">AD</div></div></div>
+                  <div class="m-content">
+                    <div class="m-pagehead"><div><h1 class="m-h1">Gastos</h1><div class="m-sub">Diciembre 2026 · 16 movimientos</div></div><div class="m-hact"><button class="m-btn"><svg class="ic"><use href="#i-upload"/></svg>Exportar</button><button class="m-btn pri"><svg class="ic"><use href="#i-plus"/></svg>Nuevo gasto</button></div></div>
+                    <div class="m-toolbar"><div class="m-search"><svg class="ic"><use href="#i-search"/></svg>Buscar por descripción, nota o categoría…</div><button class="m-btn"><svg class="ic"><use href="#i-filter"/></svg>Filtros</button></div>
+                    <div class="m-card m-table m-table-simple">
+                      <div class="m-thead"><span></span><span>Fecha</span><span>Descripción</span><span>Categoría</span><span>Cuenta</span><span style="text-align:right">Monto</span><span></span></div>
+                      <div class="m-dateband">10 · diciembre 2026</div>
+                      <div class="m-trow"><span class="m-check"></span><span class="date">10-12-26</span><div class="desc"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><span>Supermercado Coto</span></div><span><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span></span><span><span class="m-chip" style="background:#1c71d81f"><span class="d" style="background:#1c71d8"></span>Visa Nación</span></span><span class="amt">$ 48.350,00</span><span></span></div>
+                      <div class="m-trow"><span class="m-check"></span><span class="date">10-12-26</span><div class="desc"><span class="m-cat-ico" style="background:#c061cb1f"><svg class="ic" style="color:#8e44ad"><use href="#i-receipt"/></svg></span><span>Café Martínez</span></div><span><span class="m-chip" style="background:#c061cb1f"><span class="d" style="background:#c061cb"></span>Restaurantes</span></span><span><span class="m-chip" style="background:#e01b241f"><span class="d" style="background:#e01b24"></span>Mastercard</span></span><span class="amt">$ 6.800,00</span><span></span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="m-backdrop">
+                  <div class="m-modal" style="width:500px">
+                    <div class="m-modal-head">
+                      <div><h3>Nuevo gasto</h3><p>Manual · 11 de diciembre</p></div>
+                      <button class="m-x" aria-label="Cerrar"><svg class="ic"><use href="#i-close"/></svg></button>
+                    </div>
+                    <div class="m-modal-body">
+                      <div class="m-seg" style="align-self:flex-start"><button class="on"><svg class="ic"><use href="#i-pencil"/></svg>Manual</button><button><svg class="ic"><use href="#i-scan"/></svg>Comprobante</button></div>
+                      <div class="m-grid3">
+                        <div class="m-field"><label>Monto *</label><div class="m-input big" style="border-color:#1c71d8;box-shadow:0 0 0 3px rgba(28,113,216,.16)">48.350</div><div class="hint">El cursor arranca acá.</div></div>
+                        <div class="m-field"><label>Moneda</label><div class="m-input" style="padding:9px 8px">ARS ($) <span style="float:right;color:#8a8781">⌄</span></div></div>
+                      </div>
+                      <div class="m-field"><label>Descripción *</label><div class="m-input" style="border-color:#1c71d8;box-shadow:0 0 0 3px rgba(28,113,216,.16)">Supermercado Coto</div><div class="m-suggest"><span>Reciente: Coto</span><span>Café Martínez</span><span>SUBE</span></div></div>
+                      <div class="m-field"><label>Categoría</label><div class="m-rowline"><span class="m-chip" style="background:#3584e41f;border:1px solid #8bb8ed"><span class="d" style="background:#3584e4"></span>Supermercado</span><span class="m-chip bordered">Restaurantes</span><span class="m-chip bordered">Transporte</span><span class="m-chip bordered" style="color:#1a5fb4">Ver todas…</span></div></div>
+                      <div class="m-field"><label>Medio de pago</label><div class="m-rowline"><span class="m-chip" style="background:#1c71d81f;border:1px solid #8bb8ed"><span class="d" style="background:#1c71d8"></span>Visa Nación</span><span class="m-chip bordered">Mastercard</span><span class="m-chip bordered">Efectivo</span></div></div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span class="m-chip bordered" style="font-size:8px"><svg class="ic" style="width:10px;height:10px"><use href="#i-calendar"/></svg>Hoy · 11 dic</span><button class="m-btn ghost sm">+ Más opciones <svg class="ic"><use href="#i-chevdown"/></svg></button></div>
+                      <div class="m-helper"><svg class="ic" style="width:10px;height:10px;color:#1b6e43"><use href="#i-check"/></svg>Monto y descripción completos. Se guarda con <b>Ctrl + Enter</b>.</div>
+                    </div>
+                    <div class="m-modal-foot"><button class="m-btn">Cancelar</button><button class="m-btn pri">Guardar gasto</button></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pair" style="grid-template-columns:1fr auto;align-items:center;margin-top:12px">
+              <div class="caption" style="margin:0"><b>Después de guardar:</b> el modal se cierra, el gasto aparece resaltado en la lista y el toast ofrece las dos continuaciones reales.</div>
+              <div class="m-toast" style="position:static" aria-hidden="true">
+                <div class="ok"><svg class="ic"><use href="#i-check"/></svg></div>
+                <div><b>Gasto guardado · $ 48.350</b><span>Supermercado Coto · Supermercado</span></div>
+                <div class="acts"><button>Ver</button><button>Cargar otro</button></div>
+              </div>
+            </div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA B -->
+        <div class="panel" id="f2-b" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa B · Dos pasos.</b> Primero el qué y el cuánto; después la clasificación. Menos decisiones por pantalla, a costa de un paso extra para quien carga todos los días.</span><span class="stamp">Mock · paso 1 + paso 2</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="pair equal">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-size:10px;color:#6c6860"><b style="color:#3c3b40">Paso 1 de 2</b><span>Monto y descripción</span></div>
+                <div class="m-modal" style="width:100%;box-shadow:var(--shadow)">
+                  <div class="m-modal-head"><div><h3>¿Cuánto y en qué?</h3><p>Nuevo gasto</p></div><button class="m-x"><svg class="ic"><use href="#i-close"/></svg></button></div>
+                  <div class="m-modal-body">
+                    <div class="m-grid3"><div class="m-field"><label>Monto *</label><div class="m-input big" style="border-color:#1c71d8;box-shadow:0 0 0 3px rgba(28,113,216,.16)">48.350</div></div><div class="m-field"><label>Moneda</label><div class="m-input" style="padding:9px 8px">ARS ($)</div></div></div>
+                    <div class="m-field"><label>Descripción *</label><div class="m-input" style="border-color:#1c71d8;box-shadow:0 0 0 3px rgba(28,113,216,.16)">Supermercado Coto</div></div>
+                    <div class="m-field"><label>Fecha</label><div class="m-rowline"><span class="m-chip" style="background:#1c71d81f;border:1px solid #8bb8ed"><svg class="ic" style="width:10px;height:10px"><use href="#i-calendar"/></svg>Hoy · 11 dic</span><span class="m-chip bordered">Ayer</span><span class="m-chip bordered">Elegir…</span></div></div>
+                    <div class="m-helper" style="margin-top:2px"><svg class="ic" style="width:10px;height:10px;color:#1b6e43"><use href="#i-check"/></svg>Enter para continuar.</div>
+                  </div>
+                  <div class="m-modal-foot"><button class="m-btn">Cancelar</button><button class="m-btn pri">Continuar <svg class="ic"><use href="#i-arrow"/></svg></button></div>
+                </div>
+              </div>
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-size:10px;color:#6c6860"><b style="color:#3c3b40">Paso 2 de 2</b><span>Clasificación</span></div>
+                <div class="m-modal" style="width:100%;box-shadow:var(--shadow)">
+                  <div class="m-modal-head"><div><h3>¿Cómo lo clasificamos?</h3><p>Supermercado Coto · $ 48.350</p></div><button class="m-x"><svg class="ic"><use href="#i-close"/></svg></button></div>
+                  <div class="m-modal-body">
+                    <div class="m-field"><label>Categoría</label><div class="m-rowline"><span class="m-chip" style="background:#3584e41f;border:1px solid #8bb8ed"><span class="d" style="background:#3584e4"></span>Supermercado</span><span class="m-chip bordered">Restaurantes</span><span class="m-chip bordered">Transporte</span><span class="m-chip bordered" style="color:#1a5fb4">Ver todas…</span></div></div>
+                    <div class="m-field"><label>Medio de pago</label><div class="m-rowline"><span class="m-chip" style="background:#1c71d81f;border:1px solid #8bb8ed"><span class="d" style="background:#1c71d8"></span>Visa Nación</span><span class="m-chip bordered">Mastercard</span><span class="m-chip bordered">Efectivo</span></div></div>
+                    <div class="m-field"><label>Etiquetas <span style="font-weight:400;text-transform:none;letter-spacing:0">(opcional)</span></label><div class="m-input" style="color:#8a8781">Buscar o crear etiqueta…</div></div>
+                    <div class="m-helper"><svg class="ic" style="width:10px;height:10px;color:#1b6e43"><use href="#i-check"/></svg>Podés guardar sin etiquetas.</div>
+                  </div>
+                  <div class="m-modal-foot"><button class="m-btn"><svg class="ic"><use href="#i-arrow" style="transform:rotate(180deg)"/></svg> Volver</button><button class="m-btn pri">Guardar gasto</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>Cuándo conviene:</b> para el primer uso o el modo comprobante, donde la guía importa más que la velocidad. Para el uso diario, A gana por un paso.</div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div class="readout">
+          <div class="label">Lectura</div>
+          <h4>El camino mínimo tiene cuatro decisiones, no siete.</h4>
+          <p>Monto, descripción, categoría y medio de pago alcanzan para guardar un gasto útil. Fecha puede ser “Hoy” por defecto; etiquetas, notas y cuotas son secundarias. El escaneo no es un campo: es otro modo de entrada.</p>
+          <ul>
+            <li>El foco inicial y el valor vacío son la mejora más barata: cambian la sensación del modal sin tocar el layout.</li>
+            <li>La validación inline y el toast con “Cargar otro” cierran el ciclo de feedback.</li>
+            <li>La alternativa B es mejor para enseñar, pero castiga al usuario frecuente con un paso más.</li>
+          </ul>
+        </div>
+        <div class="recommend">
+          <div class="label">Recomendación</div>
+          <h4>Alta compacta (A), con el modo comprobante como pestaña.</h4>
+          <p>Monto primero, cuatro campos visibles, “Más opciones” para lo secundario y toast al guardar. Si querés acompañar el primer uso, activá el flujo de dos pasos solo para los primeros tres gastos o para el modo comprobante.</p>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead><tr><th>Criterio</th><th>Alternativa A · Compacta</th><th>Alternativa B · Dos pasos</th><th>Recomendado</th></tr></thead>
+        <tbody>
+          <tr><td>Campos visibles</td><td><span class="score s5"><i></i>5/5</span> · 4 + fecha chip</td><td><span class="score s4"><i></i>4/5</span> · 3 por paso</td><td class="rec">A</td></tr>
+          <tr><td>Pasos para guardar</td><td>1 pantalla</td><td>2 pantallas</td><td class="rec">A</td></tr>
+          <tr><td>Velocidad de uso diario</td><td><span class="score s5"><i></i>5/5</span></td><td><span class="score s3"><i></i>3/5</span></td><td class="rec">A</td></tr>
+          <tr><td>Guía para primer uso</td><td><span class="score s3"><i></i>3/5</span></td><td><span class="score s5"><i></i>5/5</span></td><td class="rec">B</td></tr>
+          <tr><td>Mobile</td><td class="yes">Sí · una hoja</td><td class="mid">Dos hojas encadenadas</td><td class="rec">A</td></tr>
+          <tr><td>Esfuerzo</td><td class="mid">Medio · reordenar modal</td><td class="mid">Medio · nuevo estado</td><td class="rec">A</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <!-- ═══════════════════════════════════════════════════════
+         HALLAZGO 03 — Presupuesto
+         ═══════════════════════════════════════════════════════ -->
+    <article class="finding" id="hallazgo-3">
+      <div class="f-head">
+        <div class="f-num">03<span>P1 · presupuesto</span></div>
+        <div>
+          <h3>El botón azul de Presupuesto no presupuesta.<span class="sev p1">P1</span></h3>
+          <p class="lede">El CTA primario es <b>“+ Nuevo evento”</b>. Editar un límite depende de un lápiz de <b>28 px</b> que aparece con hover; en mobile, la alternativa es entrar a “Ver todo”. Asignar una categoría sin límite vive debajo del fold. Y la página cuenta “sin asignar” de dos maneras distintas.</p>
+          <div class="facts">
+            <span class="fact"><i class="dot"></i><b>CTA ≠ tarea</b> principal</span>
+            <span class="fact"><i class="dot"></i><b>28</b> px lápiz hover</span>
+            <span class="fact"><i class="dot"></i><b>3</b> pasos en mobile</span>
+            <span class="fact"><i class="dot"></i><b>2</b> conteos de “sin asignar”</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="compare" data-compare="f3">
+        <div class="tabs" role="tablist" aria-label="Comparativa de presupuesto">
+          <button class="tab" role="tab" aria-selected="true" data-panel="f3-before">Antes <span class="tag">real</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f3-a">Alternativa A <span class="tag">asignar</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f3-b">Alternativa B <span class="tag">lote</span></button>
+        </div>
+
+        <!-- ANTES -->
+        <div class="panel active" id="f3-before" role="tabpanel">
+          <div class="panel-note"><span><b>La página real.</b> El único botón azul crea un evento. La edición de límites está en un lápiz invisible y en un link chico; la asignación de categorías sin límite, al final.</span><span class="stamp">Captura real · 1440×900</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="shot-shell">
+              <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="shot-url">platform.oikonomia.ar/budget</span></div>
+              <div class="shot-wrap">
+                <img src="assets/05-presupuesto-desktop.webp" alt="Pantalla real de Presupuesto con CTA Nuevo evento y edición oculta">
+                <div class="ring" data-n="1" style="left:87.3%;top:6.3%;width:8.9%;height:4.9%"></div>
+                <div class="ring" data-n="2" style="left:84.7%;top:33.2%;width:7.7%;height:2.7%"></div>
+                <div class="ring" data-n="3" style="left:20.9%;top:81%;width:74%;height:14%"></div>
+              </div>
+            </div>
+            <div class="legend">
+              <span><i>1</i><b>“Nuevo evento”</b> es el CTA primario, pero el trabajo principal es asignar o ajustar límites.</span>
+              <span><i>2</i><b>“Ver todo lo presupuestado”</b>: un link de 12 px es la puerta visible a la edición.</span>
+              <span><i>3</i><b>“Sin asignar”</b> está debajo del gráfico; el lápiz de cada fila sigue oculto hasta hover.</span>
+            </div>
+            <div class="callout-note" style="margin-top:12px"><span class="d"></span>En mobile, el lápiz de 28 px no se revela al tocar: la única ruta es “Ver todo” → “Editar”.</div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA A -->
+        <div class="panel" id="f3-a" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa A · Asignar primero.</b> “Asignar presupuesto” pasa a ser el CTA; “Nuevo evento” se mueve al overflow. Las filas muestran “Editar” siempre y el monto se puede corregir inline.</span><span class="stamp">Mock · página + edición inline</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="browser">
+              <div class="browser-bar"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span><span class="b-url"><span class="lock"></span>platform.oikonomia.ar/budget</span></div>
+              <div class="m-app" aria-hidden="true" inert>
+                <aside class="m-side">
+                  <div class="m-brand"><div class="m-logo">O</div><div><b>Oikonomia</b><span>Ana Doe</span></div></div>
+                  <div class="m-sec">Principal</div>
+                  <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-home"/></svg>Dashboard</a><a href="#"><svg class="ic"><use href="#i-receipt"/></svg>Gastos</a><a href="#"><svg class="ic"><use href="#i-chart"/></svg>Categorías</a><a href="#" class="on"><svg class="ic"><use href="#i-wallet"/></svg>Presupuesto</a><a href="#"><svg class="ic"><use href="#i-calendar"/></svg>Programados</a></nav>
+                  <div class="m-sec">Herramientas</div>
+                  <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-trend"/></svg>Inversiones</a><a href="#"><svg class="ic"><use href="#i-bank"/></svg>Créditos</a><a href="#"><svg class="ic"><use href="#i-tag"/></svg>Clasificación</a></nav>
+                  <div class="m-user"><div class="m-avatar">AD</div><div><b>Ana Doe</b><span>Mi cuenta</span></div></div>
+                </aside>
+                <div class="m-main">
+                  <div class="m-top"><div class="crumb"><b>Presupuesto</b><span>· Diciembre 2026</span></div><div class="right"><button class="m-iconbtn"><svg class="ic"><use href="#i-bell"/></svg></button><button class="m-iconbtn"><svg class="ic"><use href="#i-sun"/></svg></button><div class="m-avatar" style="width:24px;height:24px">AD</div></div></div>
+                  <div class="m-content">
+                    <div class="m-budget-hero">
+                      <div><h1 class="m-h1">Presupuesto</h1><div class="m-sub">Diciembre 2026 · Montos en ARS · Grupos 50/30/20</div></div>
+                      <div class="m-hact"><span class="m-btn soft"><svg class="ic"><use href="#i-chevron" style="transform:rotate(180deg)"/></svg>Dic 2026<svg class="ic"><use href="#i-chevron"/></svg></span><button class="m-btn icon"><svg class="ic"><use href="#i-info"/></svg></button><button class="m-btn pri"><svg class="ic"><use href="#i-plus"/></svg>Asignar presupuesto</button><button class="m-btn icon"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                    </div>
+                    <div class="m-note">
+                      <svg class="ic"><use href="#i-alert"/></svg><span><b>2 categorías con gasto y sin límite</b> · $ 54.999 · sugerencia basada en 3 meses</span>
+                      <button class="m-btn pri sm">Asignar sugeridos</button>
+                      <button class="m-btn sm">Revisar</button>
+                    </div>
+                    <div class="m-summary"><div><span>Presupuestado</span><b>$ 1.000.000</b></div><div><span>Gastado</span><b>$ 899.749</b></div><div><span>Disponible</span><b style="color:#1b6e43">$ 100.251</b></div><div><span>Ritmo</span><b>90% del mes</b></div></div>
+                    <div class="m-group">
+                      <div class="m-group-head"><b>Necesidades</b><div class="right"><span>129% · Excedido</span><button class="m-btn sm"><svg class="ic"><use href="#i-pencil"/></svg>Grupo</button></div></div>
+                      <div class="m-brow"><div class="name"><span class="m-cat-ico" style="background:#3584e41f;width:17px;height:17px"><svg class="ic" style="color:#2b6cb0;width:9px;height:9px"><use href="#i-receipt"/></svg></span><span>Supermercado</span></div><div class="bar"><i style="width:91%;background:#8a5300"></i></div><div class="money">$ 272.150 / 300.000</div><button class="edit">Editar</button></div>
+                      <div class="m-brow editing"><div class="name"><span class="m-cat-ico" style="background:#9141ac1f;width:17px;height:17px"><svg class="ic" style="color:#7a3b94;width:9px;height:9px"><use href="#i-home"/></svg></span><span>Vivienda</span></div><input class="m-input" value="350.000" aria-label="Límite de Vivienda"><div class="acts"><button class="mini pri"><svg class="ic"><use href="#i-check"/></svg></button><button class="mini"><svg class="ic"><use href="#i-close"/></svg></button></div></div>
+                      <div class="m-brow"><div class="name"><span class="m-cat-ico" style="background:#33d17a1f;width:17px;height:17px"><svg class="ic" style="color:#1b6e43;width:9px;height:9px"><use href="#i-trend"/></svg></span><span>Transporte</span></div><div class="bar"><i style="width:52%"></i></div><div class="money">$ 31.500 / 60.000</div><button class="edit">Editar</button></div>
+                      <div class="m-totalline"><span>3 categorías · 1 en edición</span><span>Arrastrá el monto o tocá “Editar”. Se guarda al confirmar.</span></div>
+                    </div>
+                    <div class="m-group">
+                      <div class="m-group-head"><b>Gustos</b><div class="right"><span>72% · Normal</span><button class="m-btn sm"><svg class="ic"><use href="#i-pencil"/></svg>Grupo</button></div></div>
+                      <div class="m-brow"><div class="name"><span class="m-cat-ico" style="background:#e661001f;width:17px;height:17px"><svg class="ic" style="color:#a84a00;width:9px;height:9px"><use href="#i-tag"/></svg></span><span>Indumentaria</span></div><div class="bar"><i style="width:100%;background:#b31722"></i></div><div class="money">$ 89.900 / 80.000</div><button class="edit">Editar</button></div>
+                      <div class="m-brow"><div class="name"><span class="m-cat-ico" style="background:#c061cb1f;width:17px;height:17px"><svg class="ic" style="color:#8e44ad;width:9px;height:9px"><use href="#i-receipt"/></svg></span><span>Restaurantes</span></div><div class="bar"><i style="width:100%;background:#b31722"></i></div><div class="money">$ 69.300 / 60.000</div><button class="edit">Editar</button></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>El CTA ahora coincide con el trabajo:</b> asignar o ajustar. “Nuevo evento” sigue disponible en el menú ⋯, pero deja de ser la acción más prominente de la página.</div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA B -->
+        <div class="panel" id="f3-b" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa B · Modo edición por lote.</b> Un toggle convierte la página en una planilla: checkboxes, montos sugeridos y una barra fija para guardar varios límites de una vez.</span><span class="stamp">Mock · edición masiva</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="browser">
+              <div class="browser-bar"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span><span class="b-url"><span class="lock"></span>platform.oikonomia.ar/budget</span></div>
+              <div class="m-app" aria-hidden="true" inert>
+                <aside class="m-side">
+                  <div class="m-brand"><div class="m-logo">O</div><div><b>Oikonomia</b><span>Ana Doe</span></div></div>
+                  <div class="m-sec">Principal</div>
+                  <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-home"/></svg>Dashboard</a><a href="#"><svg class="ic"><use href="#i-receipt"/></svg>Gastos</a><a href="#"><svg class="ic"><use href="#i-chart"/></svg>Categorías</a><a href="#" class="on"><svg class="ic"><use href="#i-wallet"/></svg>Presupuesto</a><a href="#"><svg class="ic"><use href="#i-calendar"/></svg>Programados</a></nav>
+                  <div class="m-sec">Herramientas</div>
+                  <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-trend"/></svg>Inversiones</a><a href="#"><svg class="ic"><use href="#i-bank"/></svg>Créditos</a><a href="#"><svg class="ic"><use href="#i-tag"/></svg>Clasificación</a></nav>
+                  <div class="m-user"><div class="m-avatar">AD</div><div><b>Ana Doe</b><span>Mi cuenta</span></div></div>
+                </aside>
+                <div class="m-main">
+                  <div class="m-top"><div class="crumb"><b>Presupuesto</b><span>· Diciembre 2026</span></div><div class="right"><button class="m-iconbtn"><svg class="ic"><use href="#i-bell"/></svg></button><button class="m-iconbtn"><svg class="ic"><use href="#i-sun"/></svg></button><div class="m-avatar" style="width:24px;height:24px">AD</div></div></div>
+                  <div class="m-content">
+                    <div class="m-budget-hero">
+                      <div><h1 class="m-h1">Presupuesto</h1><div class="m-sub">Editando límites de diciembre · 8 categorías</div></div>
+                      <div class="m-hact"><div class="m-seg"><button><svg class="ic"><use href="#i-chart"/></svg>Ver</button><button class="on"><svg class="ic"><use href="#i-pencil"/></svg>Editar</button></div><button class="m-btn">Cancelar</button></div>
+                    </div>
+                    <div class="m-card" style="padding:0;overflow:hidden">
+                      <div class="m-thead" style="grid-template-columns:26px 1fr 96px 110px 68px;padding:8px 12px"><span><span class="m-check" style="border-color:#1c71d8;background:#1c71d8"></span></span><span>Categoría</span><span style="text-align:right">Gastado</span><span>Límite propuesto</span><span style="text-align:right">Estado</span></div>
+                      <div class="m-trow" style="grid-template-columns:26px 1fr 96px 110px 68px;padding:7px 12px"><span><span class="m-check" style="border-color:#1c71d8;background:#1c71d8"></span></span><div class="desc"><span class="m-cat-ico" style="background:#3584e41f;width:18px;height:18px"><svg class="ic" style="color:#2b6cb0;width:9px;height:9px"><use href="#i-receipt"/></svg></span><span>Supermercado</span></div><span class="money" style="font-size:8.5px">$ 272.150</span><input class="m-input" style="padding:4px 6px;font-size:9px" value="300.000"><span class="m-chip" style="background:#f8eed9;color:#8a5300;justify-self:end">91%</span></div>
+                      <div class="m-trow" style="grid-template-columns:26px 1fr 96px 110px 68px;padding:7px 12px"><span><span class="m-check" style="border-color:#1c71d8;background:#1c71d8"></span></span><div class="desc"><span class="m-cat-ico" style="background:#9141ac1f;width:18px;height:18px"><svg class="ic" style="color:#7a3b94;width:9px;height:9px"><use href="#i-home"/></svg></span><span>Vivienda</span></div><span class="money" style="font-size:8.5px">$ 320.000</span><input class="m-input" style="padding:4px 6px;font-size:9px;border-color:#1c71d8" value="315.000"><span class="m-chip" style="background:#f8e6e7;color:#b31722;justify-self:end">102%</span></div>
+                      <div class="m-trow" style="grid-template-columns:26px 1fr 96px 110px 68px;padding:7px 12px"><span><span class="m-check" style="border-color:#1c71d8;background:#1c71d8"></span></span><div class="desc"><span class="m-cat-ico" style="background:#33d17a1f;width:18px;height:18px"><svg class="ic" style="color:#1b6e43;width:9px;height:9px"><use href="#i-trend"/></svg></span><span>Transporte</span></div><span class="money" style="font-size:8.5px">$ 31.500</span><input class="m-input" style="padding:4px 6px;font-size:9px" value="60.000"><span class="m-chip" style="background:#e5f3ea;color:#1b6e43;justify-self:end">52%</span></div>
+                      <div class="m-trow" style="grid-template-columns:26px 1fr 96px 110px 68px;padding:7px 12px"><span><span class="m-check" style="border-color:#1c71d8;background:#1c71d8"></span></span><div class="desc"><span class="m-cat-ico" style="background:#e01b241f;width:18px;height:18px"><svg class="ic" style="color:#a51d2b;width:9px;height:9px"><use href="#i-receipt"/></svg></span><span>Salud</span></div><span class="money" style="font-size:8.5px">$ 20.600</span><input class="m-input" style="padding:4px 6px;font-size:9px" value="50.000"><span class="m-chip" style="background:#e5f3ea;color:#1b6e43;justify-self:end">41%</span></div>
+                      <div class="m-trow" style="grid-template-columns:26px 1fr 96px 110px 68px;padding:7px 12px"><span><span class="m-check"></span></span><div class="desc"><span class="m-cat-ico" style="background:#c061cb1f;width:18px;height:18px"><svg class="ic" style="color:#8e44ad;width:9px;height:9px"><use href="#i-receipt"/></svg></span><span>Restaurantes</span></div><span class="money" style="font-size:8.5px">$ 69.300</span><input class="m-input" style="padding:4px 6px;font-size:9px" value="60.000"><span class="m-chip" style="background:#f8e6e7;color:#b31722;justify-self:end">116%</span></div>
+                      <div class="m-trow" style="grid-template-columns:26px 1fr 96px 110px 68px;padding:7px 12px"><span><span class="m-check"></span></span><div class="desc"><span class="m-cat-ico" style="background:#f5c2111f;width:18px;height:18px"><svg class="ic" style="color:#8a6d00;width:9px;height:9px"><use href="#i-tag"/></svg></span><span>Ocio</span></div><span class="money" style="font-size:8.5px">$ 9.999</span><input class="m-input" style="padding:4px 6px;font-size:9px;color:#8a8781" value="Sugerido: 54.000"><span class="m-chip" style="background:#f8eed9;color:#8a5300;justify-self:end">17%</span></div>
+                    </div>
+                    <div class="m-totalline" style="position:absolute;left:17px;right:17px;bottom:15px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.12)"><span><b>4 categorías seleccionadas</b> · $ 725.000 asignados</span><div class="m-hact"><button class="m-btn">Descartar</button><button class="m-btn pri">Guardar 4 cambios</button></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>Cuándo conviene:</b> al armar el presupuesto del mes o revisar varios límites juntos. Para corregir uno solo, la edición inline de A es más directa.</div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div class="readout">
+          <div class="label">Lectura</div>
+          <h4>La página promete dos cosas y la acción principal cuenta una tercera.</h4>
+          <p>Presupuesto mezcla sobres 50/30/20, límites por categoría y eventos. El botón azul elige eventos; la edición de límites queda escondida; los conteos de “sin asignar” no coinciden entre la página y el modal. El usuario tiene que adivinar qué está presupuestado y cuál es el siguiente paso.</p>
+          <ul>
+            <li>La alternativa A pone el trabajo principal en el header y hace visible la edición.</li>
+            <li>La alternativa B resuelve la carga por lote, pero no el caso “cambiar un límite”.</li>
+            <li>La combinación ideal: A como flujo base, B como modo “armar el mes”.</li>
+          </ul>
+        </div>
+        <div class="recommend">
+          <div class="label">Recomendación</div>
+          <h4>“Asignar presupuesto” como CTA + “Editar” visible en cada fila.</h4>
+          <p>Mové “Nuevo evento” al overflow y a la sección de eventos. Surfaceá las categorías sin límite arriba, con un monto sugerido y una acción de un clic. Agregá edición inline del límite y unificá los conteos de “sin asignar”. El modo por lote de B puede llegar después.</p>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead><tr><th>Criterio</th><th>Alternativa A · Asignar primero</th><th>Alternativa B · Lote</th><th>Recomendado</th></tr></thead>
+        <tbody>
+          <tr><td>Coincide con el trabajo principal</td><td><span class="score s5"><i></i>5/5</span></td><td><span class="score s4"><i></i>4/5</span> · al armar el mes</td><td class="rec">A</td></tr>
+          <tr><td>Editar un límite</td><td class="yes">1 clic · inline</td><td>2 clics · seleccionar + editar</td><td class="rec">A</td></tr>
+          <tr><td>Editar varios límites</td><td class="mid">Uno por uno</td><td class="yes">Una sola pasada</td><td class="rec">B</td></tr>
+          <tr><td>Descubribilidad</td><td class="yes">CTA + Editar visible</td><td class="yes">Toggle “Editar” visible</td><td class="rec">Empate</td></tr>
+          <tr><td>Riesgo de cambio</td><td class="yes">Bajo</td><td class="mid">Medio · nuevo modo</td><td class="rec">A</td></tr>
+          <tr><td>Esfuerzo</td><td class="yes">Bajo</td><td class="mid">Medio-alto</td><td class="rec">A</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <!-- ═══════════════════════════════════════════════════════
+         HALLAZGO 04 — Navegación
+         ═══════════════════════════════════════════════════════ -->
+    <article class="finding" id="hallazgo-4">
+      <div class="f-head">
+        <div class="f-num">04<span>P2 · navegación</span></div>
+        <div>
+          <h3>“Categorías” y “Clasificación” se parecen demasiado. En mobile, dos destinos no existen.<span class="sev p2">P2</span></h3>
+          <p class="lede">La barra lateral tiene <b>13 destinos</b>. “Categorías” es análisis y “Clasificación” es gestión; el nombre no lo dice. En mobile, <b>Importar y Guía</b> no están ni en la bottom nav ni en “Más”. El menú funciona, pero no cuenta la historia de la app.</p>
+          <div class="facts">
+            <span class="fact"><i class="dot"></i><b>13</b> destinos desktop</span>
+            <span class="fact"><i class="dot"></i><b>2</b> nombres vecinos</span>
+            <span class="fact"><i class="dot"></i><b>2</b> destinos faltantes en mobile</span>
+            <span class="fact"><i class="dot"></i><b>5 + 5</b> en mobile</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="compare" data-compare="f4">
+        <div class="tabs" role="tablist" aria-label="Comparativa de navegación">
+          <button class="tab" role="tab" aria-selected="true" data-panel="f4-before">Antes <span class="tag">real</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f4-a">Alternativa A <span class="tag">renombrar</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f4-b">Alternativa B <span class="tag">reagrupar</span></button>
+        </div>
+
+        <!-- ANTES -->
+        <div class="panel active" id="f4-before" role="tabpanel">
+          <div class="panel-note"><span><b>La nav real.</b> “Categorías” (analítica) y “Clasificación” (taxonomía) conviven a un scroll de distancia. En mobile, “Más” lista cinco destinos y deja afuera Importar y Guía.</span><span class="stamp">Captura real · desktop + mobile</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="pair">
+              <div class="shot-shell">
+                <div class="shot-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="shot-url">platform.oikonomia.ar</span></div>
+                <div class="shot-wrap">
+                  <img src="assets/01-dashboard-desktop.webp" alt="Sidebar real con Categorías y Clasificación">
+                  <div class="ring" data-n="1" style="left:1.3%;top:22.7%;width:15.7%;height:2.8%"></div>
+                  <div class="ring" data-n="2" style="left:1.3%;top:45.7%;width:15.7%;height:2.8%"></div>
+                </div>
+              </div>
+              <div class="m-phone" aria-hidden="true" inert style="width:290px;flex-basis:290px">
+                <div class="m-phone-screen" style="height:560px">
+                  <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                  <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                  <div class="m-mcontent" style="padding-bottom:56px">
+                    <div class="m-pagehead"><div><h1 class="m-h1" style="font-size:20px">Gastos</h1><div class="m-sub">Diciembre 2026</div></div></div>
+                    <div class="m-msearch"><svg class="ic"><use href="#i-search"/></svg>Buscar por descripción…</div>
+                    <div class="m-mline"><span class="sugg">Resumen del mes</span><span class="link">16 gastos · $899.749</span></div>
+                    <div class="m-mday">10 · diciembre</div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Supermercado Coto</div><div class="meta"><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span></div></div><div class="amt">$48.350</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#c061cb1f"><svg class="ic" style="color:#8e44ad"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Café Martínez</div><div class="meta"><span class="m-chip" style="background:#c061cb1f"><span class="d" style="background:#c061cb"></span>Restaurantes</span></div></div><div class="amt">$6.800</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                  </div>
+                  <div class="m-msheet" style="max-height:62%">
+                    <div class="handle"></div>
+                    <h3>Más</h3>
+                    <p>La nav mobile no incluye Importar ni Guía.</p>
+                    <div class="m-mgrid">
+                      <div class="m-mitem"><svg class="ic"><use href="#i-calendar"/></svg><span>Programados</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-trend"/></svg><span>Inversiones</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-bank"/></svg><span>Créditos</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-tag"/></svg><span>Clasificación</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-file"/></svg><span>Reportes</span></div>
+                      <div class="m-mitem" style="opacity:.42;border-style:dashed"><svg class="ic"><use href="#i-upload"/></svg><span>Importar<small>no está</small></span></div>
+                      <div class="m-mitem" style="opacity:.42;border-style:dashed"><svg class="ic"><use href="#i-book"/></svg><span>Guía<small>no está</small></span></div>
+                    </div>
+                  </div>
+                  <div class="m-mnav"><a href="#"><svg class="ic"><use href="#i-home"/></svg><span class="lbl">Dashboard</span></a><a href="#" class="on"><svg class="ic"><use href="#i-receipt"/></svg><span class="lbl">Gastos</span></a><a href="#"><svg class="ic"><use href="#i-chart"/></svg><span class="lbl">Categorías</span></a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg><span class="lbl">Presupuesto</span></a><a href="#"><svg class="ic"><use href="#i-more"/></svg><span class="lbl">Más</span></a></div>
+                </div>
+              </div>
+            </div>
+            <div class="legend">
+              <span><i>1</i><b>“Categorías”</b> abre análisis, no gestión.</span>
+              <span><i>2</i><b>“Clasificación”</b> gestiona categorías, cuentas y etiquetas. El nombre no lo anticipa.</span>
+            </div>
+            <div class="caption"><b>El costo:</b> para un usuario nuevo, “Categorías” y “Clasificación” son dos puertas que parecen llevar al mismo lugar. En mobile, la confusión se suma a la ausencia de Importar y Guía.</div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA A -->
+        <div class="panel" id="f4-a" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa A · Renombrar y completar.</b> “Categorías” pasa a “Análisis por categoría” y “Clasificación” a “Etiquetas y cuentas”. Se agregan Importar y Guía al “Más” mobile. La estructura no cambia.</span><span class="stamp">Mock · labels + mobile completo</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="pair">
+              <div class="browser">
+                <div class="browser-bar"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span><span class="b-url"><span class="lock"></span>platform.oikonomia.ar</span></div>
+                <div class="m-app" aria-hidden="true" inert style="height:590px">
+                  <aside class="m-side" style="width:210px;flex-basis:210px">
+                    <div class="m-brand"><div class="m-logo">O</div><div><b>Oikonomia</b><span>Ana Doe</span></div></div>
+                    <div class="m-sec">Principal</div>
+                    <nav class="m-nav"><a href="#" class="on"><svg class="ic"><use href="#i-home"/></svg>Dashboard</a><a href="#"><svg class="ic"><use href="#i-receipt"/></svg>Gastos</a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg>Presupuesto</a><a href="#"><svg class="ic"><use href="#i-calendar"/></svg>Programados</a></nav>
+                    <div class="m-sec">Análisis</div>
+                    <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-chart"/></svg>Análisis por categoría</a><a href="#"><svg class="ic"><use href="#i-file"/></svg>Reportes</a></nav>
+                    <div class="m-sec">Patrimonio</div>
+                    <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-trend"/></svg>Inversiones</a><a href="#"><svg class="ic"><use href="#i-bank"/></svg>Créditos</a></nav>
+                    <div class="m-sec">Herramientas</div>
+                    <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-tag"/></svg>Etiquetas y cuentas</a><a href="#"><svg class="ic"><use href="#i-upload"/></svg>Importar</a><a href="#"><svg class="ic"><use href="#i-book"/></svg>Guía</a><a href="#"><svg class="ic"><use href="#i-spark"/></svg>Asistente</a></nav>
+                    <div class="m-user"><div class="m-avatar">AD</div><div><b>Ana Doe</b><span>Mi cuenta</span></div></div>
+                  </aside>
+                  <div class="m-main">
+                    <div class="m-top"><div class="crumb"><b>Dashboard</b><span>· Diciembre 2026</span></div><div class="right"><button class="m-iconbtn"><svg class="ic"><use href="#i-bell"/></svg></button><button class="m-iconbtn"><svg class="ic"><use href="#i-sun"/></svg></button><div class="m-avatar" style="width:24px;height:24px">AD</div></div></div>
+                    <div class="m-content">
+                      <div class="m-pagehead"><div><h1 class="m-h1">Dashboard</h1><div class="m-sub">Diciembre 2026 · Resumen de tus finanzas</div></div><div class="m-hact"><button class="m-btn pri"><svg class="ic"><use href="#i-plus"/></svg>Nuevo gasto</button></div></div>
+                      <div class="m-summary" style="grid-template-columns:repeat(4,1fr)"><div><span>Total gastado</span><b>$ 879.749</b></div><div><span>Deuda tarjetas</span><b style="color:#b31722">$ 368.000</b></div><div><span>Cuotas este mes</span><b>$ 389.900</b></div><div><span>vs mes anterior</span><b style="color:#b31722">↑ 27,5%</b></div></div>
+                      <div class="m-card" style="padding:12px;height:270px;position:relative;overflow:hidden"><div style="font-size:10px;font-weight:700;margin-bottom:10px">Evolución del gasto</div><div style="display:flex;gap:10px;align-items:flex-end;height:160px;padding:10px 6px 0;border-bottom:1px solid rgba(0,0,0,.08)"><div style="flex:1;height:62%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:54%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:70%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:64%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:68%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:82%;background:#1c71d8;border-radius:3px 3px 0 0"></div></div><div style="display:flex;justify-content:space-between;font-size:7px;color:#8a8781;padding:5px 8px 0"><span>Jul</span><span>Ago</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dic</span></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="m-phone" aria-hidden="true" inert style="width:290px;flex-basis:290px">
+                <div class="m-phone-screen" style="height:590px">
+                  <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                  <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                  <div class="m-mcontent" style="padding-bottom:56px">
+                    <div class="m-pagehead"><div><h1 class="m-h1" style="font-size:20px">Dashboard</h1><div class="m-sub">Diciembre 2026</div></div></div>
+                    <div class="m-mline"><span class="sugg">Total gastado</span><b>$ 879.749</b></div>
+                    <div class="m-mline"><span class="sugg">Deuda tarjetas</span><b style="color:#b31722">$ 368.000</b></div>
+                    <div class="m-mday">10 · diciembre</div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Supermercado Coto</div></div><div class="amt">$48.350</div></div>
+                  </div>
+                  <div class="m-msheet" style="max-height:72%">
+                    <div class="handle"></div>
+                    <h3>Más</h3>
+                    <p>Los mismos destinos del desktop, también en el teléfono.</p>
+                    <div class="m-mgrid">
+                      <div class="m-mitem"><svg class="ic"><use href="#i-calendar"/></svg><span>Programados</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-trend"/></svg><span>Inversiones</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-bank"/></svg><span>Créditos</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-tag"/></svg><span>Etiquetas y cuentas</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-file"/></svg><span>Reportes</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-upload"/></svg><span>Importar</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-book"/></svg><span>Guía</span></div>
+                      <div class="m-mitem"><svg class="ic"><use href="#i-spark"/></svg><span>Asistente</span></div>
+                    </div>
+                  </div>
+                  <div class="m-mnav"><a href="#" class="on"><svg class="ic"><use href="#i-home"/></svg><span class="lbl">Dashboard</span></a><a href="#"><svg class="ic"><use href="#i-receipt"/></svg><span class="lbl">Gastos</span></a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg><span class="lbl">Presupuesto</span></a><a href="#"><svg class="ic"><use href="#i-chart"/></svg><span class="lbl">Análisis</span></a><a href="#"><svg class="ic"><use href="#i-more"/></svg><span class="lbl">Más</span></a></div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>Por qué funciona:</b> no cambia el modelo mental ni el esfuerzo de implementación. Solo hace que el nombre diga qué hay adentro y completa los dos huecos de mobile.</div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA B -->
+        <div class="panel" id="f4-b" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa B · Reagrupar por espacio.</b> La nav se ordena en Día a día, Patrimonio, Análisis y Configuración. En mobile quedan 4 tabs + un “Más” con secciones, en vez de una lista plana.</span><span class="stamp">Mock · nueva arquitectura</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="pair">
+              <div class="browser">
+                <div class="browser-bar"><span class="b-dot"></span><span class="b-dot"></span><span class="b-dot"></span><span class="b-url"><span class="lock"></span>platform.oikonomia.ar</span></div>
+                <div class="m-app" aria-hidden="true" inert style="height:590px">
+                  <aside class="m-side" style="width:210px;flex-basis:210px">
+                    <div class="m-brand"><div class="m-logo">O</div><div><b>Oikonomia</b><span>Ana Doe</span></div></div>
+                    <div class="m-sec">Día a día</div>
+                    <nav class="m-nav"><a href="#" class="on"><svg class="ic"><use href="#i-home"/></svg>Dashboard</a><a href="#"><svg class="ic"><use href="#i-receipt"/></svg>Gastos</a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg>Presupuesto</a><a href="#"><svg class="ic"><use href="#i-calendar"/></svg>Programados</a></nav>
+                    <div class="m-sec">Patrimonio</div>
+                    <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-trend"/></svg>Inversiones</a><a href="#"><svg class="ic"><use href="#i-bank"/></svg>Créditos</a></nav>
+                    <div class="m-sec">Análisis</div>
+                    <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-chart"/></svg>Por categoría</a><a href="#"><svg class="ic"><use href="#i-file"/></svg>Reportes</a></nav>
+                    <div class="m-sec">Configuración</div>
+                    <nav class="m-nav"><a href="#"><svg class="ic"><use href="#i-tag"/></svg>Etiquetas y cuentas</a><a href="#"><svg class="ic"><use href="#i-upload"/></svg>Importar</a><a href="#"><svg class="ic"><use href="#i-book"/></svg>Guía</a></nav>
+                    <div class="m-user"><div class="m-avatar">AD</div><div><b>Ana Doe</b><span>Mi cuenta</span></div></div>
+                  </aside>
+                  <div class="m-main">
+                    <div class="m-top"><div class="crumb"><b>Dashboard</b><span>· Diciembre 2026</span></div><div class="right"><button class="m-iconbtn"><svg class="ic"><use href="#i-bell"/></svg></button><button class="m-iconbtn"><svg class="ic"><use href="#i-search"/></svg></button><div class="m-avatar" style="width:24px;height:24px">AD</div></div></div>
+                    <div class="m-content">
+                      <div class="m-pagehead"><div><h1 class="m-h1">Dashboard</h1><div class="m-sub">Diciembre 2026 · Resumen de tus finanzas</div></div><div class="m-hact"><button class="m-btn pri"><svg class="ic"><use href="#i-plus"/></svg>Nuevo gasto</button></div></div>
+                      <div class="m-summary" style="grid-template-columns:repeat(4,1fr)"><div><span>Total gastado</span><b>$ 879.749</b></div><div><span>Deuda tarjetas</span><b style="color:#b31722">$ 368.000</b></div><div><span>Cuotas este mes</span><b>$ 389.900</b></div><div><span>vs mes anterior</span><b style="color:#b31722">↑ 27,5%</b></div></div>
+                      <div class="m-card" style="padding:12px;height:270px"><div style="font-size:10px;font-weight:700;margin-bottom:10px">Evolución del gasto</div><div style="display:flex;gap:10px;align-items:flex-end;height:160px;padding:10px 6px 0;border-bottom:1px solid rgba(0,0,0,.08)"><div style="flex:1;height:62%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:54%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:70%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:64%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:68%;background:#9cc0ea;border-radius:3px 3px 0 0"></div><div style="flex:1;height:82%;background:#1c71d8;border-radius:3px 3px 0 0"></div></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="m-phone" aria-hidden="true" inert style="width:290px;flex-basis:290px">
+                <div class="m-phone-screen" style="height:590px">
+                  <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                  <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                  <div class="m-mcontent" style="padding-bottom:56px">
+                    <div class="m-pagehead"><div><h1 class="m-h1" style="font-size:20px">Dashboard</h1><div class="m-sub">Diciembre 2026</div></div></div>
+                    <div class="m-mline"><span class="sugg">Total gastado</span><b>$ 879.749</b></div>
+                    <div class="m-mday">10 · diciembre</div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Supermercado Coto</div></div><div class="amt">$48.350</div></div>
+                  </div>
+                  <div class="m-msheet" style="max-height:74%">
+                    <div class="handle"></div>
+                    <h3>Más</h3>
+                    <p>Menos tabs, mismos destinos.</p>
+                    <div style="font-size:7px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a8781;margin:6px 2px 3px">Patrimonio</div>
+                    <div class="m-mgrid"><div class="m-mitem"><svg class="ic"><use href="#i-trend"/></svg><span>Inversiones</span></div><div class="m-mitem"><svg class="ic"><use href="#i-bank"/></svg><span>Créditos</span></div><div class="m-mitem"><svg class="ic"><use href="#i-calendar"/></svg><span>Programados</span></div><div class="m-mitem"><svg class="ic"><use href="#i-tag"/></svg><span>Etiquetas</span></div></div>
+                    <div style="font-size:7px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a8781;margin:7px 2px 3px">Análisis</div>
+                    <div class="m-mgrid"><div class="m-mitem"><svg class="ic"><use href="#i-chart"/></svg><span>Por categoría</span></div><div class="m-mitem"><svg class="ic"><use href="#i-file"/></svg><span>Reportes</span></div></div>
+                    <div style="font-size:7px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a8781;margin:7px 2px 3px">Configuración</div>
+                    <div class="m-mgrid"><div class="m-mitem"><svg class="ic"><use href="#i-upload"/></svg><span>Importar</span></div><div class="m-mitem"><svg class="ic"><use href="#i-book"/></svg><span>Guía</span></div><div class="m-mitem"><svg class="ic"><use href="#i-spark"/></svg><span>Asistente</span></div><div class="m-mitem"><svg class="ic"><use href="#i-users"/></svg><span>Mi cuenta</span></div></div>
+                  </div>
+                  <div class="m-mnav"><a href="#" class="on"><svg class="ic"><use href="#i-home"/></svg><span class="lbl">Dashboard</span></a><a href="#"><svg class="ic"><use href="#i-receipt"/></svg><span class="lbl">Gastos</span></a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg><span class="lbl">Presupuesto</span></a><a href="#"><svg class="ic"><use href="#i-more"/></svg><span class="lbl">Más</span></a></div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>Por qué funciona:</b> la nav se vuelve un mapa de la app, no una lista. El costo es una reorganización real: hay que reeducar al usuario actual y actualizar tours/links. Conviene si van a seguir sumando módulos.</div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div class="readout">
+          <div class="label">Lectura</div>
+          <h4>La navegación no está rota; está contando mal lo que hay adentro.</h4>
+          <p>“Categorías” y “Clasificación” son el caso más claro: dos nombres que suenan al mismo campo semántico, pero uno es análisis y el otro es gestión. En mobile, además, la nav pierde dos destinos que sí existen en desktop.</p>
+          <ul>
+            <li>La alternativa A es la corrección de menor riesgo: renombrar, agregar descripciones y completar el “Más”.</li>
+            <li>La alternativa B escala mejor si la app va a seguir creciendo, pero implica mover destinos y reeducar.</li>
+            <li>Ninguna de las dos toca el sistema visual; son cambios de información y agrupación.</li>
+          </ul>
+        </div>
+        <div class="recommend">
+          <div class="label">Recomendación</div>
+          <h4>Empezar por A. Evaluar B cuando haya un sexto módulo.</h4>
+          <p>Renombrá “Categorías” a “Análisis por categoría” y “Clasificación” a “Etiquetas y cuentas”. Agregá Importar y Guía al “Más” mobile y una descripción de una línea en el tooltip de cada destino. Es barato, reversible y elimina la ambigüedad más cara.</p>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead><tr><th>Criterio</th><th>Alternativa A · Renombrar</th><th>Alternativa B · Reagrupar</th><th>Recomendado</th></tr></thead>
+        <tbody>
+          <tr><td>Claridad de nombres</td><td><span class="score s5"><i></i>5/5</span></td><td><span class="score s5"><i></i>5/5</span></td><td class="rec">Empate</td></tr>
+          <tr><td>Completitud mobile</td><td class="yes">Sí</td><td class="yes">Sí</td><td class="rec">Empate</td></tr>
+          <tr><td>Escalabilidad</td><td><span class="score s3"><i></i>3/5</span></td><td><span class="score s5"><i></i>5/5</span></td><td class="rec">B</td></tr>
+          <tr><td>Riesgo de reeducar</td><td class="yes">Bajo</td><td class="mid">Medio-alto</td><td class="rec">A</td></tr>
+          <tr><td>Esfuerzo</td><td class="yes">Bajo</td><td class="mid">Alto</td><td class="rec">A</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <!-- ═══════════════════════════════════════════════════════
+         HALLAZGO 05 — Gastos mobile
+         ═══════════════════════════════════════════════════════ -->
+    <article class="finding" id="hallazgo-5">
+      <div class="f-head">
+        <div class="f-num">05<span>P1 · mobile</span></div>
+        <div>
+          <h3>En Gastos, primero ves tres botones. La lista empieza después del scroll.<span class="sev p1">P1</span></h3>
+          <p class="lede">A 390×844, período, <b>Exportar CSV</b> y <b>Nuevo gasto</b> ocupan tres bloques full-width; después vienen el banner de IA, la búsqueda y cuatro tarjetas. <b>Ningún gasto entra en el primer viewport.</b> El buscador se corta y “Exportar” pesa más que la lista.</p>
+          <div class="facts">
+            <span class="fact"><i class="dot"></i><b>3</b> bloques full-width</span>
+            <span class="fact"><i class="dot"></i><b>0</b> filas en el fold</span>
+            <span class="fact"><i class="dot"></i><b>128</b> px útiles de búsqueda</span>
+            <span class="fact"><i class="dot"></i><b>3</b> entradas a “Nuevo gasto”</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="compare" data-compare="f5">
+        <div class="tabs" role="tablist" aria-label="Comparativa de Gastos mobile">
+          <button class="tab" role="tab" aria-selected="true" data-panel="f5-before">Antes <span class="tag">real</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f5-a">Alternativa A <span class="tag">lista</span></button>
+          <button class="tab" role="tab" aria-selected="false" data-panel="f5-b">Alternativa B <span class="tag">2 modos</span></button>
+        </div>
+
+        <!-- ANTES -->
+        <div class="panel active" id="f5-before" role="tabpanel">
+          <div class="panel-note"><span><b>La pantalla real.</b> El encabezado apila período, exportación y alta; el resumen ocupa cuatro tarjetas. La lista queda abajo, fuera del primer viewport.</span><span class="stamp">Captura real · 390×844</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div style="display:flex;gap:24px;align-items:flex-start;justify-content:center;flex-wrap:wrap">
+              <div class="phone-shot" style="width:300px">
+                <div style="position:relative;line-height:0">
+                  <img src="assets/11-gastos-mobile.webp" alt="Pantalla real de Gastos en mobile con la lista debajo del fold">
+                  <div class="ring" data-n="1" style="left:4%;top:18.9%;width:92%;height:17.8%"></div>
+                  <div class="ring" data-n="2" style="left:4%;top:54.1%;width:58%;height:5.3%"></div>
+                  <div class="ring" data-n="3" style="left:4%;top:68.5%;width:92%;height:22.4%"></div>
+                  <div class="ring" data-n="4" style="left:84.6%;top:85.5%;width:11.5%;height:5.2%"></div>
+                </div>
+              </div>
+              <div class="readout" style="max-width:420px;align-self:center">
+                <div class="label">Lo que ve el pulgar</div>
+                <h4>Período, exportar, alta, banner, búsqueda y resumen. La lista, después.</h4>
+                <p>En 844 px de alto, el primer gasto aparece cerca del final del fold. El trabajo principal —mirar y encontrar movimientos— pide scroll antes de empezar.</p>
+                <ul>
+                  <li>“Exportar CSV” tiene el mismo ancho y peso que “Nuevo gasto”.</li>
+                  <li>El buscador queda con 128 px útiles: el placeholder se corta sin elipsis.</li>
+                  <li>El FAB repite la acción del botón del header.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="legend" style="margin-top:18px">
+              <span><i>1</i><b>Tres controles full-width</b> antes de cualquier contenido.</span>
+              <span><i>2</i><b>Buscador cortado</b> por los botones de filtro y vistas.</span>
+              <span><i>3</i><b>Cuatro tarjetas de resumen</b> empujan la lista.</span>
+              <span><i>4</i><b>FAB duplicado:</b> la misma acción que el header.</span>
+            </div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA A -->
+        <div class="panel" id="f5-a" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa A · Lista primero.</b> Mes y acciones en una fila compacta; búsqueda completa; resumen en una línea expandible; exportar y vistas dentro de ⋯. La lista empieza en el primer tercio.</span><span class="stamp">Mock · un solo modo</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div style="display:flex;gap:24px;align-items:flex-start;justify-content:center;flex-wrap:wrap">
+              <div class="m-phone" aria-hidden="true" inert style="width:300px">
+                <div class="m-phone-screen" style="height:600px">
+                  <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                  <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                  <div class="m-mcontent" style="padding-bottom:56px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:8px">
+                      <h1 class="m-h1" style="font-size:22px">Gastos</h1>
+                      <div style="display:flex;gap:4px;align-items:center"><span class="m-chip bordered" style="font-size:8px;padding:4px 7px"><svg class="ic" style="width:9px;height:9px"><use href="#i-calendar"/></svg>Dic 2026 <svg class="ic" style="width:8px;height:8px"><use href="#i-chevdown"/></svg></span><button class="m-btn icon"><svg class="ic"><use href="#i-filter"/></svg></button><button class="m-btn icon"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                    </div>
+                    <div class="m-msearch"><svg class="ic"><use href="#i-search"/></svg>Buscar por descripción, nota o categoría…</div>
+                    <div class="m-mline" style="background:#fbfaf6"><span class="sugg"><svg class="ic" style="width:10px;height:10px;color:#1a5fb4"><use href="#i-spark"/></svg><b>1</b> sugerencia de categoría</span><span class="link">Revisar <svg class="ic" style="width:8px;height:8px"><use href="#i-chevron"/></svg></span></div>
+                    <div class="m-mline"><span class="sugg"><b>16</b> gastos · <b>$ 899.749</b> · prom. $ 56.234</span><span class="link">Resumen <svg class="ic" style="width:8px;height:8px"><use href="#i-chevdown"/></svg></span></div>
+                    <div class="m-mday">10 · diciembre</div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Supermercado Coto</div><div class="meta"><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span><span class="m-chip" style="background:#1c71d81f"><span class="d" style="background:#1c71d8"></span>Visa Nación</span></div></div><div class="amt">$48.350</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#c061cb1f"><svg class="ic" style="color:#8e44ad"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Café Martínez</div><div class="meta"><span class="m-chip" style="background:#c061cb1f"><span class="d" style="background:#c061cb"></span>Restaurantes</span></div></div><div class="amt">$6.800</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#33d17a1f"><svg class="ic" style="color:#1b6e43"><use href="#i-trend"/></svg></span><div class="body"><div class="t">SUBE</div><div class="meta"><span class="m-chip" style="background:#33d17a1f"><span class="d" style="background:#33d17a"></span>Transporte</span></div></div><div class="amt">$3.500</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                    <div class="m-mday">09 · diciembre</div>
+                    <div class="m-mrow"><span class="m-cat-ico" style="background:#e01b241f"><svg class="ic" style="color:#a51d2b"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Farmacia Central</div><div class="meta"><span class="m-chip" style="background:#e01b241f"><span class="d" style="background:#e01b24"></span>Salud</span></div></div><div class="amt">$12.400</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                  </div>
+                  <div class="m-fab"><svg class="ic"><use href="#i-plus"/></svg></div>
+                  <div class="m-mnav"><a href="#"><svg class="ic"><use href="#i-home"/></svg><span class="lbl">Dashboard</span></a><a href="#" class="on"><svg class="ic"><use href="#i-receipt"/></svg><span class="lbl">Gastos</span></a><a href="#"><svg class="ic"><use href="#i-chart"/></svg><span class="lbl">Categorías</span></a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg><span class="lbl">Presupuesto</span></a><a href="#"><svg class="ic"><use href="#i-more"/></svg><span class="lbl">Más</span></a></div>
+                </div>
+              </div>
+              <div class="readout" style="max-width:400px;align-self:center">
+                <div class="label">El cambio de orden</div>
+                <h4>La primera fila aparece a ~250 px, no a ~600.</h4>
+                <p>El mes y las acciones comparten una fila; “Exportar CSV” y “Vistas guardadas” pasan al menú ⋯. El resumen de cuatro tarjetas se convierte en una línea que se expande solo si el usuario quiere.</p>
+                <ul>
+                  <li>El buscador usa todo el ancho y ya no se corta.</li>
+                  <li>La sugerencia de IA es una línea con “Revisar”, no un banner de 90 px.</li>
+                  <li>Queda una sola entrada principal a “Nuevo gasto” en el header; el FAB sigue como acceso al scrollear.</li>
+                </ul>
+                <div class="callout-note"><span class="d"></span>El menú ⋯ de la esquina guarda Exportar CSV y Vistas guardadas.</div>
+              </div>
+            </div>
+            <div class="caption"><b>Por qué funciona:</b> no elimina funciones; las reordena según frecuencia. Ver gastos es diario; exportar es ocasional.</div>
+          </div></div>
+        </div>
+
+        <!-- ALTERNATIVA B -->
+        <div class="panel" id="f5-b" role="tabpanel">
+          <div class="panel-note"><span><b>Alternativa B · Dos modos.</b> “Movimientos” y “Resumen” se separan en un segmento. Cada uno tiene una sola tarea y el resumen puede crecer sin empujar la lista.</span><span class="stamp">Mock · Movimientos + Resumen</span></div>
+          <div class="stage"><div class="stage-inner">
+            <div class="pair equal">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-size:10px;color:#6c6860"><b style="color:#3c3b40">Movimientos</b><span>modo por defecto</span></div>
+                <div class="m-phone" aria-hidden="true" inert style="width:100%;max-width:300px;flex-basis:auto">
+                  <div class="m-phone-screen" style="height:560px">
+                    <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                    <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                    <div class="m-mcontent" style="padding-bottom:52px">
+                      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px"><h1 class="m-h1" style="font-size:21px">Gastos</h1><span class="m-chip bordered" style="font-size:8px"><svg class="ic" style="width:9px;height:9px"><use href="#i-calendar"/></svg>Dic 2026</span></div>
+                      <div class="m-mseg"><button class="on"><svg class="ic"><use href="#i-receipt"/></svg>Movimientos</button><button><svg class="ic"><use href="#i-chart"/></svg>Resumen</button></div>
+                      <div class="m-msearch"><svg class="ic"><use href="#i-search"/></svg>Buscar por descripción…</div>
+                      <div class="m-mday">10 · diciembre</div>
+                      <div class="m-mrow"><span class="m-cat-ico" style="background:#3584e41f"><svg class="ic" style="color:#2b6cb0"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Supermercado Coto</div><div class="meta"><span class="m-chip" style="background:#3584e41f"><span class="d" style="background:#3584e4"></span>Supermercado</span></div></div><div class="amt">$48.350</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                      <div class="m-mrow"><span class="m-cat-ico" style="background:#c061cb1f"><svg class="ic" style="color:#8e44ad"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Café Martínez</div><div class="meta"><span class="m-chip" style="background:#c061cb1f"><span class="d" style="background:#c061cb"></span>Restaurantes</span></div></div><div class="amt">$6.800</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                      <div class="m-mrow"><span class="m-cat-ico" style="background:#33d17a1f"><svg class="ic" style="color:#1b6e43"><use href="#i-trend"/></svg></span><div class="body"><div class="t">SUBE</div><div class="meta"><span class="m-chip" style="background:#33d17a1f"><span class="d" style="background:#33d17a"></span>Transporte</span></div></div><div class="amt">$3.500</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                      <div class="m-mrow"><span class="m-cat-ico" style="background:#e01b241f"><svg class="ic" style="color:#a51d2b"><use href="#i-receipt"/></svg></span><div class="body"><div class="t">Farmacia Central</div><div class="meta"><span class="m-chip" style="background:#e01b241f"><span class="d" style="background:#e01b24"></span>Salud</span></div></div><div class="amt">$12.400</div><button class="m-kebab" aria-label="Más acciones"><svg class="ic"><use href="#i-dots"/></svg></button></div>
+                    </div>
+                    <div class="m-fab"><svg class="ic"><use href="#i-plus"/></svg></div>
+                    <div class="m-mnav"><a href="#"><svg class="ic"><use href="#i-home"/></svg><span class="lbl">Dashboard</span></a><a href="#" class="on"><svg class="ic"><use href="#i-receipt"/></svg><span class="lbl">Gastos</span></a><a href="#"><svg class="ic"><use href="#i-chart"/></svg><span class="lbl">Categorías</span></a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg><span class="lbl">Presupuesto</span></a><a href="#"><svg class="ic"><use href="#i-more"/></svg><span class="lbl">Más</span></a></div>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px;font-size:10px;color:#6c6860"><b style="color:#3c3b40">Resumen</b><span>segunda pestaña</span></div>
+                <div class="m-phone" aria-hidden="true" inert style="width:100%;max-width:300px;flex-basis:auto">
+                  <div class="m-phone-screen" style="height:560px">
+                    <div class="m-status"><span>9:41</span><span class="dots"><span>●●●</span><span class="batt"></span></span></div>
+                    <div class="m-mtop"><div class="brand"><span class="logo">O</span>Oikonomia</div><div class="icons"><span class="mi"><svg class="ic"><use href="#i-sun"/></svg></span><span class="mi"><svg class="ic"><use href="#i-bell"/></svg></span><span class="mi"><svg class="ic"><use href="#i-users"/></svg></span></div></div>
+                    <div class="m-mcontent" style="padding-bottom:52px">
+                      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px"><h1 class="m-h1" style="font-size:21px">Gastos</h1><span class="m-chip bordered" style="font-size:8px"><svg class="ic" style="width:9px;height:9px"><use href="#i-calendar"/></svg>Dic 2026</span></div>
+                      <div class="m-mseg"><button><svg class="ic"><use href="#i-receipt"/></svg>Movimientos</button><button class="on"><svg class="ic"><use href="#i-chart"/></svg>Resumen</button></div>
+                      <div class="m-summary" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><div><span>Total ARS</span><b>$ 899.749</b></div><div><span>Gastos</span><b>16</b></div><div><span>Promedio</span><b>$ 56.234</b></div><div><span>Mayor</span><b>$ 320.000</b></div></div>
+                      <div class="m-card" style="padding:9px;margin-bottom:8px"><div style="font-size:9px;font-weight:700;margin-bottom:6px">Evolución</div><div style="display:flex;gap:5px;align-items:flex-end;height:70px;border-bottom:1px solid rgba(0,0,0,.07)"><div style="flex:1;height:58%;background:#9cc0ea;border-radius:2px 2px 0 0"></div><div style="flex:1;height:52%;background:#9cc0ea;border-radius:2px 2px 0 0"></div><div style="flex:1;height:66%;background:#9cc0ea;border-radius:2px 2px 0 0"></div><div style="flex:1;height:60%;background:#9cc0ea;border-radius:2px 2px 0 0"></div><div style="flex:1;height:74%;background:#9cc0ea;border-radius:2px 2px 0 0"></div><div style="flex:1;height:84%;background:#1c71d8;border-radius:2px 2px 0 0"></div></div></div>
+                      <div class="m-card" style="padding:9px"><div style="font-size:9px;font-weight:700;margin-bottom:6px">Categorías</div><div style="display:flex;justify-content:space-between;font-size:8px"><span>Supermercado</span><b>$ 272.150</b></div><div style="display:flex;justify-content:space-between;font-size:8px;margin-top:5px"><span>Vivienda</span><b>$ 320.000</b></div><div style="display:flex;justify-content:space-between;font-size:8px;margin-top:5px"><span>Indumentaria</span><b>$ 89.900</b></div></div>
+                    </div>
+                    <div class="m-mnav"><a href="#"><svg class="ic"><use href="#i-home"/></svg><span class="lbl">Dashboard</span></a><a href="#" class="on"><svg class="ic"><use href="#i-receipt"/></svg><span class="lbl">Gastos</span></a><a href="#"><svg class="ic"><use href="#i-chart"/></svg><span class="lbl">Categorías</span></a><a href="#"><svg class="ic"><use href="#i-wallet"/></svg><span class="lbl">Presupuesto</span></a><a href="#"><svg class="ic"><use href="#i-more"/></svg><span class="lbl">Más</span></a></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="caption"><b>Por qué funciona:</b> cada modo tiene una sola tarea. El costo: el usuario tiene que entender que hay dos modos y cambiar de pestaña para ver el resumen.</div>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div class="readout">
+          <div class="label">Lectura</div>
+          <h4>En mobile, la jerarquía tiene que seguir la frecuencia.</h4>
+          <p>Ver gastos es diario; exportar es ocasional; el resumen es de consulta. Hoy los tres compiten con el mismo ancho y el mismo peso, y la lista paga el costo. El buscador truncado es la señal más visible de que el header está sobrecargado.</p>
+          <ul>
+            <li>La alternativa A mantiene una sola pantalla y reordena; es la más simple de adoptar.</li>
+            <li>La alternativa B separa dos trabajos, pero agrega un modo y esconde el resumen.</li>
+            <li>En ambas, “Exportar CSV” deja de ser un botón primario.</li>
+          </ul>
+        </div>
+        <div class="recommend">
+          <div class="label">Recomendación</div>
+          <h4>Lista primero (A), con resumen en una línea expandible.</h4>
+          <p>Mes + acciones en una fila, búsqueda a todo el ancho, sugerencia de una línea, resumen colapsado y exportar en ⋯. Si más adelante el resumen mobile crece, se puede migrar a la pestaña de B sin rehacer la lista.</p>
+        </div>
+      </div>
+
+      <table class="matrix">
+        <thead><tr><th>Criterio</th><th>Alternativa A · Lista primero</th><th>Alternativa B · Dos modos</th><th>Recomendado</th></tr></thead>
+        <tbody>
+          <tr><td>Filas visibles en el fold</td><td><span class="score s5"><i></i>4–5</span></td><td><span class="score s4"><i></i>4</span></td><td class="rec">A</td></tr>
+          <tr><td>Pasos para ver el resumen</td><td>1 · expandir línea</td><td>1 · cambiar pestaña</td><td class="rec">Empate</td></tr>
+          <tr><td>Simplicidad de modelo</td><td class="yes">Un solo modo</td><td class="mid">Dos modos</td><td class="rec">A</td></tr>
+          <tr><td>Espacio para analítica</td><td class="mid">Limitado</td><td class="yes">Amplio</td><td class="rec">B</td></tr>
+          <tr><td>Esfuerzo</td><td class="yes">Bajo</td><td class="mid">Medio</td><td class="rec">A</td></tr>
+        </tbody>
+      </table>
+    </article>
+
+    <!-- ═══════════════════════════════════════════════════════
+         QUICK WINS
+         ═══════════════════════════════════════════════════════ -->
+    <section class="section" id="quick-wins">
+      <div class="section-head">
+        <div><h2>Arreglos chicos que no necesitan mock.</h2></div>
+        <p>Cinco correcciones de bajo costo que cierran huecos de accesibilidad, confianza y microcopy. No cambian la estructura.</p>
+      </div>
+
+      <div class="quick-grid">
+        <div class="quick">
+          <div class="qtop"><h3>Novedades puede apilarse sobre otro diálogo</h3><span class="qtag">P1 · a11y</span></div>
+          <p>El modal de Novedades se abre 1,5 s después del login. Si “Nuevo gasto” ya está abierto, comparte <code>z-index: 50</code>, queda detrás y no tiene <code>role="dialog"</code>, <code>aria-modal</code>, Escape ni focus trap. Al cerrar el gasto, queda huérfano y el Tab se va al fondo.</p>
+          <div class="fix"><b>Fix:</b> encolarlo como cualquier diálogo (o convertirlo en banner descartable), y darle la misma semántica y trap que <code>Dialog</code>.</div>
+          <div class="mini"><svg class="ic" style="color:#b31722"><use href="#i-alert"/></svg><span>Hoy: dos backdrops, un solo foco.</span><span class="x">✕</span></div>
+        </div>
+
+        <div class="quick">
+          <div class="qtop"><h3>Tres políticas distintas para borrar</h3><span class="qtag">P1 · confianza</span></div>
+          <p>Un gasto pide confirmación y ofrece undo; un presupuesto se borra de un clic sin confirmación ni undo; un alta a medio escribir se descarta con Escape. El usuario no puede construir un modelo de riesgo.</p>
+          <div class="fix"><b>Fix:</b> reversibles → optimista + undo 5 s; irreversibles o masivos → confirmación con consecuencia. Guardia de borrador en el alta manual.</div>
+          <div class="mini"><svg class="ic" style="color:#1b6e43"><use href="#i-check"/></svg><span>Una regla, tres casos.</span></div>
+        </div>
+
+        <div class="quick">
+          <div class="qtop"><h3>Microcopy que mezcla unidades o jerga</h3><span class="qtag">P2 · claridad</span></div>
+          <p>“Mayor ARS” suena a error; “Ritmo diario $81.795 / esperado $354.838” mezcla promedio diario con acumulado; “≥70%” es jerga de modelo, no de finanzas.</p>
+          <div class="fix"><b>Fix:</b> “Gasto más alto”, “Promedio diario / proyección del mes”, “Sugerencias de alta confianza” y “Aplicar las 3 sugerencias”.</div>
+          <div class="mini"><svg class="ic" style="color:#1a5fb4"><use href="#i-info"/></svg><span>La copy también es interfaz.</span></div>
+        </div>
+
+        <div class="quick">
+          <div class="qtop"><h3>Targets por debajo de 44 px</h3><span class="qtag">P1 · touch</span></div>
+          <p>Checkbox 16×16, editar/eliminar 21×21, chips de fila 20 px de alto, lápiz de presupuesto 28×28, cerrar filtro 6×16 y cerrar diálogo 10×28. En mobile, el error de tap es cuestión de tiempo.</p>
+          <div class="fix"><b>Fix:</b> hit area mínima 44×44 sin cambiar el tamaño visual del icono; chips de fila con padding vertical; cierre de diálogo de 44 px.</div>
+          <div class="mini"><svg class="ic" style="color:#b31722"><use href="#i-alert"/></svg><span>El target no es el icono: es el área que recibe el dedo.</span></div>
+        </div>
+
+        <div class="quick">
+          <div class="qtop"><h3>El tour de onboarding apunta a un target que ya no existe</h3><span class="qtag">P2 · primer uso</span></div>
+          <p>El paso <code>sidebar-accounts</code> no existe en la sidebar actual, y todos los targets del tour viven en una sidebar que está oculta en mobile.</p>
+          <div class="fix"><b>Fix:</b> revalidar los targets y hacer el tour responsive: sidebar en desktop, bottom nav / “Más” en mobile.</div>
+          <div class="mini"><svg class="ic" style="color:#1a5fb4"><use href="#i-info"/></svg><span>Un tour roto es peor que no tener tour.</span></div>
+        </div>
+
+        <div class="quick">
+          <div class="qtop"><h3>El detalle repite “Cuenta” y el alta no confirma</h3><span class="qtag">P2 · consistencia</span></div>
+          <p>El detalle muestra la cuenta como campo y otra vez como chip. El alta se cierra sin toast: la única señal es que la lista cambió. El banner de IA usa “≥70%” sin explicar qué pasa con el 30% restante.</p>
+          <div class="fix"><b>Fix:</b> unificar “Medio de pago” en una sola fila; toast “Gasto guardado” con “Ver” y “Cargar otro”; copy de sugerencias en lenguaje humano.</div>
+          <div class="mini"><svg class="ic" style="color:#1b6e43"><use href="#i-check"/></svg><span>Confirmar es parte de guardar.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════
+         COMPARATIVA GLOBAL
+         ═══════════════════════════════════════════════════════ -->
+    <section class="section" id="comparativa">
+      <div class="section-head">
+        <div><h2>Qué alternativa conviene, y por qué.</h2></div>
+        <p>Impacto sobre la tarea, esfuerzo de implementación y riesgo de cambio. La recomendación prioriza lo que se puede shipear sin reeducar al usuario.</p>
+      </div>
+
+      <table class="matrix" style="margin-top:0">
+        <thead><tr><th>Hallazgo</th><th>Alternativa recomendada</th><th>Impacto</th><th>Esfuerzo</th><th>Riesgo</th><th>Por qué</th></tr></thead>
+        <tbody>
+          <tr><td>01 · Acciones de fila</td><td><b>A</b> · Menú ⋯ + Eliminar en detalle</td><td><span class="score s5"><i></i>Alto</span></td><td><span class="score s5"><i></i>Bajo</span></td><td><span class="score s5"><i></i>Bajo</span></td><td>Resuelve touch, teclado y descubribilidad con un patrón que ya existe en la app.</td></tr>
+          <tr><td>02 · Alta de gasto</td><td><b>A</b> · Alta compacta</td><td><span class="score s5"><i></i>Alto</span></td><td><span class="score s4"><i></i>Medio</span></td><td><span class="score s4"><i></i>Bajo</span></td><td>El camino mínimo pasa de 7 controles a 4; el comprobante deja de competir.</td></tr>
+          <tr><td>03 · Presupuesto</td><td><b>A</b> · Asignar primero</td><td><span class="score s5"><i></i>Alto</span></td><td><span class="score s5"><i></i>Bajo</span></td><td><span class="score s4"><i></i>Bajo</span></td><td>El CTA coincide con la tarea y la edición deja de depender de hover.</td></tr>
+          <tr><td>04 · Navegación</td><td><b>A</b> · Renombrar y completar</td><td><span class="score s4"><i></i>Medio</span></td><td><span class="score s5"><i></i>Bajo</span></td><td><span class="score s5"><i></i>Bajo</span></td><td>Elimina la ambigüedad más cara sin mover destinos ni reeducar.</td></tr>
+          <tr><td>05 · Gastos mobile</td><td><b>A</b> · Lista primero</td><td><span class="score s5"><i></i>Alto</span></td><td><span class="score s5"><i></i>Bajo</span></td><td><span class="score s5"><i></i>Bajo</span></td><td>La lista entra en el primer viewport sin perder el resumen.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="verdict" style="margin-top:18px">
+        <div class="readout">
+          <div class="label">Proyección</div>
+          <h4>Si se implementa el paquete recomendado, la salud UX estimada sube de 25 a ~32/40.</h4>
+          <p>Es una estimación de diseño, no una medición post-cambio. Los mayores gains vienen de visibilidad de estado (toast y undo), control y libertad (borrado consistente) y reconocimiento (acciones visibles). La estética ya está en 3–4; el techo no está ahí.</p>
+        </div>
+        <div class="recommend">
+          <div class="label">Criterio de corte</div>
+          <h4>No tocar el sistema visual ni los patrones que ya funcionan.</h4>
+          <p>Quick edit, barra masiva, captura de comprobante, tablas <i>sr-only</i>, foco atrapado y estados con icono + texto se quedan. El rebump visual hizo su trabajo; esta fase es de interacción.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════
+         PLAN
+         ═══════════════════════════════════════════════════════ -->
+    <section class="section" id="plan">
+      <div class="section-head">
+        <div><h2>Qué haría primero, y qué dejaría para después.</h2></div>
+        <p>Ordenado por relación impacto / esfuerzo y por dependencias. El paquete “Ahora” se puede shipear en un PR chico sin migraciones.</p>
+      </div>
+
+      <div class="roadmap">
+        <div class="phase">
+          <div class="ph"><b>Ahora</b><span>1–2 días</span></div>
+          <h3>Visibilidad y touch</h3>
+          <ul>
+            <li>Menú ⋯ de 44 px en filas + “Eliminar” en el detalle.</li>
+            <li>CTA “Asignar presupuesto” + “Editar” visible en cada fila.</li>
+            <li>Gastos mobile: lista primero y exportar en ⋯.</li>
+            <li>Quick wins de a11y: Novedades, targets, copy.</li>
+          </ul>
+        </div>
+        <div class="phase">
+          <div class="ph"><b>Siguiente</b><span>3–5 días</span></div>
+          <h3>Alta y navegación</h3>
+          <ul>
+            <li>Alta compacta con monto primero, modo comprobante y toast.</li>
+            <li>Renombrar Categorías/Clasificación y completar “Más”.</li>
+            <li>Política única de borrado + undo en presupuesto/evento.</li>
+            <li>Validación inline y guardia de borrador.</li>
+          </ul>
+        </div>
+        <div class="phase final">
+          <div class="ph"><b>Después</b><span>cuando duela</span></div>
+          <h3>Escala</h3>
+          <ul>
+            <li>Modo edición por lote de presupuesto.</li>
+            <li>Reagrupar navegación por espacio (B).</li>
+            <li>Duplicar gasto y “Guardar y otro”.</li>
+            <li>Onboarding responsive y tours por viewport.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="action-map" style="margin-top:26px">
+        <div class="am-head"><span>Orden sugerido</span><span>Qué entra</span><span>Qué no entra</span><span>Señal de éxito</span></div>
+        <div class="am-row"><span class="job">1. Acciones</span><span class="before"><svg class="ic"><use href="#i-check"/></svg>01A + detalle</span><span class="metric">No cambiar la tabla</span><span class="after">Eliminar y editar a 2 pasos en touch y teclado.</span></div>
+        <div class="am-row"><span class="job">2. Presupuesto</span><span class="before"><svg class="ic"><use href="#i-check"/></svg>03A</span><span class="metric">No tocar el modo lote</span><span class="after">Un límite se edita sin hover ni modal intermedio.</span></div>
+        <div class="am-row"><span class="job">3. Mobile</span><span class="before"><svg class="ic"><use href="#i-check"/></svg>05A</span><span class="metric">No borrar el resumen</span><span class="after">4–5 filas visibles en el primer viewport.</span></div>
+        <div class="am-row"><span class="job">4. Alta</span><span class="before"><svg class="ic"><use href="#i-check"/></svg>02A</span><span class="metric">No cambiar el OCR</span><span class="after">4 campos, foco en monto, toast de confirmación.</span></div>
+        <div class="am-row"><span class="job">5. Nav</span><span class="before"><svg class="ic"><use href="#i-check"/></svg>04A</span><span class="metric">No mover destinos</span><span class="after">Cero ambigüedad Categorías/Clasificación; mobile completo.</span></div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════
+         MÉTODO
+         ═══════════════════════════════════════════════════════ -->
+    <section class="method" id="metodo">
+      <div>
+        <h2>Cómo se hizo esta revisión.</h2>
+        <p>Se capturaron <b>17 pantallas reales</b> de la app con Playwright, backend mockeado a nivel de red y datos de diciembre 2026. Sobre esas capturas se midió el DOM (targets, hover, foco), se corrió axe en desktop y mobile, y se ejecutó el detector estático de Impeccable sobre las pantallas principales.</p>
+        <p>La evaluación de diseño se hizo en dos pasadas independientes: una revisión de heurísticas, carga cognitiva y personas; y una pasada de evidencia técnica. Después se sintetizaron los hallazgos y se construyeron los mocks de las alternativas con el mismo sistema visual de la app (Adwaita, Source Sans 3, tokens de color).</p>
+        <p><b>El detector encontró 2 warnings de <code>side-tab</code></b> en el banner de IA y en la fila sin categoría. El segundo es un falso positivo: el borde marca un estado de dato faltante en un <code>&lt;tr&gt;</code>, no un acento decorativo. No hubo violaciones axe críticas o serias; sí un <code>heading-order</code> moderado en Presupuesto y un <code>aria-allowed-role</code> menor en el <code>aside</code>.</p>
+      </div>
+      <div class="cols">
+        <div class="mcard"><b>Evidencia</b><span>17 capturas · 1440×900 y 390×844 · DOM medido · axe A/AA · detector estático · foco y teclado.</span></div>
+        <div class="mcard"><b>Puntaje</b><span>25/40 en las 10 heurísticas de Nielsen. Aceptable: base sólida, fricción en acciones y feedback.</span></div>
+        <div class="mcard"><b>Límites</b><span>Emulación Chromium, no Safari/iOS real ni lectores de pantalla. Datos mockeados; no se usó producción.</span></div>
+        <div class="mcard"><b>Alcance</b><span>Dashboard, Gastos, Presupuesto, Clasificación, alta de gasto y navegación. No se rediseñó la identidad visual.</span></div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span><b>Oikonomia · Revisión UX de acciones</b> · Diciembre 2026</span>
+      <span>Capturas reales de la app · Mocks construidos sobre el sistema Adwaita existente</span>
+    </footer>
+  </main>
+</div>
+
+<script>
+(() => {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Tabs ─────────────────────────────────────────────
+  document.querySelectorAll(".compare").forEach((compare) => {
+    const tabs = Array.from(compare.querySelectorAll(":scope > .tabs > .tab"));
+    const panels = Array.from(compare.querySelectorAll(":scope > .panel"));
+    const activate = (tab) => {
+      const target = tab.dataset.panel;
+      tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+      panels.forEach((p) => p.classList.toggle("active", p.id === target));
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => activate(tab));
+      tab.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        const next = event.key === "ArrowRight"
+          ? tabs[(index + 1) % tabs.length]
+          : tabs[(index - 1 + tabs.length) % tabs.length];
+        next.focus();
+        activate(next);
+      });
+    });
+  });
+
+  // TOC scroll spy ──────────────────────────────────
+  const links = Array.from(document.querySelectorAll(".toc-nav a"));
+  const sections = links
+    .map((link) => document.querySelector(link.getAttribute("href")))
+    .filter(Boolean);
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        links.forEach((link) =>
+          link.classList.toggle("active", link.getAttribute("href") === `#${visible.target.id}`)
+        );
+      },
+      { rootMargin: "-15% 0px -65% 0px", threshold: [0, 0.2, 0.6] }
+    );
+    sections.forEach((section) => observer.observe(section));
+  }
+
+  // Reading progress ────────────────────────────────
+  const bar = document.getElementById("read-progress");
+  const updateProgress = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const value = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+    if (bar) bar.style.width = `${value}%`;
+  };
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  updateProgress();
+
+  // Gentle reveal on first paint (respects reduced motion) ──
+  if (!reduce) {
+    const items = document.querySelectorAll(".finding, .quick, .phase, .readout, .recommend");
+    if ("IntersectionObserver" in window) {
+      const reveal = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.style.opacity = "1";
+            entry.target.style.transform = "none";
+            reveal.unobserve(entry.target);
+          });
+        },
+        { rootMargin: "0px 0px -8% 0px", threshold: 0.05 }
+      );
+      items.forEach((item) => {
+        item.style.opacity = "0";
+        item.style.transform = "translateY(8px)";
+        item.style.transition = "opacity .35s ease, transform .35s ease";
+        reveal.observe(item);
+      });
+    }
+  }
+})();
+</script>
+</body>
+</html>
