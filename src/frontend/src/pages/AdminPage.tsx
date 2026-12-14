@@ -1459,6 +1459,9 @@ function SystemTab() {
       {/* Settings */}
       <div className="card p-4">
         <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-3">Settings</h3>
+        <p className="text-xs text-[var(--text-tertiary)] mb-3">
+          Las credenciales de brokers no se muestran ni se editan desde este panel.
+        </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
