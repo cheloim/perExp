@@ -302,7 +302,7 @@ jobs:
           WHATSAPP_APP_SECRET=${{ secrets.WHATSAPP_APP_SECRET }}
           ADMIN_EMAIL=${{ secrets.ADMIN_EMAIL }}
           EMAIL_API_KEY=${{ secrets.EMAIL_API_KEY }}
-          SMTP_FROM=${{ vars.SMTP_FROM }}
+          SMTP_FROM=${{ vars.SMTP_FROM || 'NikoFin' }}
           SMTP_FROM_ADDRESS=${{ vars.SMTP_FROM_ADDRESS }}
           # Password del admin de Grafana. Sin él, Grafana queda con password
           # vacía y su API de sync no autentica: validate-config lo exige.
