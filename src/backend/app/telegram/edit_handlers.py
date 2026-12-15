@@ -17,6 +17,22 @@ from app.telegram.constants import (
 from app.telegram.formatting import _escape_html, _format_amount
 from app.telegram.runtime import bot_module, logger
 
+_UNDO_WINDOW_SECONDS = 120
+_FIELD_LABELS = {
+    "date": "Fecha",
+    "amount": "Monto",
+    "description": "Descripción",
+    "category_id": "Categoría",
+}
+
+
+def _is_within_undo_window(expense: Expense, now: datetime | None = None) -> bool:
+    """The inline undo window, using total_seconds so it does not reset daily."""
+    if not expense.created_at:
+        return True
+    now = now or datetime.utcnow()
+    return (now - expense.created_at).total_seconds() <= _UNDO_WINDOW_SECONDS
+
 
 async def handle_undo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
@@ -38,7 +54,7 @@ async def handle_undo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
             await query.edit_message_text("❌ Gasto no encontrado o ya deshecho.")
             return
 
-        if expense.created_at and (datetime.utcnow() - expense.created_at).seconds > 120:
+        if not _is_within_undo_window(expense):
             await query.edit_message_text(
                 "⏰ Ya pasaron 2 minutos, no se puede deshacer. Usá /editar."
             )
@@ -77,7 +93,7 @@ async def cmd_deshacer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             await update.message.reply_text("❌ Gasto no encontrado o ya deshecho.")
             return
 
-        if expense.created_at and (datetime.utcnow() - expense.created_at).total_seconds() > 120:
+        if not _is_within_undo_window(expense):
             await update.message.reply_text(
                 "⏰ Ya pasaron 2 minutos, no se puede deshacer. Usá /editar."
             )
@@ -122,7 +138,7 @@ async def handle_undo_batch(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             )
             if not expense:
                 continue
-            if expense.created_at and (datetime.utcnow() - expense.created_at).seconds > 120:
+            if not _is_within_undo_window(expense):
                 continue
             db.query(ExpenseTag).filter(ExpenseTag.expense_id == eid).delete()
             from app.models import ScheduledExpense
@@ -198,7 +214,7 @@ async def cmd_editar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     chat_id = str(update.effective_chat.id)
     user = bot_module()._get_user_by_chat_id(chat_id)
     if not user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return ConversationHandler.END
 
     context.user_data["user_id"] = user.id
@@ -283,7 +299,7 @@ async def handle_edit_select(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
     value = data.split(":", 1)[1]
     if value == "cancel":
-        await query.edit_message_text("Editado cancelado.")
+        await query.edit_message_text("Edición cancelada.")
         return ConversationHandler.END
 
     expense_id = int(value)
@@ -331,7 +347,7 @@ async def handle_edit_field(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
     field = data.split(":", 1)[1]
     if field == "cancel":
-        await query.edit_message_text("Editado cancelado.")
+        await query.edit_message_text("Edición cancelada.")
         return ConversationHandler.END
 
     context.user_data["edit_field"] = field
@@ -445,9 +461,10 @@ async def handle_edit_value(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             ]
         )
 
+        field_label = _FIELD_LABELS.get(field, field)
         await update.message.reply_text(
             f"✏️ <b>Confirmar cambio:</b>\n\n"
-            f"<b>{field}:</b>\n"
+            f"<b>{field_label}:</b>\n"
             f"  ❌ {_escape_html(str(old_val))}\n"
             f"  ✅ {_escape_html(str(new_val))}",
             parse_mode="HTML",
@@ -469,7 +486,7 @@ async def handle_edit_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE
         return WAITING_EDIT_CONFIRM
 
     if data == "econf:no":
-        await query.edit_message_text("Editado cancelado.")
+        await query.edit_message_text("Edición cancelada.")
         return ConversationHandler.END
 
     # Apply changes

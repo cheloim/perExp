@@ -172,6 +172,11 @@ function applyTelegramTheme(): void {
   const wa = window.Telegram?.WebApp;
   if (!wa) return;
 
+  // Mark the document as a Mini App even when we keep our own theme tokens.
+  // The CSS uses this class for the top safe area.
+  const root = document.documentElement;
+  root.classList.add("tg-webapp");
+
   // Don't override user's manual theme choice
   if (localStorage.getItem("theme")) return;
 
@@ -182,8 +187,6 @@ function applyTelegramTheme(): void {
 
   const tp = wa.themeParams;
   if (!tp) return;
-
-  const root = document.documentElement;
   const set = (v: string | undefined, prop: string) => {
     if (v) root.style.setProperty(prop, v);
   };
@@ -213,8 +216,6 @@ function applyTelegramTheme(): void {
     "--border-color",
     wa.colorScheme === "dark" ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)",
   );
-
-  root.classList.add("tg-webapp");
 
   // Telegram's own chrome
   try {

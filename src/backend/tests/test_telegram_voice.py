@@ -129,7 +129,7 @@ def test_unauthorized_voice_is_not_downloaded(monkeypatch):
 
     asyncio.run(telegram_bot.handle_voice_message(update, context))
 
-    assert update.message.replies == ["Primero autenticate con /start."]
+    assert update.message.replies == ["Primero vinculá tu cuenta con /start."]
     assert context.user_data == {}
 
 

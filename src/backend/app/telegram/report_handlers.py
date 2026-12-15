@@ -93,7 +93,17 @@ def _format_period_report(report) -> str:
         if usd_inc > 0:
             inc_line += f" + {_format_amount(usd_inc, 'USD')}"
         lines.append(inc_line)
-        lines.append(f"📈 <b>Neto:</b> {_format_amount(ars_total - ars_inc, 'ARS')}")
+
+        currencies = set(report.total_by_currency) | set(report.income_by_currency)
+        net_rows = [
+            (
+                report.total_by_currency.get(currency, 0)
+                - report.income_by_currency.get(currency, 0),
+                currency,
+            )
+            for currency in currencies
+        ]
+        lines.append(f"📈 <b>Gasto neto:</b> {format_totals(net_rows)}")
     lines.append(f"📋 <b>Transacciones:</b> {report.count}")
 
     if report.top_categories:
@@ -185,7 +195,7 @@ async def cmd_presupuesto(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     chat_id = str(update.effective_chat.id)
     user = bot_module()._get_user_by_chat_id(chat_id)
     if not user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return
 
     context.user_data["user_id"] = user.id
@@ -216,7 +226,7 @@ async def cmd_gastos(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     chat_id = str(update.effective_chat.id)
     user = bot_module()._get_user_by_chat_id(chat_id)
     if not user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return
 
     context.user_data["user_id"] = user.id
@@ -284,8 +294,10 @@ async def cmd_cuotas(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     chat_id = str(update.effective_chat.id)
     user = bot_module()._get_user_by_chat_id(chat_id)
     if not user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return
+
+    context.user_data["user_id"] = user.id
 
     from app.services.bot_reports import build_upcoming_scheduled, get_group_user_ids
 
@@ -314,8 +326,10 @@ async def cmd_suscripciones(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     chat_id = str(update.effective_chat.id)
     user = bot_module()._get_user_by_chat_id(chat_id)
     if not user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return
+
+    context.user_data["user_id"] = user.id
 
     from app.services.bot_reports import build_upcoming_recurring, get_group_user_ids
 
@@ -344,7 +358,7 @@ async def cmd_ayuda(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat_id = str(update.effective_chat.id)
     user = bot_module()._get_user_by_chat_id(chat_id)
     if not user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return
 
     await update.message.reply_text(_HELP_TEXT, parse_mode="HTML")

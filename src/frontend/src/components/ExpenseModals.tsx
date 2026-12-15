@@ -537,7 +537,7 @@ export function ExpenseModal({
       <button
         type="button"
         onClick={onClose}
-        className="w-full px-4 py-2 rounded-md bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 transition"
+        className="w-full px-4 py-2 rounded-md bg-[var(--color-primary)] text-[var(--color-on-primary)] text-sm font-medium hover:brightness-110 transition"
       >
         Cerrar
       </button>
@@ -570,7 +570,7 @@ export function ExpenseModal({
           type="button"
           onClick={() => void handleSubmit()}
           disabled={!isValid || isSaving || isSubmitting}
-          className="flex-1 px-4 py-2 rounded-md bg-[var(--color-primary)] text-white text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
+          className="flex-1 px-4 py-2 rounded-md bg-[var(--color-primary)] text-[var(--color-on-primary)] text-sm font-medium hover:brightness-110 disabled:opacity-60 transition"
         >
           {isSaving || isSubmitting
             ? "Guardando..."

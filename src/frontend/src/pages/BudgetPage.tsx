@@ -804,7 +804,7 @@ function EditBudgetModal({
             type="button"
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}
-            className="px-4 py-2 bg-[var(--color-primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
+            className="px-4 py-2 bg-[var(--color-primary)] text-[var(--color-on-primary)] rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
           >
             {saveMutation.isPending ? "Guardando..." : "Guardar"}
           </button>
@@ -1472,7 +1472,7 @@ function EditGroupModal({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={() => updateMutation.mutate()}
             disabled={updateMutation.isPending}
-            className="flex-1 px-4 py-2 bg-[var(--color-primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
+            className="flex-1 px-4 py-2 bg-[var(--color-primary)] text-[var(--color-on-primary)] rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
           >
             {updateMutation.isPending ? "Guardando..." : "Guardar"}
           </button>
@@ -1552,7 +1552,7 @@ function NewEventModal({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={() => createMutation.mutate()}
             disabled={!name || !startDate || !endDate || !totalAmount || createMutation.isPending}
-            className="flex-1 px-4 py-2 bg-[var(--color-primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
+            className="flex-1 px-4 py-2 bg-[var(--color-primary)] text-[var(--color-on-primary)] rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
           >
             {createMutation.isPending ? "Creando..." : "Crear"}
           </button>
@@ -1967,7 +1967,7 @@ function LinkExpensesModal({ event, onClose }: { event: BudgetEvent; onClose: ()
             type="button"
             onClick={() => linkMutation.mutate()}
             disabled={selectedIds.size === 0 || linkMutation.isPending}
-            className="flex-1 px-4 py-2 bg-[var(--color-primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
+            className="flex-1 px-4 py-2 bg-[var(--color-primary)] text-[var(--color-on-primary)] rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
           >
             {linkMutation.isPending ? "Vinculando..." : `Vincular (${selectedIds.size})`}
           </button>
@@ -2463,7 +2463,7 @@ export default function BudgetPage() {
                 </p>
                 <button
                   onClick={() => setShowQuickConfig(true)}
-                  className="px-4 py-2 bg-[var(--color-primary)] text-white rounded-lg text-sm font-medium hover:opacity-90"
+                  className="px-4 py-2 bg-[var(--color-primary)] text-[var(--color-on-primary)] rounded-lg text-sm font-medium hover:opacity-90"
                 >
                   + Agregar primer presupuesto
                 </button>
@@ -2582,7 +2582,7 @@ export default function BudgetPage() {
             <button
               onClick={handleInitGroups}
               disabled={!incomeInput || initGroupsMutation.isPending}
-              className="w-full mt-4 px-4 py-3 bg-[var(--color-primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
+              className="w-full mt-4 px-4 py-3 bg-[var(--color-primary)] text-[var(--color-on-primary)] rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
             >
               {initGroupsMutation.isPending ? "Creando..." : "Crear mi presupuesto"}
             </button>

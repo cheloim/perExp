@@ -1,16 +1,18 @@
 """Image, voice and bank-notification capture handlers."""
 
 import asyncio
+import os
 import time
 from datetime import datetime
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import Update
 from telegram.ext import ContextTypes, ConversationHandler
 
 from app.models import Category, Tag
 from app.services.capture import MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, sanitize_card_hint
 from app.telegram.auth import _validate_session
 from app.telegram.constants import BUE
+from app.telegram.contracts import saved_batch_keyboard, saved_expense_keyboard
 from app.telegram.formatting import (
     _cat_levels_from_categories,
     _format_amount,
@@ -35,7 +37,7 @@ async def handle_expense_image(update: Update, context: ContextTypes.DEFAULT_TYP
 
     user = bot_module()._get_user_by_chat_id(str(update.effective_chat.id))
     if not user:
-        await msg.reply_text("Primero autentificate con /start.")
+        await msg.reply_text("Primero vinculá tu cuenta con /start.")
         return ConversationHandler.END
     user_id = user.id
     context.user_data["user_id"] = user_id
@@ -211,31 +213,14 @@ async def handle_expense_image(update: Update, context: ContextTypes.DEFAULT_TYP
 
     if len(saved) == 1 and not failed:
         expense = saved[0]
-        keyboard = InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(
-                        "✏️ Editar",
-                        callback_data=f"quickedit:{expense.id}",
-                        style="primary",
-                    )
-                ]
-            ]
+        await msg.reply_text(
+            bot_module()._quick_saved_text(expense),
+            reply_markup=saved_expense_keyboard(expense.id),
         )
-        await msg.reply_text(bot_module()._quick_saved_text(expense), reply_markup=keyboard)
         return ConversationHandler.END
 
     context.user_data["last_batch_ids"] = ",".join(str(expense.id) for expense in saved)
-    keyboard = InlineKeyboardMarkup(
-        [
-            [
-                InlineKeyboardButton(
-                    "🗑 Deshacer todo",
-                    callback_data="undobatch:last",
-                )
-            ]
-        ]
-    )
+    keyboard = saved_batch_keyboard(os.getenv("FRONTEND_URL", ""))
     text = _saved_batch_text(saved_items, failed=failed)
     for index, chunk in enumerate(_chunk_message(text)):
         await msg.reply_text(
@@ -283,7 +268,7 @@ async def handle_expense_image_callback(update: Update, context: ContextTypes.DE
     user_id = context.user_data.get("user_id")
     if not user_id:
         context.user_data.pop("pending_expense_image", None)
-        await query.edit_message_text("Primero autentificate con /start.")
+        await query.edit_message_text("Primero vinculá tu cuenta con /start.")
         return ConversationHandler.END
 
     parsed = {
@@ -319,23 +304,12 @@ async def handle_expense_image_callback(update: Update, context: ContextTypes.DE
         db.close()
 
     category = next((cat for cat in categories if cat.id == expense.category_id), None)
-    keyboard = InlineKeyboardMarkup(
-        [
-            [
-                InlineKeyboardButton(
-                    "✏️ Editar",
-                    callback_data=f"quickedit:{expense.id}",
-                    style="primary",
-                )
-            ]
-        ]
-    )
     context.user_data["last_expense_id"] = expense.id
     context.user_data["last_expense_time"] = time.time()
     context.user_data.pop("pending_expense_image", None)
     await query.edit_message_text(
         bot_module()._quick_saved_text(expense, category.name if category else None, []),
-        reply_markup=keyboard,
+        reply_markup=saved_expense_keyboard(expense.id),
     )
     return ConversationHandler.END
 
@@ -456,20 +430,9 @@ async def _handle_bank_notification(
         context.user_data["last_expense_id"] = expense.id
         context.user_data["last_expense_time"] = time.time()
 
-        keyboard = InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton(
-                        "✏️ Editar",
-                        callback_data=f"quickedit:{expense.id}",
-                        style="primary",
-                    )
-                ]
-            ]
-        )
         await update.message.reply_text(
             bot_module()._quick_saved_text(expense, cat.name if cat else None, expense_tags),
-            reply_markup=keyboard,
+            reply_markup=saved_expense_keyboard(expense.id),
         )
         return ConversationHandler.END
     except Exception as e:
@@ -500,7 +463,7 @@ async def handle_voice_message(update: Update, context: ContextTypes.DEFAULT_TYP
     media = update.message.voice or update.message.audio
     auth_user = bot_module()._authenticated_user(update)
     if not auth_user:
-        await update.message.reply_text("Primero autenticate con /start.")
+        await update.message.reply_text("Primero vinculá tu cuenta con /start.")
         return ConversationHandler.END
 
     try:

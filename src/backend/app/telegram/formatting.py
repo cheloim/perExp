@@ -167,9 +167,9 @@ def _expense_amount_line(expense: "Expense") -> str:
 def _saved_text(expense: "Expense", payment_label: str = "", tags: list | None = None) -> str:
     """Build the 'expense saved' message.
 
-    The message is category-first: the description is not repeated, and the
-    account/custom tags sit next to the category so the user can see how the
-    expense was classified without opening the app.
+    The description is shown so the user can verify what was saved; the
+    account/custom tags sit next to the category so the classification is
+    visible without opening the app.
     """
     date_str = _format_date_es(expense.date.strftime("%Y-%m-%d"))
     levels = getattr(expense, "_cat_levels", [])
@@ -184,6 +184,9 @@ def _saved_text(expense: "Expense", payment_label: str = "", tags: list | None =
     payment = account_tag.name if account_tag else payment_label
 
     lines = ["✅ ¡Listo! Guardé el gasto.", "", amount_line]
+    description = _escape_html(str(getattr(expense, "description", "") or "")).strip()
+    if description:
+        lines.append(f"🛒 {description}")
     if payment:
         lines.append(f"💳 {_escape_html(payment)}")
     lines.append(f"📅 {date_str}")

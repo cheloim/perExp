@@ -58,7 +58,7 @@ export default function LandingPage() {
               <div className="flex flex-col sm:flex-row gap-3">
                 <a
                   href="https://platform.oikonomia.ar/login"
-                  className="inline-flex items-center justify-center px-8 py-3.5 rounded-xl bg-[var(--color-primary)] text-white font-semibold hover:brightness-110 transition shadow-lg shadow-[var(--color-primary)]/25"
+                  className="inline-flex items-center justify-center px-8 py-3.5 rounded-xl bg-[var(--color-primary)] text-[var(--color-on-primary)] font-semibold hover:brightness-110 transition shadow-lg shadow-[var(--color-primary)]/25"
                 >
                   Comenzá gratis
                 </a>
@@ -442,7 +442,7 @@ export default function LandingPage() {
           </p>
           <a
             href="https://platform.oikonomia.ar/login"
-            className="inline-flex items-center justify-center px-10 py-4 rounded-xl bg-[var(--color-primary)] text-white font-semibold text-lg hover:brightness-110 transition shadow-lg shadow-[var(--color-primary)]/25"
+            className="inline-flex items-center justify-center px-10 py-4 rounded-xl bg-[var(--color-primary)] text-[var(--color-on-primary)] font-semibold text-lg hover:brightness-110 transition shadow-lg shadow-[var(--color-primary)]/25"
           >
             Comenzá gratis
           </a>
@@ -464,7 +464,7 @@ export default function LandingPage() {
           <div className="grid sm:grid-cols-4 gap-8 mb-8">
             <div>
               <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)] text-white flex items-center justify-center font-bold text-sm">
+                <div className="w-8 h-8 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] flex items-center justify-center font-bold text-sm">
                   O
                 </div>
                 <span className="font-semibold text-[var(--text-primary)]">Oikonomia</span>
@@ -1157,7 +1157,7 @@ function TelegramCarousel() {
     <div className="max-w-xs mx-auto">
       <div className="bg-[var(--gnome-gray-5)] rounded-2xl shadow-2xl p-4 border border-[var(--gnome-gray-4)]">
         <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-[var(--gnome-gray-4)]">
-          <div className="w-9 h-9 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center font-bold text-sm">
+          <div className="w-9 h-9 rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] flex items-center justify-center font-bold text-sm">
             N
           </div>
           <div>
@@ -1212,7 +1212,7 @@ function AboutWindowMockup() {
         <div className="w-3 h-3 rounded-full bg-[var(--gnome-green-4)]" />
       </div>
       <div className="p-6 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-[var(--color-primary)] text-white flex items-center justify-center font-bold text-2xl mx-auto mb-4">
+        <div className="w-16 h-16 rounded-2xl bg-[var(--color-primary)] text-[var(--color-on-primary)] flex items-center justify-center font-bold text-2xl mx-auto mb-4">
           O
         </div>
         <div className="text-lg font-bold text-[var(--text-primary)]">Oikonomia</div>
@@ -1286,7 +1286,7 @@ function MethodCard({
       }`}
     >
       {highlight && (
-        <div className="absolute -top-3 left-6 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--color-primary)] text-white text-xs font-semibold shadow-md">
+        <div className="absolute -top-3 left-6 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--color-primary)] text-[var(--color-on-primary)] text-xs font-semibold shadow-md">
           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
           Más fácil
         </div>
@@ -1341,7 +1341,7 @@ function ExpenseFormMockup() {
               Medio de pago
             </div>
             <div className="flex rounded-md border border-[var(--border-color)] overflow-hidden">
-              <div className="flex-1 text-center py-1.5 text-[10px] font-medium bg-[var(--color-primary)] text-white">
+              <div className="flex-1 text-center py-1.5 text-[10px] font-medium bg-[var(--color-primary)] text-[var(--color-on-primary)]">
                 💳 Tarjeta
               </div>
               <div className="flex-1 text-center py-1.5 text-[10px] text-[var(--text-secondary)] bg-[var(--color-base-alt)]">

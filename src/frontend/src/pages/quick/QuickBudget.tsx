@@ -3,6 +3,7 @@ import { getBudgetGroups, getBudgetSummary } from "../../api/client";
 import { formatMoney } from "../../utils/format";
 import SymbolicIcon from "../../components/SymbolicIcon";
 import EmptyState from "../../components/ui/EmptyState";
+import QuickErrorState from "../../components/quick/QuickErrorState";
 import { getCategoryIcon } from "../../utils/categoryIcon";
 import type { BudgetSummaryItem } from "../../types";
 
@@ -30,11 +31,11 @@ function MiniSpark({ values }: { values: number[] }) {
 
 function statusColor(status: string) {
   return status === "exceeded"
-    ? "var(--color-danger)"
+    ? "var(--color-danger-text)"
     : status === "warning"
-      ? "var(--color-warning)"
+      ? "var(--color-warning-text)"
       : status === "ok"
-        ? "var(--color-success)"
+        ? "var(--color-success-text)"
         : "var(--text-tertiary)";
 }
 
@@ -48,8 +49,9 @@ function statusLabel(status: string) {
         : "Sin presupuesto";
 }
 
-function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
+function CategoryRow({ cat, currency }: { cat: BudgetSummaryItem; currency: string }) {
   const icon = getCategoryIcon(cat.category_name);
+  const rowCurrency = cat.currency ?? currency;
   const pct = cat.budget_amount > 0 ? (cat.spent_amount / cat.budget_amount) * 100 : 0;
   const remaining = cat.budget_amount - cat.spent_amount;
   const limited = cat.months_with_data < 3;
@@ -102,21 +104,25 @@ function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
           <>
             {remaining >= 0 ? (
               <>
-                {formatMoney(remaining, "ARS")} restantes de {formatMoney(cat.budget_amount, "ARS")}
+                {formatMoney(remaining, rowCurrency)} restantes de{" "}
+                {formatMoney(cat.budget_amount, rowCurrency)}
               </>
             ) : (
-              <span className="text-[var(--color-danger)]">
-                {formatMoney(Math.abs(remaining), "ARS")} sobre{" "}
-                {formatMoney(cat.budget_amount, "ARS")}
+              <span className="text-[var(--color-danger-text)]">
+                {formatMoney(Math.abs(remaining), rowCurrency)} sobre{" "}
+                {formatMoney(cat.budget_amount, rowCurrency)}
               </span>
             )}
           </>
         ) : (
-          <>{formatMoney(cat.spent_amount, "ARS")} gastados</>
+          <>{formatMoney(cat.spent_amount, rowCurrency)} gastados</>
         )}
         {limited && (
-          <span className="ml-1 inline-flex items-center rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 align-middle text-xs font-medium text-[var(--text-tertiary)] whitespace-nowrap">
-            evidencia limitada
+          <span
+            className="ml-1 inline-flex items-center rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 align-middle text-xs font-medium text-[var(--text-tertiary)] whitespace-nowrap"
+            title="Menos de 3 meses de historial"
+          >
+            pocos datos
           </span>
         )}
       </p>
@@ -137,12 +143,12 @@ function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
         </div>
         <span className="text-sm text-[var(--text-secondary)] text-right tabular-nums min-w-0">
           <b className="text-[var(--text-primary)] font-semibold">
-            {cat.has_budget ? `${Math.round(pct)}%` : formatMoney(cat.spent_amount, "ARS")}
+            {cat.has_budget ? `${Math.round(pct)}%` : formatMoney(cat.spent_amount, rowCurrency)}
           </b>
           {cat.avg_monthly > 0 && (
             <span className="text-[var(--text-tertiary)]">
               {" "}
-              · prom {formatMoney(cat.avg_monthly, "ARS")}
+              · prom {formatMoney(cat.avg_monthly, rowCurrency)}
             </span>
           )}
         </span>
@@ -152,17 +158,28 @@ function CategoryRow({ cat }: { cat: BudgetSummaryItem }) {
 }
 
 export default function QuickBudget() {
-  const { data: groups = [], isLoading: groupsLoading } = useQuery({
+  const {
+    data: groups = [],
+    isLoading: groupsLoading,
+    isError: groupsError,
+    refetch: refetchGroups,
+  } = useQuery({
     queryKey: ["budget-groups", "quick"],
     queryFn: getBudgetGroups,
   });
 
-  const { data: summary, isLoading: summaryLoading } = useQuery({
+  const {
+    data: summary,
+    isLoading: summaryLoading,
+    isError: summaryError,
+    refetch: refetchSummary,
+  } = useQuery({
     queryKey: ["budget-summary", "quick"],
     queryFn: () => getBudgetSummary(),
   });
 
   const isLoading = groupsLoading || summaryLoading;
+  const isError = groupsError || summaryError;
 
   if (isLoading) {
     return (
@@ -172,6 +189,19 @@ export default function QuickBudget() {
     );
   }
 
+  if (isError) {
+    return (
+      <QuickErrorState
+        title="No pudimos cargar el presupuesto."
+        onRetry={() => {
+          void refetchGroups();
+          void refetchSummary();
+        }}
+      />
+    );
+  }
+
+  const currency = summary?.currency ?? "ARS";
   const totalBudget = summary?.total_budget ?? 0;
   const totalSpent = summary?.total_spent ?? 0;
   const totalPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
@@ -183,6 +213,7 @@ export default function QuickBudget() {
   const dailyAvg = dayOfMonth > 0 ? totalSpent / dayOfMonth : 0;
   const budgetPace = daysInMonth > 0 ? totalBudget / daysInMonth : 0;
   const expectedToday = budgetPace * dayOfMonth;
+  const projected = dailyAvg * daysInMonth;
   const paceRatio = expectedToday > 0 ? totalSpent / expectedToday : 0;
   const paceOk = budgetPace <= 0 || dailyAvg <= budgetPace * 1.1;
 
@@ -216,27 +247,34 @@ export default function QuickBudget() {
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 mt-1.5 text-sm text-[var(--text-secondary)] tabular-nums">
-          <span>{formatMoney(totalSpent, "ARS")} gastado</span>
-          <span>{formatMoney(totalBudget, "ARS")} total</span>
+          <span>{formatMoney(totalSpent, currency)} gastado</span>
+          <span>{formatMoney(totalBudget, currency)} total</span>
         </div>
+        {totalBudget > 0 && totalSpent > totalBudget && (
+          <p className="mt-1 text-xs font-semibold text-[var(--color-danger-text)] tabular-nums">
+            Excedido por {formatMoney(totalSpent - totalBudget, currency)}
+          </p>
+        )}
         <MiniSpark values={trendValues} />
       </div>
 
-      {/* Ritmo */}
+      {/* Promedio diario */}
       {totalBudget > 0 && (
         <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              RITMO DIARIO
+              PROMEDIO DIARIO
             </span>
             <span
-              className={`text-xs font-bold text-right ${paceOk ? "text-success" : "text-warning"}`}
+              className={`text-xs font-bold text-right ${
+                paceOk ? "text-[var(--color-success-text)]" : "text-[var(--color-warning-text)]"
+              }`}
             >
-              {paceOk ? "dentro de banda" : "por encima del ritmo"}
+              {paceOk ? "vas bien" : "por encima del ritmo"}
             </span>
           </div>
           <p className="text-sm font-bold text-[var(--text-primary)] mt-1 tabular-nums">
-            {formatMoney(dailyAvg, "ARS")}
+            {formatMoney(dailyAvg, currency)}
             <span className="text-xs text-[var(--text-tertiary)] font-normal">/día</span>
           </p>
           <div className="h-2 bg-[var(--color-base-alt)] rounded-full overflow-hidden mt-2">
@@ -254,7 +292,8 @@ export default function QuickBudget() {
             />
           </div>
           <p className="text-sm text-[var(--text-tertiary)] mt-1 tabular-nums">
-            esperado a hoy {formatMoney(expectedToday, "ARS")}
+            Proyección {formatMoney(projected, currency)} · esperado a hoy{" "}
+            {formatMoney(expectedToday, currency)}
           </p>
         </div>
       )}
@@ -271,6 +310,12 @@ export default function QuickBudget() {
                 : status === "warning"
                   ? "var(--color-warning)"
                   : "var(--color-success)";
+            const labelColor =
+              status === "exceeded"
+                ? "var(--color-danger-text)"
+                : status === "warning"
+                  ? "var(--color-warning-text)"
+                  : "var(--color-success-text)";
             const iconName =
               g.name === "necesidades" ? "home" : g.name === "gustos" ? "gift" : "wallet";
 
@@ -288,7 +333,7 @@ export default function QuickBudget() {
                       {g.display_name}
                     </span>
                   </div>
-                  <span className="text-sm font-bold tabular-nums" style={{ color: barColor }}>
+                  <span className="text-sm font-bold tabular-nums" style={{ color: labelColor }}>
                     {pct}%
                   </span>
                 </div>
@@ -302,8 +347,8 @@ export default function QuickBudget() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 mt-1 text-sm text-[var(--text-secondary)] tabular-nums">
-                  <span>{formatMoney(g.spent, "ARS")}</span>
-                  <span>de {formatMoney(g.amount, "ARS")}</span>
+                  <span>{formatMoney(g.spent, g.currency ?? currency)}</span>
+                  <span>de {formatMoney(g.amount, g.currency ?? currency)}</span>
                 </div>
               </div>
             );
@@ -315,7 +360,7 @@ export default function QuickBudget() {
       {visible.length > 0 && (
         <div className="bg-[var(--color-surface)] border border-[var(--border-color)] rounded-xl px-3 py-1 divide-y divide-[var(--border-color)]">
           {visible.map((c) => (
-            <CategoryRow key={c.category_id ?? c.category_name} cat={c} />
+            <CategoryRow key={c.category_id ?? c.category_name} cat={c} currency={currency} />
           ))}
         </div>
       )}

@@ -810,7 +810,7 @@ export default function ReportDetailPage() {
                     </div>
                     <Link
                       to="/budget"
-                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-xs font-semibold text-white"
+                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-xs font-semibold text-[var(--color-on-primary)]"
                     >
                       Ajustar
                     </Link>
@@ -828,7 +828,7 @@ export default function ReportDetailPage() {
                     </div>
                     <Link
                       to="/installments"
-                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-xs font-semibold text-white"
+                      className="shrink-0 rounded-md bg-[var(--color-primary)] px-2 py-1 text-xs font-semibold text-[var(--color-on-primary)]"
                     >
                       Recordar
                     </Link>

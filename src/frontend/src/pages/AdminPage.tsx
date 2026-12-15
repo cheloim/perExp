@@ -1584,7 +1584,7 @@ function MetricsTab() {
           href={`https://grafana.${window.location.hostname.replace("platform.", "")}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-white hover:opacity-90 transition-opacity"
+          className="text-xs px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-[var(--color-on-primary)] hover:opacity-90 transition-opacity"
         >
           Grafana ↗
         </a>

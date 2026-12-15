@@ -105,7 +105,7 @@ export default function NotificationItem({
                   e.stopPropagation();
                   onAccept(n);
                 }}
-                className="text-xs px-3 py-1 rounded-md bg-[var(--color-primary)] hover:brightness-110 text-white transition-colors"
+                className="text-xs px-3 py-1 rounded-md bg-[var(--color-primary)] hover:brightness-110 text-[var(--color-on-primary)] transition-colors"
               >
                 ✓ Aceptar
               </button>

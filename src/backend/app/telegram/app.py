@@ -8,6 +8,7 @@ import os
 from telegram import MenuButtonWebApp, WebAppInfo
 from telegram.ext import (
     Application,
+    BaseHandler,
     CallbackQueryHandler,
     CommandHandler,
     ConversationHandler,
@@ -24,6 +25,7 @@ from app.telegram.capture import (
 from app.telegram.confirm_handlers import (
     cancel,
     cancel_callback,
+    cmd_cancelar,
     handle_confirm,
     handle_event_confirm,
 )
@@ -38,6 +40,7 @@ from app.telegram.constants import (
     WAITING_INSTALLMENT_NUMBER,
     WAITING_INSTALLMENT_QUESTION,
 )
+from app.telegram.contracts import COMMANDS, menu_commands
 from app.telegram.edit_handlers import (
     cmd_deshacer,
     cmd_editar,
@@ -65,64 +68,51 @@ from app.telegram.report_handlers import (
 from app.telegram.runtime import bot_module, logger
 from app.telegram.text_handlers import handle_message, handle_unsupported_message
 
+# Commands that are handled outside the conversation. The conversation owns
+# /start and /editar; everything else is registered globally in group 1 so an
+# active conversation still gets the first chance to cancel the operation.
+COMMAND_HANDLERS = {
+    "gastos": cmd_gastos,
+    "presupuesto": cmd_presupuesto,
+    "deshacer": cmd_deshacer,
+    "suscripciones": cmd_suscripciones,
+    "cuotas": cmd_cuotas,
+    "ayuda": cmd_ayuda,
+    "cancelar": cmd_cancelar,
+}
+CONVERSATION_COMMANDS = {spec.name for spec in COMMANDS if spec.conversation_entry}
 
-def start_bot(token: str) -> None:
-    """Run the bot synchronously in its own event loop (called from a daemon thread)."""
-    logging.getLogger("telegram").setLevel(logging.INFO)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        loop.run_until_complete(_run_bot(token))
-    except Exception as e:
-        logger.error("Bot fatal error: %s", e, exc_info=True)
-        raise
-    finally:
-        loop.close()
 
-
-async def _post_init(app: Application) -> None:
-    """Set menu button, bot commands, and other post-init config."""
-    frontend_url = os.getenv("FRONTEND_URL", "")
-    if frontend_url:
-        try:
-            await app.bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="Abrir Oikonomia",
-                    web_app=WebAppInfo(url=frontend_url),
-                )
-            )
-            logger.info("Set chat menu button to WebApp: %s", frontend_url)
-        except Exception as e:
-            logger.warning("Failed to set menu button: %s", e)
-
-    commands = [
-        ("start", "Iniciar o reconectar tu cuenta"),
-        ("gastos", "Ver gastos del mes"),
-        ("presupuesto", "Ver presupuestos"),
-        ("editar", "Editar un gasto reciente"),
-        ("deshacer", "Deshacer el último gasto guardado"),
-        ("suscripciones", "Ver suscripciones recurrentes"),
-        ("inversiones", "Ver inversiones"),
-        ("cuotas", "Ver cuotas pendientes"),
-        ("cancelar", "Cancelar operación actual"),
-        ("ayuda", "Ver ayuda y comandos"),
+def build_standalone_handlers() -> list[BaseHandler]:
+    """Handlers that work without a conversation."""
+    handlers: list[BaseHandler] = [
+        CommandHandler(name, handler) for name, handler in COMMAND_HANDLERS.items()
     ]
-    try:
-        await app.bot.set_my_commands(commands)
-        logger.info("Bot commands registered")
-    except Exception as e:
-        logger.warning("Failed to set bot commands: %s", e)
+    handlers.extend(
+        [
+            CallbackQueryHandler(handle_report_callback, pattern=r"^report:"),
+            CallbackQueryHandler(handle_reportimg_callback, pattern=r"^reportimg:"),
+            CallbackQueryHandler(handle_expense_image_callback, pattern=r"^expenseimg:"),
+            CallbackQueryHandler(handle_undo, pattern=r"^undo:"),
+            CallbackQueryHandler(handle_undo_batch, pattern=r"^undobatch:"),
+            CallbackQueryHandler(cancel_callback, pattern=r"^cancel$"),
+        ]
+    )
+    return handlers
 
 
-async def _run_bot(token: str) -> None:
-    app = Application.builder().token(token).post_init(_post_init).build()
-    bot_module()._bot_app = app
+def build_conversation_handler() -> ConversationHandler:
+    """Conversation entry points and states.
 
-    conv_handler = ConversationHandler(
+    The saved-card ``quickedit`` callback is an entry point so the edit
+    conversation actually starts; its ``efield``/``econf`` steps live in the
+    conversation states below.
+    """
+    return ConversationHandler(
         entry_points=[
             CommandHandler("start", start),
             CommandHandler("editar", cmd_editar),
+            CallbackQueryHandler(handle_edit_quick, pattern=r"^quickedit:"),
             MessageHandler(filters.VOICE | filters.AUDIO, handle_voice_message),
             MessageHandler(filters.PHOTO | filters.Document.IMAGE, handle_expense_image),
             MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message),
@@ -159,20 +149,60 @@ async def _run_bot(token: str) -> None:
         per_message=False,
     )
 
-    app.add_handler(CommandHandler("presupuesto", cmd_presupuesto))
-    app.add_handler(CommandHandler("gastos", cmd_gastos))
-    app.add_handler(CommandHandler("deshacer", cmd_deshacer))
-    app.add_handler(CommandHandler("cuotas", cmd_cuotas))
-    app.add_handler(CommandHandler("suscripciones", cmd_suscripciones))
-    app.add_handler(CommandHandler("ayuda", cmd_ayuda))
-    app.add_handler(CallbackQueryHandler(handle_report_callback, pattern=r"^report:"))
-    app.add_handler(CallbackQueryHandler(handle_reportimg_callback, pattern=r"^reportimg:"))
-    app.add_handler(CallbackQueryHandler(handle_expense_image_callback, pattern=r"^expenseimg:"))
-    app.add_handler(CallbackQueryHandler(handle_undo, pattern=r"^undo:"))
-    app.add_handler(CallbackQueryHandler(handle_undo_batch, pattern=r"^undobatch:"))
 
-    app.add_handler(conv_handler)
-    app.add_handler(MessageHandler(~filters.TEXT & ~filters.COMMAND, handle_unsupported_message))
+def start_bot(token: str) -> None:
+    """Run the bot synchronously in its own event loop (called from a daemon thread)."""
+    logging.getLogger("telegram").setLevel(logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(_run_bot(token))
+    except Exception as e:
+        logger.error("Bot fatal error: %s", e, exc_info=True)
+        raise
+    finally:
+        loop.close()
+
+
+async def _post_init(app: Application) -> None:
+    """Set menu button, bot commands, and other post-init config."""
+    frontend_url = os.getenv("FRONTEND_URL", "")
+    if frontend_url:
+        try:
+            await app.bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="Abrir Oikonomia",
+                    web_app=WebAppInfo(url=frontend_url),
+                )
+            )
+            logger.info("Set chat menu button to WebApp: %s", frontend_url)
+        except Exception as e:
+            logger.warning("Failed to set menu button: %s", e)
+
+    commands = [(spec.name, spec.description) for spec in menu_commands()]
+    try:
+        await app.bot.set_my_commands(commands)
+        logger.info("Bot commands registered")
+    except Exception as e:
+        logger.warning("Failed to set bot commands: %s", e)
+
+
+async def _run_bot(token: str) -> None:
+    app = Application.builder().token(token).post_init(_post_init).build()
+    bot_module()._bot_app = app
+
+    app.add_handler(build_conversation_handler())
+
+    # Group 1 runs only when the conversation in group 0 did not consume the
+    # update. This keeps /cancelar working inside a flow and makes every other
+    # published command respond outside of one.
+    for handler in build_standalone_handlers():
+        app.add_handler(handler, group=1)
+    app.add_handler(
+        MessageHandler(~filters.TEXT & ~filters.COMMAND, handle_unsupported_message),
+        group=1,
+    )
 
     logger.info("Telegram bot started (polling)")
     await app.initialize()

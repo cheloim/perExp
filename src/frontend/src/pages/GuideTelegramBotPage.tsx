@@ -115,8 +115,8 @@ export default function GuideTelegramBotPage() {
           </p>
           <div className="p-4 rounded-xl bg-[var(--color-primary)]/5 border border-[var(--color-primary)]/20">
             <p className="text-sm">
-              <strong>💡 Ejemplo:</strong> Le escribís "farmacity 3200" y el bot te responde con el
-              gasto parseado, te pide el medio de pago y lo guarda. Todo en menos de 10 segundos.
+              <strong>💡 Ejemplo:</strong> Le escribís "farmacity 3200" y el bot detecta el monto,
+              el comercio y la categoría, y guarda el gasto. Todo en menos de 10 segundos.
             </p>
           </div>
         </Section>
@@ -132,7 +132,7 @@ export default function GuideTelegramBotPage() {
               "Abrí Telegram y buscá @NikoFin_bot",
               "Escribí /start para iniciar la conversación",
               "El bot te va a pedir una clave de 12 caracteres",
-              "En la app web, andá a Configuración → Telegram Bot y copiá la clave",
+              "En Oikonomia, andá a Configuración → Telegram y elegí Vincular con Telegram (o copiá la clave manual)",
               "Pegá la clave en el chat de Telegram",
               "¡Listo! El bot te confirma tu nombre y ya podés registrar gastos",
             ]}
@@ -140,7 +140,7 @@ export default function GuideTelegramBotPage() {
           <div className="mt-3 p-3 rounded-lg border border-[var(--border-color)]">
             <p className="text-xs font-semibold text-[var(--text-primary)] mb-1">Importante:</p>
             <p className="text-xs text-[var(--text-secondary)]">
-              La clave de un solo uso. Después de vincular, se invalida automáticamente. Si
+              La clave es de un solo uso. Después de vincular, se invalida automáticamente. Si
               necesitás reconectar, desde la app podés generar una nueva clave.
             </p>
           </div>
@@ -175,9 +175,8 @@ export default function GuideTelegramBotPage() {
           <Steps
             items={[
               "Escribís el gasto en lenguaje natural",
-              "El bot te muestra el gasto parseado (monto, descripción, categoría)",
-              "Te pide que elijas el medio de pago (tarjeta, efectivo, etc.)",
-              "Confirmás y el gasto se guarda",
+              "El bot detecta monto, descripción, fecha y categoría",
+              "El gasto se guarda y podés editarlo o deshacerlo desde la misma respuesta",
             ]}
           />
         </Section>
@@ -275,23 +274,14 @@ export default function GuideTelegramBotPage() {
         {/* Section 7: Temporal events */}
         <Section id="eventos" icon="bot" title="Eventos temporales">
           <p>
-            Si tenés un evento temporal configurado (vacaciones, un viaje, un casamiento), el bot te
-            pregunta si un gasto pertenece a ese evento cuando la fecha coincide.
+            Los eventos temporales se configuran y asignan desde la plataforma. El bot todavía no te
+            pregunta por un evento al guardar un gasto.
           </p>
-          <Steps
-            items={[
-              "Registrás un gasto normalmente",
-              'Si hay un evento activo en esas fechas, el bot te pregunta: "¿Este gasto pertenece a un evento temporal?"',
-              'Elegís el evento o seleccionás "No vincular"',
-              "El gasto se vincula al evento y se descuenta de su presupuesto",
-            ]}
-          />
           <div className="mt-3 p-3 rounded-lg border border-[var(--border-color)]">
-            <p className="text-xs font-semibold text-[var(--text-primary)] mb-1">Ejemplo:</p>
+            <p className="text-xs font-semibold text-[var(--text-primary)] mb-1">Hoy:</p>
             <p className="text-xs text-[var(--text-secondary)]">
-              Tenés el evento "Vacaciones Europa" del 1 al 15 de julio. Si el 5 de julio le escribís
-              "hotel 85000", el bot te pregunta si pertenece a Vacaciones Europa para vincularlo
-              automáticamente.
+              Registrás el gasto por Telegram y, si pertenece a un evento, lo asignás desde la
+              plataforma. Cuando el flujo esté disponible en el bot, esta guía se actualiza.
             </p>
           </div>
         </Section>
@@ -307,15 +297,32 @@ export default function GuideTelegramBotPage() {
               </p>
             </div>
             <div className="p-3 rounded-lg border border-[var(--border-color)]">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">/help</p>
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                /gastos · /presupuesto · /cuotas · /suscripciones
+              </p>
               <p className="text-xs text-[var(--text-secondary)]">
-                Muestra ejemplos de cómo registrar gastos y usar el bot.
+                Consultas: resumen del mes, presupuestos, cuotas pendientes y suscripciones.
+              </p>
+            </div>
+            <div className="p-3 rounded-lg border border-[var(--border-color)]">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                /editar · /deshacer · /cancelar
+              </p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Correcciones: editá un gasto reciente, deshacé el último o cancelá la operación en
+                curso.
+              </p>
+            </div>
+            <div className="p-3 rounded-lg border border-[var(--border-color)]">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">/ayuda</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Muestra los comandos agrupados por intención y ejemplos para cargar un gasto.
               </p>
             </div>
           </div>
           <p className="mt-2 text-sm">
             <strong>Tip:</strong> También podés escribir "ayuda" en cualquier momento y el bot te
-            muestra los ejemplos.
+            muestra los comandos.
           </p>
         </Section>
 
