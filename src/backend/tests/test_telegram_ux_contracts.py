@@ -5,7 +5,13 @@ from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
 from telegram import InlineKeyboardMarkup
-from telegram.ext import CallbackQueryHandler, CommandHandler, ConversationHandler
+from telegram.ext import (
+    Application,
+    CallbackQueryHandler,
+    CommandHandler,
+    ConversationHandler,
+    MessageHandler,
+)
 
 from app import telegram_bot
 from app.models import Expense
@@ -16,6 +22,7 @@ from app.telegram.app import (
     CONVERSATION_COMMANDS,
     build_conversation_handler,
     build_standalone_handlers,
+    register_handlers,
 )
 from app.telegram.constants import (
     WAITING_EDIT_CONFIRM,
@@ -104,6 +111,17 @@ def test_standalone_handlers_register_cancelar_without_owning_quickedit():
     assert r"^quickedit:" not in callbacks
     assert r"^undo:" in callbacks
     assert "cancelar" in commands
+
+
+def test_handlers_share_one_group_with_the_conversation_first():
+    app = Application.builder().token("123456:test-token").build()
+
+    register_handlers(app)
+
+    assert list(app.handlers) == [0]
+    group = app.handlers[0]
+    assert isinstance(group[0], ConversationHandler)
+    assert isinstance(group[-1], MessageHandler)
 
 
 def test_conversation_entry_points_start_quickedit_and_keep_efield():
