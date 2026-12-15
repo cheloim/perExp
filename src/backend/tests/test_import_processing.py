@@ -87,10 +87,15 @@ def test_load_dataframe_reads_csv_and_excel():
 
 
 def test_expand_installments_generates_past_expenses_and_future_scheduled(db, test_user):
+    # Anchor the current installment to the 1st of this month: the previous one
+    # is always in the past and the next one always in the future, regardless of
+    # the calendar day the suite runs on.
+    today = date.today()
+    current_installment_date = date(today.year, today.month, 1)
     parsed = [
         {
-            "date": "15-11-2026",
-            "_date_obj": date(2026, 11, 15),
+            "date": current_installment_date.strftime("%d-%m-%Y"),
+            "_date_obj": current_installment_date,
             "description": "TIENDA C.02/03",
             "amount": 300.0,
             "currency": "ARS",
