@@ -28,7 +28,7 @@ services/bot_reports.py (pure data functions, no side effects)
 
 - **Shared service layer**: `bot_reports.py` returns plain dataclasses; format/render stays in the bot. This enables future WhatsApp parity by reusing the service functions.
 - **Group-aware**: All queries use `get_group_user_ids()` to include accepted family group members.
-- **Registered before ConversationHandler** in `_run_bot` so commands are matched first.
+- **Registered after the ConversationHandler in the same group**, so commands run when no conversation is active and an active flow keeps its cancel fallback.
 - **CallbackQueryHandler** for `/gastos` period picker (`report:week`, `report:month`).
 
 ## Data Flow

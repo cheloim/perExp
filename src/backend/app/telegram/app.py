@@ -68,9 +68,8 @@ from app.telegram.report_handlers import (
 from app.telegram.runtime import bot_module, logger
 from app.telegram.text_handlers import handle_message, handle_unsupported_message
 
-# Commands that are handled outside the conversation. The conversation owns
-# /start and /editar; everything else is registered globally in group 1 so an
-# active conversation still gets the first chance to cancel the operation.
+# Commands that are handled outside the conversation. The conversation is
+# registered first; these standalone handlers run only when it does not match.
 COMMAND_HANDLERS = {
     "gastos": cmd_gastos,
     "presupuesto": cmd_presupuesto,
@@ -99,6 +98,21 @@ def build_standalone_handlers() -> list[BaseHandler]:
         ]
     )
     return handlers
+
+
+def register_handlers(app: Application) -> None:
+    """Register every handler in one group, conversation first.
+
+    PTB processes every group unless ``ApplicationHandlerStop`` is raised, so
+    splitting the conversation and the standalone handlers into groups would
+    answer the same audio/photo twice. In a single group the first matching
+    handler wins: the conversation can cancel a command mid-flow, and the
+    standalone handlers still answer when no conversation is active.
+    """
+    app.add_handler(build_conversation_handler())
+    for handler in build_standalone_handlers():
+        app.add_handler(handler)
+    app.add_handler(MessageHandler(~filters.TEXT & ~filters.COMMAND, handle_unsupported_message))
 
 
 def build_conversation_handler() -> ConversationHandler:
@@ -192,17 +206,7 @@ async def _run_bot(token: str) -> None:
     app = Application.builder().token(token).post_init(_post_init).build()
     bot_module()._bot_app = app
 
-    app.add_handler(build_conversation_handler())
-
-    # Group 1 runs only when the conversation in group 0 did not consume the
-    # update. This keeps /cancelar working inside a flow and makes every other
-    # published command respond outside of one.
-    for handler in build_standalone_handlers():
-        app.add_handler(handler, group=1)
-    app.add_handler(
-        MessageHandler(~filters.TEXT & ~filters.COMMAND, handle_unsupported_message),
-        group=1,
-    )
+    register_handlers(app)
 
     logger.info("Telegram bot started (polling)")
     await app.initialize()
