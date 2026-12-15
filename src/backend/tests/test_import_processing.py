@@ -9,6 +9,7 @@ import pytest
 
 from app.models import Expense, ImportJob, Notification, User
 from app.services import import_utils, smart_import_core
+from app.services.date_utils import add_months
 from app.services.encryption import compute_hmac
 from app.tasks import import_processor
 
@@ -87,15 +88,16 @@ def test_load_dataframe_reads_csv_and_excel():
 
 
 def test_expand_installments_generates_past_expenses_and_future_scheduled(db, test_user):
-    # Anchor the current installment to the 1st of this month: the previous one
-    # is always in the past and the next one always in the future, regardless of
-    # the calendar day the suite runs on.
     today = date.today()
-    current_installment_date = date(today.year, today.month, 1)
+    first_installment = add_months(today.replace(day=1), -1)
+    second_installment = add_months(first_installment, 1)
+    third_installment = add_months(first_installment, 2)
+    assert first_installment <= today < third_installment
+
     parsed = [
         {
-            "date": current_installment_date.strftime("%d-%m-%Y"),
-            "_date_obj": current_installment_date,
+            "date": second_installment.strftime("%d-%m-%Y"),
+            "_date_obj": second_installment,
             "description": "TIENDA C.02/03",
             "amount": 300.0,
             "currency": "ARS",
@@ -115,6 +117,7 @@ def test_expand_installments_generates_past_expenses_and_future_scheduled(db, te
     assert expenses[1]["_auto_generated"] is True
     assert len(scheduled) == 1
     assert scheduled[0]["installment_number"] == 3
+    assert scheduled[0]["scheduled_date"] == third_installment
     assert scheduled[0]["status"] == "PENDING"
 
 
