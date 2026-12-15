@@ -6,22 +6,27 @@ import resend
 
 logger = logging.getLogger(__name__)
 
-email_api_key = os.getenv("EMAIL_API_KEY")
-if email_api_key:
-    resend.api_key = email_api_key
+DEFAULT_FROM_NAME = "NikoFin"
+DEFAULT_FROM_ADDRESS = "noreply@resend.dev"
+DEFAULT_ADMIN_EMAIL = "admin@nikofin.com"
 
-FROM_NAME = os.getenv("SMTP_FROM", "NikoFin")
-FROM_ADDRESS = os.getenv("SMTP_FROM_ADDRESS", "noreply@resend.dev")
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@nikofin.com")
+
+def _env(name: str, default: str) -> str:
+    """Read an env var, falling back when it is unset or empty."""
+    return os.getenv(name, "").strip() or default
 
 
 def _send(subject: str, html: str, to: str, to_name: str = "") -> bool:
     """Send a transactional email via Resend. Returns True on success."""
+    email_api_key = _env("EMAIL_API_KEY", "")
     if not email_api_key:
         logger.warning("EMAIL_API_KEY not set — cannot send email")
         return False
     try:
-        from_addr = f"{FROM_NAME} <{FROM_ADDRESS}>"
+        resend.api_key = email_api_key
+        from_name = _env("SMTP_FROM", DEFAULT_FROM_NAME)
+        from_address = _env("SMTP_FROM_ADDRESS", DEFAULT_FROM_ADDRESS)
+        from_addr = f"{from_name} <{from_address}>"
         params: resend.Emails.SendParams = {
             "from": from_addr,
             "to": [to],
@@ -116,7 +121,7 @@ def send_report_failure_email(user_id: int, month_str: str, error: str) -> bool:
     result = _send(
         f"[ALERTA] Reporte mensual falló — {month_str} — User {user_id}",
         html,
-        ADMIN_EMAIL,
+        _env("ADMIN_EMAIL", DEFAULT_ADMIN_EMAIL),
     )
     if result:
         logger.info(f"Report failure email sent for user {user_id}, month {month_str}")

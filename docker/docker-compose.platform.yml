@@ -34,9 +34,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       SECRET_KEY: ${SECRET_KEY}
       EMAIL_API_KEY: ${EMAIL_API_KEY}
-      SMTP_FROM: ${SMTP_FROM}
-      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS}
-      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      SMTP_FROM: ${SMTP_FROM:-NikoFin}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-noreply@resend.dev}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@nikofin.com}
       FRONTEND_URL: https://${PLATFORM_DOMAIN}
       BASE_URL: https://${PLATFORM_DOMAIN}
       CORS_ORIGINS: https://${DOMAIN_NAME},https://www.${DOMAIN_NAME},https://${PLATFORM_DOMAIN}
@@ -80,9 +80,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       SECRET_KEY: ${SECRET_KEY}
       EMAIL_API_KEY: ${EMAIL_API_KEY}
-      SMTP_FROM: ${SMTP_FROM}
-      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS}
-      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      SMTP_FROM: ${SMTP_FROM:-NikoFin}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-noreply@resend.dev}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@nikofin.com}
       # El reconcile de usuarios de Grafana corre en celery_worker.
       GRAFANA_INTERNAL_URL: ${GRAFANA_INTERNAL_URL:-http://grafana:3000}
       GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
@@ -118,9 +118,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       SECRET_KEY: ${SECRET_KEY}
       EMAIL_API_KEY: ${EMAIL_API_KEY}
-      SMTP_FROM: ${SMTP_FROM}
-      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS}
-      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      SMTP_FROM: ${SMTP_FROM:-NikoFin}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-noreply@resend.dev}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@nikofin.com}
       TZ: America/Argentina/Buenos_Aires
     restart: unless-stopped
 
