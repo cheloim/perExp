@@ -68,9 +68,8 @@ from app.telegram.report_handlers import (
 from app.telegram.runtime import bot_module, logger
 from app.telegram.text_handlers import handle_message, handle_unsupported_message
 
-# Commands that are handled outside the conversation. The conversation owns
-# /start and /editar; everything else is registered globally in group 1 so an
-# active conversation still gets the first chance to cancel the operation.
+# Commands that are handled outside the conversation. The conversation is
+# registered first; these standalone handlers run only when it does not match.
 COMMAND_HANDLERS = {
     "gastos": cmd_gastos,
     "presupuesto": cmd_presupuesto,

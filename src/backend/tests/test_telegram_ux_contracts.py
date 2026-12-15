@@ -47,6 +47,7 @@ from app.telegram.edit_handlers import (
     handle_edit_value,
 )
 from app.telegram.report_handlers import _format_period_report
+from app.telegram.text_handlers import handle_unsupported_message
 
 
 def test_every_published_command_has_a_handler():
@@ -122,6 +123,7 @@ def test_handlers_share_one_group_with_the_conversation_first():
     group = app.handlers[0]
     assert isinstance(group[0], ConversationHandler)
     assert isinstance(group[-1], MessageHandler)
+    assert group[-1].callback is handle_unsupported_message
 
 
 def test_conversation_entry_points_start_quickedit_and_keep_efield():
