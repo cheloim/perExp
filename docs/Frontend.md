@@ -25,7 +25,7 @@
 | `/login`                        | `LoginPage`                 | Password, Google, Telegram                                            |
 | `/`                             | `Dashboard`                 | KPIs, tendencia, categorías                                           |
 | `/expenses`                     | `ExpensesPage`              | Lista, filtros, bulk, CSV                                             |
-| `/budget`                       | `BudgetPage`                | Plan 50/30/20 y límites por categoría                                 |
+| `/budget`                       | `BudgetPage`                | Plan mensual editable, paraguas 20% y detalle de categorías            |
 | `/cat-dashboard`                | `CategoryDashboard`         | Treemap y drilldown                                                   |
 | `/clasificacion`                | `ClasificacionPage`         | Categorías y tags                                                     |
 | `/categories/:id`               | `ClasificacionPage`         | Detalle de categoría                                                  |

@@ -32,10 +32,12 @@
  *
  * OpenAPI spec version: 1.0.0
  */
-import type { BudgetSummaryResponseCategoriesItem } from "./budgetSummaryResponseCategoriesItem.ts";
+import type { BudgetSummaryItem } from "./budgetSummaryItem.ts";
 import type { BudgetSummaryResponseCurrency } from "./budgetSummaryResponseCurrency.ts";
+import type { BudgetTrendPoint } from "./budgetTrendPoint.ts";
 
 export interface BudgetSummaryResponse {
+  month?: string;
   currency?: BudgetSummaryResponseCurrency;
   /** @nullable */
   fx_rate?: number | null;
@@ -43,7 +45,9 @@ export interface BudgetSummaryResponse {
   fx_rate_date?: string | null;
   /** @nullable */
   fx_rate_source?: string | null;
-  total_budgeted?: number;
+  total_budget?: number;
   total_spent?: number;
-  categories?: BudgetSummaryResponseCategoriesItem[];
+  total_percentage?: number;
+  categories?: BudgetSummaryItem[];
+  trend_6m?: BudgetTrendPoint[];
 }

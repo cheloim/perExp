@@ -36,17 +36,14 @@ import type { BudgetResponseCurrency } from "./budgetResponseCurrency.ts";
 
 export interface BudgetResponse {
   id?: number;
-  user_id?: number;
   category_id?: number;
+  category_name?: string;
+  category_color?: string;
   amount?: number;
   currency?: BudgetResponseCurrency;
   alert_threshold?: number;
+  /** @nullable */
+  alert_thresholds?: number[] | null;
   rollover?: boolean;
   is_active?: boolean;
-  created_at?: string;
-  /** @nullable */
-  category_name?: string | null;
-  /** @nullable */
-  category_color?: string | null;
-  spent?: number;
 }

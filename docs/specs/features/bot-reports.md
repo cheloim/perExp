@@ -8,7 +8,7 @@ Four new Telegram bot commands that return financial reports as structured text 
 
 | Command | Report | Output |
 |---|---|---|
-| `/presupuesto` | Budget status | Total budget vs spent, macro groups (50/30/20 or 60/40) with percentages, categories ≥ threshold flagged 🟡/🔴 |
+| `/presupuesto` | Budget status | Total budget vs spent, three groups (Necesidades, Gustos, Ahorro 20% with assigned amount as spent) with percentages, categories ≥ threshold flagged 🟡/🔴 |
 | `/gastos` | Expense summary | Inline keyboard → 📅 Semana / 🗓️ Mes; totals, income, net, top-5 categories, prev-period delta |
 | `/cuotas` | Upcoming scheduled | PENDING installments/manual within 30 days, grouped by week with totals |
 | `/suscripciones` | Upcoming recurring | Active recurring expenses by next_charge_date with days-until badges |
@@ -48,7 +48,7 @@ services/bot_reports.py (pure data functions, no side effects)
 - Messages > 4096 chars are split at newlines via `_chunk_message()`.
 - Empty states (no budgets, no upcoming, no expenses) return clear "no data" messages.
 - Session validation on callback queries prevents stale-session errors.
-- `BUDGET_AHORRO_ENABLED` flag respected (ahorro group excluded when off).
+- The three groups always come from the monthly plan snapshot; `BUDGET_AHORRO_ENABLED` was removed. The Ahorro group reports the month's assigned amount as its spent value.
 
 ## Tests
 

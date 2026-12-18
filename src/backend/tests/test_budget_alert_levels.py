@@ -50,6 +50,42 @@ def _make_expense(db, user, amount, category_id, date_):
     return expense
 
 
+def _make_snapshot_budget(db, user, cat, amount, thresholds="[0.75, 0.9, 1.0]"):
+    from app.models import BudgetPlan, BudgetPlanCategory, BudgetPlanGroup
+
+    month = date.today().strftime("%Y-%m")
+    plan = BudgetPlan(user_id=user.id, month=month, currency="ARS")
+    db.add(plan)
+    db.flush()
+    for name, display, group_amount in (
+        ("necesidades", "Necesidades", max(amount, 1_000.0)),
+        ("gustos", "Gustos", 0),
+        ("ahorro", "Ahorro", 0),
+    ):
+        db.add(
+            BudgetPlanGroup(
+                plan_id=plan.id,
+                name=name,
+                display_name=display,
+                amount=group_amount,
+                is_active=True,
+            )
+        )
+    row = BudgetPlanCategory(
+        plan_id=plan.id,
+        category_id=cat.id,
+        group_name="necesidades",
+        amount=amount,
+        alert_threshold=0.75,
+        alert_thresholds=thresholds,
+        rollover=False,
+        is_active=True,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
 class TestAlertLevelsHelper:
     def test_default_levels(self):
         from app.services.budget_helpers import DEFAULT_ALERT_LEVELS
@@ -102,19 +138,12 @@ class TestAlertLevelsHelper:
 
 class TestEscalatedNotifications:
     def test_first_cross_creates_one_notification_per_level(self, db):
-        from app.models import Budget, Notification
+        from app.models import Notification
         from app.services.budget_helpers import check_budget_threshold_on_expense
 
         user = _make_user(db, "esc1@test.com")
         cat = _make_category(db, user, "Delivery")
-        budget = Budget(
-            user_id=user.id,
-            category_id=cat.id,
-            amount=10000,
-            alert_thresholds="[0.75, 0.9, 1.0]",
-        )
-        db.add(budget)
-        db.flush()
+        _make_snapshot_budget(db, user, cat, 10000)
 
         today = date.today()
         _make_expense(db, user, 8000, cat.id, today)  # 80% -> crosses 0.75 only
@@ -133,19 +162,12 @@ class TestEscalatedNotifications:
         assert '"level": 0.75' in notifs[0].data
 
     def test_jump_crossing_several_levels_sends_only_the_highest(self, db):
-        from app.models import Budget, Notification
+        from app.models import Notification
         from app.services.budget_helpers import check_budget_threshold_on_expense
 
         user = _make_user(db, "esc2@test.com")
         cat = _make_category(db, user, "Restaurantes")
-        budget = Budget(
-            user_id=user.id,
-            category_id=cat.id,
-            amount=10000,
-            alert_thresholds="[0.75, 0.9, 1.0]",
-        )
-        db.add(budget)
-        db.flush()
+        _make_snapshot_budget(db, user, cat, 10000)
 
         today = date.today()
         _make_expense(db, user, 8000, cat.id, today)
@@ -169,19 +191,12 @@ class TestEscalatedNotifications:
         assert levels == [0.75, 1.0]
 
     def test_one_run_at_146_percent_sends_one_alert(self, db):
-        from app.models import Budget, Notification
+        from app.models import Notification
         from app.services.budget_helpers import check_budget_threshold_on_expense
 
         user = _make_user(db, "esc4@test.com")
         cat = _make_category(db, user, "Necesidades")
-        budget = Budget(
-            user_id=user.id,
-            category_id=cat.id,
-            amount=1_500_000,
-            alert_thresholds="[0.75, 0.9, 1.0]",
-        )
-        db.add(budget)
-        db.flush()
+        _make_snapshot_budget(db, user, cat, 1_500_000)
 
         today = date.today()
         _make_expense(db, user, 2_191_776, cat.id, today)
@@ -199,22 +214,35 @@ class TestEscalatedNotifications:
         assert len(notifs) == 1
         assert '"level": 1.0' in notifs[0].data
 
-    def test_macro_group_crossing_several_levels_sends_one_alert(self, db):
-        from app.models import BudgetGroup, Notification
+    def test_macro_group_does_not_emit_alerts(self, db):
+        from app.models import BudgetPlan, BudgetPlanCategory, BudgetPlanGroup, Notification
         from app.services.budget_helpers import check_budget_threshold_on_expense
 
         user = _make_user(db, "esc6@test.com")
         cat = _make_category(db, user, "Necesidades")
-        group = BudgetGroup(
-            user_id=user.id,
-            name="necesidades",
-            display_name="Necesidades",
-            percentage=0.5,
-            amount=1_500_000,
-            alert_thresholds="[0.75, 0.9, 1.0]",
-            is_active=True,
+        month = date.today().strftime("%Y-%m")
+        plan = BudgetPlan(user_id=user.id, month=month, currency="ARS")
+        db.add(plan)
+        db.flush()
+        db.add(
+            BudgetPlanGroup(
+                plan_id=plan.id,
+                name="necesidades",
+                display_name="Necesidades",
+                amount=1_500_000,
+                is_active=True,
+            )
         )
-        db.add(group)
+        db.add(
+            BudgetPlanCategory(
+                plan_id=plan.id,
+                category_id=cat.id,
+                group_name="necesidades",
+                amount=None,
+                alert_threshold=0.80,
+                is_active=True,
+            )
+        )
         db.flush()
 
         today = date.today()
@@ -222,32 +250,23 @@ class TestEscalatedNotifications:
         check_budget_threshold_on_expense(db, user.id, cat.id, 2_191_776)
         db.commit()
 
-        notifs = (
+        assert (
             db.query(Notification)
             .filter(
                 Notification.user_id == user.id,
                 Notification.type == "budget_warning",
             )
-            .all()
+            .count()
+            == 0
         )
-        assert len(notifs) == 1
-        assert '"group_name": "necesidades"' in notifs[0].data
-        assert '"level": 1.0' in notifs[0].data
 
     def test_a_read_alert_does_not_rearm_the_same_level(self, db):
-        from app.models import Budget, Notification
+        from app.models import Notification
         from app.services.budget_helpers import check_budget_threshold_on_expense
 
         user = _make_user(db, "esc5@test.com")
         cat = _make_category(db, user, "Combustible")
-        budget = Budget(
-            user_id=user.id,
-            category_id=cat.id,
-            amount=10000,
-            alert_thresholds="[0.75, 0.9, 1.0]",
-        )
-        db.add(budget)
-        db.flush()
+        _make_snapshot_budget(db, user, cat, 10000)
 
         today = date.today()
         _make_expense(db, user, 8000, cat.id, today)
@@ -279,19 +298,12 @@ class TestEscalatedNotifications:
         )
 
     def test_no_duplicate_for_same_level(self, db):
-        from app.models import Budget, Notification
+        from app.models import Notification
         from app.services.budget_helpers import check_budget_threshold_on_expense
 
         user = _make_user(db, "esc3@test.com")
         cat = _make_category(db, user, "Combustible")
-        budget = Budget(
-            user_id=user.id,
-            category_id=cat.id,
-            amount=10000,
-            alert_thresholds="[0.75, 0.9, 1.0]",
-        )
-        db.add(budget)
-        db.flush()
+        _make_snapshot_budget(db, user, cat, 10000)
 
         today = date.today()
         _make_expense(db, user, 8000, cat.id, today)

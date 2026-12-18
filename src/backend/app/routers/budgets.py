@@ -1,10 +1,8 @@
-"""Budgets router — HTTP layer for budgets, groups, events and suggestions.
+"""Budgets router — HTTP layer for plans, budgets, groups, events and savings.
 
 The calculations and use cases live in ``app.services.budget_*`` (#569); this
 module only declares the endpoints, keeps the response models and delegates.
 """
-
-import os
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -19,7 +17,12 @@ from app.schemas import (
     BudgetGroupCreate,
     BudgetGroupResponse,
     BudgetGroupUpdate,
+    BudgetOverviewResponse,
+    BudgetPlanUpdate,
     BudgetResponse,
+    BudgetSavingsAssignment,
+    BudgetSavingsAssignmentCreate,
+    BudgetSavingsAssignmentUpdate,
     BudgetSummaryResponse,
     BudgetUpdate,
 )
@@ -30,6 +33,7 @@ from app.services import (
     budget_events,
     budget_groups,
     budget_levels,
+    budget_plan,
     budget_spending,
     budget_suggestions,
 )
@@ -54,7 +58,96 @@ _levels_to_db = budget_levels.levels_to_db
 _levels_from_db = budget_levels.levels_from_db
 auto_assign_budget_group = budget_assignment.auto_assign_budget_group
 
-# ─── Budget CRUD ──────────────────────────────────────────────────
+
+# ─── Monthly plan (overview + atomic editor) ──────────────────────
+
+
+@router.get(
+    "/overview",
+    response_model=BudgetOverviewResponse,
+    summary="Get monthly budget overview",
+    description=(
+        "Return the monthly plan snapshot for the screen and the 20% umbrella, "
+        "including categories, spending, savings assignments and prepayments."
+    ),
+)
+def get_budget_overview(
+    month: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Get the monthly plan overview without mutating any snapshot."""
+    return budget_plan.build_overview(db, current_user.id, month)
+
+
+@router.put(
+    "/plan",
+    response_model=BudgetOverviewResponse,
+    summary="Edit the monthly plan snapshot",
+    description=(
+        "Atomically update group envelopes and category budgets for an editable "
+        "month. Past months are read-only and envelope overflows are rejected."
+    ),
+)
+def update_budget_plan(
+    data: BudgetPlanUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Update the plan of a month and return its updated overview."""
+    return budget_plan.update_plan(db, current_user.id, data)
+
+
+# ─── Manual 20% savings assignments ───────────────────────────────
+
+
+@router.post(
+    "/savings/assignments",
+    response_model=BudgetSavingsAssignment,
+    status_code=201,
+    summary="Create a savings assignment",
+    description="Register a manual savings/investment entry for the 20% umbrella.",
+)
+def create_savings_assignment(
+    data: BudgetSavingsAssignmentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Create a manual savings assignment."""
+    return budget_plan.create_savings_assignment(db, current_user.id, data)
+
+
+@router.put(
+    "/savings/assignments/{assignment_id}",
+    response_model=BudgetSavingsAssignment,
+    summary="Update a savings assignment",
+    description="Update date, amount, label or note of a manual savings assignment.",
+)
+def update_savings_assignment(
+    assignment_id: int,
+    data: BudgetSavingsAssignmentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Update a manual savings assignment."""
+    return budget_plan.update_savings_assignment(db, assignment_id, current_user.id, data)
+
+
+@router.delete(
+    "/savings/assignments/{assignment_id}",
+    summary="Delete a savings assignment",
+    description="Delete a manual savings assignment owned by the authenticated user.",
+)
+def delete_savings_assignment(
+    assignment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Delete a manual savings assignment."""
+    return budget_plan.delete_savings_assignment(db, assignment_id, current_user.id)
+
+
+# ─── Budget CRUD (legacy shims over the current snapshot) ─────────
 
 
 @router.get(
@@ -143,11 +236,12 @@ def budget_summary(
     description="Analyze the last 3 months of spending and suggest budget amounts per category.",
 )
 def suggest_budgets(
+    month: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Analyze last 3 months and suggest budgets based on spending patterns."""
-    return budget_suggestions.build_suggestions(db, current_user.id)
+    return budget_suggestions.build_suggestions(db, current_user.id, month)
 
 
 # ─── Budget Groups (50/30/20) ─────────────────────────────────────
@@ -160,11 +254,12 @@ def suggest_budgets(
     description="Return all active budget groups (50/30/20 or 60/40) with committed and spent amounts.",
 )
 def list_budget_groups(
+    month: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """List all budget groups for the current user with computed fields."""
-    return budget_groups.list_groups(db, current_user.id)
+    return budget_groups.list_groups(db, current_user.id, month)
 
 
 @router.post(
@@ -200,19 +295,19 @@ def update_budget_group(
 
 @router.post(
     "/groups/init",
+    response_model=list[BudgetGroupResponse],
     summary="Initialize default budget groups",
-    description="Create default budget groups (60/40 or 50/30/20) based on the provided monthly income.",
+    description=(
+        "Create or guarantee the current month plan snapshot with its three groups "
+        "(monthly_income is deprecated and ignored)."
+    ),
 )
 def init_default_groups(
-    monthly_income: float,
+    monthly_income: float | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Initialize default budget groups based on monthly income.
-
-    When BUDGET_AHORRO_ENABLED=false (default): creates 2 groups (60/40)
-    When BUDGET_AHORRO_ENABLED=true: creates 3 groups (50/30/20)
-    """
+    """Ensure the current month plan exists."""
     return budget_groups.init_default_groups(db, current_user.id, monthly_income)
 
 
@@ -284,7 +379,7 @@ def delete_budget_event(
 @router.put(
     "/category-group/{category_id}",
     summary="Assign category to budget group",
-    description="Assign a category to a macro group: necesidades, gustos, or ahorro.",
+    description="Assign a category to an expense envelope: necesidades or gustos.",
 )
 def update_category_group(
     category_id: int,
@@ -292,7 +387,7 @@ def update_category_group(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Assign a category to a macro group (necesidades/gustos/ahorro)."""
+    """Assign a category to a macro group (necesidades/gustos)."""
     return budget_assignment.assign_category_group(db, category_id, current_user.id, group_name)
 
 
@@ -302,7 +397,7 @@ def update_category_group(
 @router.post(
     "/auto-assign-groups",
     summary="Auto-assign categories to groups",
-    description="Automatically assign all user categories to macro groups based on name keywords.",
+    description="Automatically assign all user categories to expense groups based on name keywords.",
 )
 def auto_assign_all_categories(
     db: Session = Depends(get_db),
@@ -318,12 +413,11 @@ def auto_assign_all_categories(
 @router.get(
     "/config",
     summary="Get budget configuration",
-    description="Return budget feature flags such as whether the ahorro group is enabled.",
+    description="Return budget compatibility flags.",
 )
 def get_budget_config():
     """Return budget configuration flags."""
-    ahorro_enabled = os.getenv("BUDGET_AHORRO_ENABLED", "false").lower() == "true"
-    return {"ahorro_enabled": ahorro_enabled}
+    return {"ahorro_enabled": True}
 
 
 # ─── Link Expenses to Event ─────────────────────────────────────

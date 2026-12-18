@@ -1,7 +1,7 @@
 # Modelo de datos
 
 > Reescrito el 2026-10-30 contra `src/backend/app/models/`. La versión anterior mostraba 10
-> entidades; el esquema real tiene **30 tablas**.
+> entidades; el esquema real tiene **39 tablas**.
 
 ## Cómo leer este documento
 
@@ -17,7 +17,9 @@ User 1───N GroupMember N───1 Group
   ├──N Account 1───N Card 1───N CardClosing
   ├──N Category (auto-referenciada: padre/hijo)
   ├──N Tag N───N Expense (ExpenseTag)
-  ├──N Budget 1───N BudgetGroup
+  ├──N BudgetPlan 1───N BudgetPlanGroup
+  │                └──N BudgetPlanCategory
+  ├──N BudgetSavingsAssignment
   ├──N RecurringExpense
   ├──N ScheduledExpense
   ├──N Investment
@@ -29,7 +31,7 @@ User 1───N GroupMember N───1 Group
 | `users` | `is_admin`, `mfa_enabled`, `email_verified`, `force_password_change`, tokens de Google y WhatsApp |
 | `groups`, `group_members` | Membresía con `role` y estado `accepted`/`pending`. Los queries de grupo deben filtrar `accepted`. |
 | `accounts`, `cards`, `card_closings` | Una cuenta agrupa tarjetas. El cierre define período de facturación y vencimiento. |
-| `categories` | Jerárquica (auto-FK), con `budget_group` (`necesidades`/`gustos`/`ahorro`) para 50/30/20. |
+| `categories` | Jerárquica (auto-FK), con `budget_group` por defecto (`necesidades`/`gustos`; el valor legacy `ahorro` se mapea a `gustos` al migrar). |
 | `expenses` | Entidad central. `is_income` distingue ingreso; `amount` es `Float`. |
 
 ## Gastos, cuotas y recurrencia
@@ -54,15 +56,32 @@ User 1───N GroupMember N───1 Group
 ## Presupuesto
 
 ```
-Budget 1───N BudgetGroup 1───N (límites por categoría)
-   │
-   └──N BudgetEvent   (histórico de cambios)
+BudgetPlan 1───N BudgetPlanGroup
+    │
+    └──N BudgetPlanCategory
+BudgetSavingsAssignment  (registro manual del 20%)
+BudgetEvent              (eventos temporales con fechas)
+Legacy: budgets / budget_groups (solo rollback)
 ```
 
-- Un `Budget` es mensual y pertenece a un usuario.
-- `BudgetGroup` representa necesidades/gustos/ahorro.
-- `BudgetEvent` guarda el histórico para auditoría y para explicar cambios.
-- El modelo 50/30/20 se calcula sobre ingresos declarados, no sobre el total gastado.
+- `budget_plans` guarda un snapshot mensual por usuario (`user_id`, `month`, `currency`).
+  `budget_plan_groups` contiene los tres grupos (Necesidades, Gustos, Ahorro 20%) con montos
+  editables a mano; los porcentajes se derivan de esos montos.
+- Al abrir un mes nuevo se copia el anterior (copiar-adelante); editar un mes no modifica
+  snapshots pasados, que quedan de solo lectura.
+- `budget_plan_categories` congela por mes el grupo, presupuesto, `rollover` y niveles de
+  alerta de cada categoría. Las categorías creadas después de un snapshot se virtualizan sin
+  mutarlo.
+- `budget_savings_assignments` registra manualmente los aportes de Ahorro/Inversión (fecha,
+  monto, moneda, etiqueta opcional, nota cifrada). Los Adelantos del 20% se derivan de
+  `loan_prepayments` (capital sin comisión) y son de solo lectura.
+- El 20% se mide mensual (asignado del mes contra la meta del paraguas) y acumulado desde el
+  corte (primer día del mes del plan más antiguo) hasta el fin del mes seleccionado; no hay
+  meta acumulada.
+- No se pide ingreso: la regla 50/30/20 es orientativa y se deriva de los tres montos del plan.
+- `BudgetEvent` sigue siendo el presupuesto temporal con fechas y categorías.
+- Las tablas legacy `budgets` y `budget_groups` se conservan intactas para rollback y se
+  migran al snapshot del mes de estreno.
 
 ## Importaciones
 

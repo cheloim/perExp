@@ -29,7 +29,7 @@ Personal finance management with intelligent bank statement import, AI auto-cate
 - **Installments**: Track installment purchases with automatic expansion; bots divide total by installment count
 - **Investments**: Sync with IOL and Portfolio Personal via Yahoo Finance
 - **AI Analysis**: Chat with AI to query expenses and get trend analysis
-- **Budgets**: 50/30/20 macro groups with category-level budgets and temporal events
+- **Budgets**: monthly editable plan with 50/30/20 envelopes, category budgets, 20% savings/investments umbrella, loan prepayments and temporal events
 - **Family Groups**: Share expenses with your family via invite codes
 - **Telegram Bot**: Log expenses via Telegram (@NikoFin_bot) with natural language parsing
 - **WhatsApp Bot**: Log expenses via WhatsApp (Meta Cloud API)

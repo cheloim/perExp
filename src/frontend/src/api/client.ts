@@ -9,6 +9,10 @@ import type {
   Budget,
   BudgetGroup,
   BudgetEvent,
+  BudgetOverviewResponse,
+  BudgetPlanUpdatePayload,
+  BudgetSavingsAssignment,
+  BudgetSavingsAssignmentInput,
   BudgetSummaryResponse,
   BudgetSuggestion,
   Card,
@@ -525,8 +529,31 @@ export const getBudgetSummary = (month?: string) => {
   return api.get<BudgetSummaryResponse>("/budgets/summary", { params }).then((r) => r.data);
 };
 
-export const getBudgetSuggestions = () =>
-  api.get<{ suggestions: BudgetSuggestion[] }>("/budgets/suggest").then((r) => r.data);
+export const getBudgetSuggestions = (month?: string) => {
+  const params = month ? { month } : {};
+  return api
+    .get<{ suggestions: BudgetSuggestion[] }>("/budgets/suggest", { params })
+    .then((r) => r.data);
+};
+
+// Monthly plan overview and focused editor
+export const getBudgetOverview = (month?: string) => {
+  const params = month ? { month } : {};
+  return api.get<BudgetOverviewResponse>("/budgets/overview", { params }).then((r) => r.data);
+};
+
+export const updateBudgetPlan = (data: BudgetPlanUpdatePayload) =>
+  api.put<BudgetOverviewResponse>("/budgets/plan", data).then((r) => r.data);
+
+// Manual savings/investment assignments (20% umbrella)
+export const createSavingsAssignment = (data: BudgetSavingsAssignmentInput) =>
+  api.post<BudgetSavingsAssignment>("/budgets/savings/assignments", data).then((r) => r.data);
+
+export const updateSavingsAssignment = (id: number, data: Partial<BudgetSavingsAssignmentInput>) =>
+  api.put<BudgetSavingsAssignment>(`/budgets/savings/assignments/${id}`, data).then((r) => r.data);
+
+export const deleteSavingsAssignment = (id: number) =>
+  api.delete(`/budgets/savings/assignments/${id}`).then((r) => r.data);
 
 // Budget Groups (50/30/20)
 export const getBudgetGroups = () => api.get<BudgetGroup[]>("/budgets/groups").then((r) => r.data);

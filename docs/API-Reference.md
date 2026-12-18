@@ -8,7 +8,7 @@
 
 | Recursos | Dónde |
 |---|---|
-| Contrato curado (entrada de orval) | `docs/specs/openapi.yaml` — 184 paths |
+| Contrato curado (entrada de orval) | `docs/specs/openapi.yaml` — 209 paths |
 | Contrato inferido por FastAPI | `GET /docs` (Swagger UI) y `GET /openapi.json` |
 | Gate de sincronía | `src/backend/tests/test_openapi_contract.py` |
 
@@ -46,7 +46,7 @@ bloqueo de `/metrics`).
 | `admin` | `/admin` | 33 | Usuarios, flags, impersonación, health, logs |
 | `auth` | `/auth` | 26 | Login, registro, OAuth, Telegram, sesión |
 | `investments` | `/investments` | 22 | Portfolio, brokers, precios, asistente |
-| `budgets` | `/budgets` | 19 | Presupuestos y grupos 50/30/20 |
+| `budgets` | `/budgets` | 24 | Plan mensual, grupos 50/30/20, paraguas 20% y asignaciones |
 | `expenses` | `/expenses` | 18 | CRUD, bulk, stats, export |
 | `dashboard` | `/dashboard` | 17 | KPIs, tendencias, categorías, próximos vencimientos |
 | `notifications` | `/notifications` | 9 | Bandeja y stream SSE |
@@ -67,7 +67,7 @@ bloqueo de `/metrics`).
 | `card_closings` | `/card-closings` | 2 | Cierres de tarjeta |
 | `capture` | `/capture` | 2 | Transcripción de voz e import por imagen |
 
-**Total: 23 routers, 214 operaciones.** Coincide exactamente con `operationId` en
+**Total: 23 routers, 243 operaciones.** Coincide exactamente con `operationId` en
 `specs/openapi.yaml`.
 
 ## Autenticación

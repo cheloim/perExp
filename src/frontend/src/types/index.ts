@@ -247,6 +247,7 @@ export interface BudgetSummaryItem {
   percentage: number;
   status: "ok" | "warning" | "exceeded" | "no_budget";
   has_budget: boolean;
+  alert_thresholds?: number[] | null;
   children: BudgetSummaryItem[];
 }
 
@@ -289,6 +290,93 @@ export interface BudgetSuggestion {
   currency?: string;
   has_budget: boolean;
   current_budget: number;
+}
+
+export type BudgetPlanGroupName = "necesidades" | "gustos" | "ahorro";
+export type BudgetExpenseGroupName = "necesidades" | "gustos";
+export type BudgetSavingsLabel = "ahorro" | "inversion" | null;
+
+export interface BudgetOverviewGroup {
+  name: BudgetPlanGroupName;
+  display_name: string;
+  amount: number;
+  percentage: number;
+  spent: number;
+  status: "ok" | "warning" | "exceeded" | "no_budget";
+  budgeted_categories: number;
+  unassigned: number;
+}
+
+export interface BudgetSavingsAssignment {
+  id: number;
+  date: string;
+  amount: number;
+  currency: string;
+  label: BudgetSavingsLabel;
+  note: string;
+}
+
+export interface BudgetSavingsAssignmentInput {
+  date: string;
+  amount: number;
+  label?: BudgetSavingsLabel;
+  note?: string;
+}
+
+export interface BudgetSavingsPrepayment {
+  id: number;
+  loan_id: number;
+  date: string;
+  amount: number;
+  loan_label: string;
+}
+
+export interface BudgetSavingsSummary {
+  target: number;
+  assigned: number;
+  percentage: number;
+  remaining: number;
+  met: boolean;
+  ahorro_inversion: { assigned: number; accumulated: number };
+  adelantos: { assigned: number; accumulated: number };
+  accumulated: number;
+  cutoff_month: string | null;
+  manual_assignments: BudgetSavingsAssignment[];
+  prepayments: BudgetSavingsPrepayment[];
+}
+
+export interface BudgetOverviewResponse {
+  month: string;
+  currency: string;
+  has_plan: boolean;
+  editable: boolean;
+  cutoff_month: string | null;
+  fx_rate?: number | null;
+  fx_rate_date?: string | null;
+  fx_rate_source?: string | null;
+  totals: {
+    expense_budget: number;
+    expense_spent: number;
+    expense_percentage: number;
+    expense_remaining: number;
+  };
+  groups: BudgetOverviewGroup[];
+  savings: BudgetSavingsSummary;
+  categories: BudgetSummaryItem[];
+  trend_6m: BudgetTrendPoint[];
+}
+
+export interface BudgetPlanCategoryUpdate {
+  category_id: number;
+  group_name?: BudgetExpenseGroupName;
+  amount?: number | null;
+  alert_thresholds?: number[];
+}
+
+export interface BudgetPlanUpdatePayload {
+  month: string;
+  groups?: Partial<Record<BudgetPlanGroupName, number>>;
+  categories?: BudgetPlanCategoryUpdate[];
 }
 
 export interface CategorySuggestion {

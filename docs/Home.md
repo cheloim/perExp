@@ -11,7 +11,7 @@ Tracking personal finances across credit cards, bank accounts, and investments i
 - **Tracking investments** synced with Argentine brokers (IOL, PPI) via Yahoo Finance
 - **Logging expenses on-the-go** via Telegram and WhatsApp bots that understand natural language
 - **Sharing finances** with family members through group invites
-- **Managing budgets** with 50/30/20 macro groups and category-level limits
+- **Managing budgets** with a monthly editable plan, 50/30/20 envelopes, category budgets and the 20% umbrella (savings/investments + loan prepayments)
 
 ## Documentation
 
@@ -26,7 +26,7 @@ Tracking personal finances across credit cards, bank accounts, and investments i
 | [Family Groups](Family-Groups.md)   | Multi-user sharing, invite flow                         |
 | [Investments](Investments.md)       | IOL/PPI sync, Yahoo Finance, price refresh scheduler    |
 | [Authentication](Authentication.md) | JWT, Google OAuth, MFA, password reset                  |
-| [Budgets](Budgets.md)               | 50/30/20 groups, temporal events, category budgets      |
+| [Budgets](Budgets.md)               | Plan mensual, grupos 50/30/20, paraguas 20%, eventos    |
 | [API Reference](API-Reference.md)   | All routers and key endpoints                           |
 | [Deployment](Deployment.md)         | Docker/Podman setup, CI/CD pipeline, secrets            |
 | [Frontend](Frontend.md)             | Routes, key components, state management                |

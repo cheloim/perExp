@@ -1833,6 +1833,103 @@ paths:
               schema:
                 $ref: '#/components/schemas/BudgetResponse'
 
+  /budgets/overview:
+    get:
+      tags: [budgets]
+      summary: Get monthly budget overview
+      operationId: getBudgetOverview
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
+      responses:
+        '200':
+          description: Monthly budget overview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetOverviewResponse'
+
+  /budgets/plan:
+    put:
+      tags: [budgets]
+      summary: Edit the monthly plan snapshot
+      operationId: updateBudgetPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetPlanUpdate'
+      responses:
+        '200':
+          description: Updated monthly budget overview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetOverviewResponse'
+
+  /budgets/savings/assignments:
+    post:
+      tags: [budgets]
+      summary: Create a savings assignment
+      operationId: createSavingsAssignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetSavingsAssignmentCreate'
+      responses:
+        '201':
+          description: Savings assignment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetSavingsAssignment'
+
+  /budgets/savings/assignments/{assignment_id}:
+    parameters:
+      - name: assignment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags: [budgets]
+      summary: Update a savings assignment
+      operationId: updateSavingsAssignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetSavingsAssignmentUpdate'
+      responses:
+        '200':
+          description: Savings assignment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetSavingsAssignment'
+    delete:
+      tags: [budgets]
+      summary: Delete a savings assignment
+      operationId: deleteSavingsAssignment
+      responses:
+        '200':
+          description: Savings assignment deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+
   /budgets/summary:
     get:
       tags: [budgets]
@@ -1859,6 +1956,13 @@ paths:
       tags: [budgets]
       summary: Suggest budget amounts based on historical spending
       operationId: suggestBudgets
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
       responses:
         '200':
           description: Suggested amounts
@@ -1888,7 +1992,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BudgetCreate'
+              $ref: '#/components/schemas/BudgetUpdate'
       responses:
         '200':
           description: Budget updated
@@ -1923,6 +2027,13 @@ paths:
       tags: [budgets]
       summary: List budget groups (50/30/20)
       operationId: listBudgetGroups
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: string
+            nullable: true
       responses:
         '200':
           description: Budget group list
@@ -1962,9 +2073,11 @@ paths:
       parameters:
         - name: monthly_income
           in: query
-          required: true
+          required: false
+          deprecated: true
           schema:
             type: number
+            nullable: true
             title: Monthly Income
   /budgets/groups/{group_id}:
     parameters:
@@ -1982,7 +2095,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BudgetGroupCreate'
+              $ref: '#/components/schemas/BudgetGroupUpdate'
       responses:
         '200':
           description: Budget group updated
@@ -6059,19 +6172,18 @@ components:
         alert_threshold:
           type: number
           default: 0.80
+        alert_thresholds:
+          type: array
+          items:
+            type: number
+          nullable: true
         rollover:
           type: boolean
           default: false
 
-    BudgetResponse:
+    BudgetUpdate:
       type: object
       properties:
-        id:
-          type: integer
-        user_id:
-          type: integer
-        category_id:
-          type: integer
         amount:
           type: number
         currency:
@@ -6079,25 +6191,286 @@ components:
           enum: [ARS, USD]
         alert_threshold:
           type: number
+        alert_thresholds:
+          type: array
+          items:
+            type: number
+          nullable: true
         rollover:
           type: boolean
         is_active:
           type: boolean
-        created_at:
-          type: string
-          format: date-time
+
+    BudgetResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        category_id:
+          type: integer
         category_name:
           type: string
-          nullable: true
         category_color:
           type: string
+        amount:
+          type: number
+        currency:
+          type: string
+          enum: [ARS, USD]
+        alert_threshold:
+          type: number
+        alert_thresholds:
+          type: array
+          items:
+            type: number
           nullable: true
+        rollover:
+          type: boolean
+        is_active:
+          type: boolean
+
+    BudgetPlanGroupAmounts:
+      type: object
+      properties:
+        necesidades:
+          type: number
+          nullable: true
+        gustos:
+          type: number
+          nullable: true
+        ahorro:
+          type: number
+          nullable: true
+
+    BudgetPlanCategoryUpdate:
+      type: object
+      required: [category_id]
+      properties:
+        category_id:
+          type: integer
+        group_name:
+          type: string
+          nullable: true
+          enum: [necesidades, gustos]
+        amount:
+          type: number
+          nullable: true
+        alert_thresholds:
+          type: array
+          items:
+            type: number
+          nullable: true
+
+    BudgetPlanUpdate:
+      type: object
+      required: [month]
+      properties:
+        month:
+          type: string
+        groups:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/BudgetPlanGroupAmounts'
+        categories:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/BudgetPlanCategoryUpdate'
+
+    BudgetSavingsAssignmentCreate:
+      type: object
+      required: [date, amount]
+      properties:
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+        label:
+          type: string
+          nullable: true
+          enum: [ahorro, inversion]
+        note:
+          type: string
+          default: ''
+
+    BudgetSavingsAssignmentUpdate:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          nullable: true
+        amount:
+          type: number
+          nullable: true
+        label:
+          type: string
+          nullable: true
+          enum: [ahorro, inversion]
+        note:
+          type: string
+          nullable: true
+
+    BudgetSavingsAssignment:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+        currency:
+          type: string
+        label:
+          type: string
+          nullable: true
+          enum: [ahorro, inversion]
+        note:
+          type: string
+
+    BudgetSavingsPrepayment:
+      type: object
+      properties:
+        id:
+          type: integer
+        loan_id:
+          type: integer
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+        loan_label:
+          type: string
+
+    BudgetSavingsSubgroup:
+      type: object
+      properties:
+        assigned:
+          type: number
+        accumulated:
+          type: number
+
+    BudgetSavingsSummary:
+      type: object
+      properties:
+        target:
+          type: number
+        assigned:
+          type: number
+        percentage:
+          type: number
+        remaining:
+          type: number
+        met:
+          type: boolean
+        ahorro_inversion:
+          $ref: '#/components/schemas/BudgetSavingsSubgroup'
+        adelantos:
+          $ref: '#/components/schemas/BudgetSavingsSubgroup'
+        accumulated:
+          type: number
+        cutoff_month:
+          type: string
+          nullable: true
+        manual_assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetSavingsAssignment'
+        prepayments:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetSavingsPrepayment'
+
+    BudgetOverviewGroup:
+      type: object
+      properties:
+        name:
+          type: string
+          enum: [necesidades, gustos, ahorro]
+        display_name:
+          type: string
+        amount:
+          type: number
+        percentage:
+          type: number
         spent:
+          type: number
+        status:
+          type: string
+          enum: [ok, warning, exceeded, no_budget]
+        budgeted_categories:
+          type: number
+        unassigned:
+          type: number
+
+    BudgetOverviewTotals:
+      type: object
+      properties:
+        expense_budget:
+          type: number
+        expense_spent:
+          type: number
+        expense_percentage:
+          type: number
+        expense_remaining:
+          type: number
+
+    BudgetSummaryItem:
+      type: object
+      properties:
+        category_id:
+          type: integer
+          nullable: true
+        category_name:
+          type: string
+        category_color:
+          type: string
+        budget_group:
+          type: string
+        currency:
+          type: string
+        budget_amount:
+          type: number
+        spent_amount:
+          type: number
+        avg_monthly:
+          type: number
+        months_with_data:
+          type: integer
+        percentage:
+          type: number
+        status:
+          type: string
+          enum: [ok, warning, exceeded, no_budget]
+        has_budget:
+          type: boolean
+        alert_thresholds:
+          type: array
+          items:
+            type: number
+          nullable: true
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetSummaryItem'
+
+    BudgetTrendPoint:
+      type: object
+      properties:
+        month:
+          type: string
+        total:
           type: number
 
     BudgetSummaryResponse:
       type: object
       properties:
+        month:
+          type: string
         currency:
           type: string
           enum: [ARS, USD]
@@ -6110,14 +6483,61 @@ components:
         fx_rate_source:
           type: string
           nullable: true
-        total_budgeted:
+        total_budget:
           type: number
         total_spent:
+          type: number
+        total_percentage:
           type: number
         categories:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/BudgetSummaryItem'
+        trend_6m:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetTrendPoint'
+
+    BudgetOverviewResponse:
+      type: object
+      properties:
+        month:
+          type: string
+        currency:
+          type: string
+          enum: [ARS, USD]
+        has_plan:
+          type: boolean
+        editable:
+          type: boolean
+        cutoff_month:
+          type: string
+          nullable: true
+        fx_rate:
+          type: number
+          nullable: true
+        fx_rate_date:
+          type: string
+          nullable: true
+        fx_rate_source:
+          type: string
+          nullable: true
+        totals:
+          $ref: '#/components/schemas/BudgetOverviewTotals'
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetOverviewGroup'
+        savings:
+          $ref: '#/components/schemas/BudgetSavingsSummary'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetSummaryItem'
+        trend_6m:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetTrendPoint'
 
     BudgetGroupCreate:
       type: object
@@ -6137,16 +6557,45 @@ components:
           enum: [ARS, USD]
           default: ARS
 
+    BudgetGroupUpdate:
+      type: object
+      properties:
+        display_name:
+          type: string
+        percentage:
+          type: number
+        amount:
+          type: number
+        currency:
+          type: string
+          enum: [ARS, USD]
+        alert_thresholds:
+          type: array
+          items:
+            type: number
+          nullable: true
+        is_active:
+          type: boolean
+
+    BudgetGroupCategory:
+      type: object
+      properties:
+        category_id:
+          type: integer
+        category_name:
+          type: string
+        category_color:
+          type: string
+        budgeted:
+          type: number
+        spent:
+          type: number
+
     BudgetGroupResponse:
       type: object
       properties:
         id:
           type: integer
-        user_id:
-          type: integer
-        currency:
-          type: string
-          enum: [ARS, USD]
         name:
           type: string
         display_name:
@@ -6155,8 +6604,24 @@ components:
           type: number
         amount:
           type: number
+        currency:
+          type: string
+          enum: [ARS, USD]
         spent:
           type: number
+        committed:
+          type: number
+        available:
+          type: number
+        alert_thresholds:
+          type: array
+          items:
+            type: number
+          nullable: true
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/BudgetGroupCategory'
         is_active:
           type: boolean
 

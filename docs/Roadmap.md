@@ -8,7 +8,7 @@
 | admin-panel | full | ✅ Done | Administrative panel for platform management including user oversight, | - | - |
 | analysis | full | ✅ Done | Enables users to ask natural language questions about their spending patterns. Q... | - | - |
 | auth | full | ✅ Done | Complete authentication system supporting local credentials, Google/Apple OAuth, | - | - |
-| budgets | full | ✅ Done | Monthly budget management with 50/30/20 rule support. Budgets are set per | - | - |
+| budgets | full | ✅ Done | Monthly budget plans stored as per-user monthly snapshots. Each snapshot has | - | - |
 | card-closings | full | ✅ Done | Card billing period management allowing users to define closing and due dates | - | - |
 | cards | full | ✅ Done | CRUD management for credit and debit cards. Cards are the primary payment method | - | - |
 | categories | full | ✅ Done | Hierarchical category system for organizing expenses. Categories support up to | - | - |
