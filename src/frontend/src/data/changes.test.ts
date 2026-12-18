@@ -45,4 +45,18 @@ describe("release changelog", () => {
     expect(latest?.features.some((feature) => feature.title.includes("Créditos"))).toBe(true);
     expect(credits?.features.some((feature) => feature.title.includes("Créditos"))).toBe(true);
   });
+
+  it("ships v1.10 with the 1.9.x roundup, budget umbrella and loan deletion", () => {
+    const latest = getVersion("v1.10");
+
+    expect(latest?.previous).toBe("v1.9");
+    expect(latest?.summary).toContain("1.9.x");
+    expect(latest?.summary).toContain("paraguas 20%");
+    expect(latest?.features).toHaveLength(6);
+    expect(latest?.features.some((feature) => feature.title.includes("Presupuesto"))).toBe(true);
+    expect(
+      latest?.features.some((feature) => feature.description.includes("eliminar un crédito")),
+    ).toBe(true);
+    expect(latest?.features.some((feature) => feature.title.includes("Reportes"))).toBe(true);
+  });
 });

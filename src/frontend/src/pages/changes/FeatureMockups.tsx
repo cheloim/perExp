@@ -1644,3 +1644,486 @@ export function MiniAppA11yMockup() {
     </div>
   );
 }
+
+/* ─── v1.10: Monthly budget plan with 20% umbrella ────── */
+
+export function BudgetPlanV110Mockup() {
+  const cards = [
+    {
+      label: "Necesidades · 50%",
+      amount: "$1.500.000",
+      meta: "101% · Excedido",
+      width: "100%",
+      color: "var(--color-danger)",
+      metaClass: "text-[var(--color-danger-text)]",
+    },
+    {
+      label: "Gustos · 30%",
+      amount: "$900.000",
+      meta: "65% · Restan $316.966",
+      width: "65%",
+      color: "var(--color-primary)",
+      metaClass: "text-[var(--text-tertiary)]",
+    },
+  ];
+  return (
+    <div className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-[var(--text-primary)]">Presupuesto</p>
+          <p className="text-[10px] text-[var(--text-tertiary)]">
+            Diciembre 2026 · Plan mensual · Montos en ARS
+          </p>
+        </div>
+        <span className="rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-[9px] font-semibold text-[var(--color-on-primary)]">
+          Editar plan
+        </span>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {cards.map((card) => (
+          <div
+            key={card.label}
+            className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-2.5"
+          >
+            <p className="text-[8px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
+              {card.label}
+            </p>
+            <p className="mt-1 text-base font-bold tabular-nums text-[var(--text-primary)]">
+              {card.amount}
+            </p>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border-color)]">
+              <div
+                className="h-full rounded-full"
+                style={{ width: card.width, backgroundColor: card.color }}
+              />
+            </div>
+            <p className={`mt-1.5 text-[9px] font-medium ${card.metaClass}`}>{card.meta}</p>
+          </div>
+        ))}
+        <div className="rounded-xl border border-[var(--color-success)]/30 bg-[var(--color-success)]/5 p-2.5">
+          <p className="text-[8px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
+            Ahorro · 20%
+          </p>
+          <p className="mt-1 text-base font-bold tabular-nums text-[var(--text-primary)]">
+            $600.000
+          </p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border-color)]">
+            <div className="h-full w-[58%] rounded-full bg-[var(--color-success)]" />
+          </div>
+          <p className="mt-1.5 text-[9px] font-medium text-[var(--color-success-text)]">
+            Asignado $350.000 · 58%
+          </p>
+          <div className="mt-2 space-y-1 border-t border-[var(--border-color)] pt-1.5 text-[8px] text-[var(--text-secondary)]">
+            <div className="flex justify-between gap-2">
+              <span>Ahorro/Inversión</span>
+              <b className="tabular-nums text-[var(--text-primary)]">$150.000</b>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span>Adelantos · Créditos</span>
+              <b className="tabular-nums text-[var(--text-primary)]">$200.000</b>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[9px] font-semibold text-[var(--text-primary)]">
+            Editar plan · Distribuir Necesidades
+          </span>
+          <span className="text-[8px] text-[var(--text-tertiary)]">
+            Asignado $1.460.000 de $1.500.000 · Sin asignar $40.000
+          </span>
+        </div>
+        <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
+          {[
+            ["Supermercado", "$348.100"],
+            ["Delivery", "$147.900"],
+            ["Combustible", "$224.500"],
+          ].map(([name, amount]) => (
+            <div
+              key={name}
+              className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-primary)] px-2 py-1.5 text-[8px]"
+            >
+              <span className="text-[var(--text-secondary)]">{name}</span>
+              <span className="border-b border-dashed border-[var(--color-primary)] font-semibold tabular-nums text-[var(--text-primary)]">
+                {amount}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center justify-between text-[8px] text-[var(--text-tertiary)]">
+          <span>Acumulado histórico del 20%: $1.250.000</span>
+          <span className="rounded-full bg-[var(--bg-primary)] px-2 py-0.5">
+            Meses pasados congelados
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── v1.10: Loans with advances and safe delete ──────── */
+
+export function LoansV110Mockup() {
+  return (
+    <div className="grid gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] p-4 sm:grid-cols-[1.25fr_0.85fr]">
+      <div className="space-y-2.5">
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[8px] uppercase tracking-wide text-[var(--text-tertiary)]">
+                Hipotecario · Banco Galicia
+              </p>
+              <p className="text-sm font-semibold text-[var(--text-primary)]">$8.450.000</p>
+            </div>
+            <span className="rounded-full bg-green-500/10 px-2 py-0.5 text-[8px] font-semibold text-green-500">
+              Activo
+            </span>
+          </div>
+          <div className="mt-2.5 flex gap-1 text-[8px]">
+            {["Cronograma", "Proyección", "Adelantos", "Datos"].map((tab, index) => (
+              <span
+                key={tab}
+                className={`rounded-full px-2 py-0.5 ${
+                  index === 2
+                    ? "bg-[var(--color-primary)]/15 font-semibold text-[var(--color-primary-strong)]"
+                    : "bg-[var(--bg-primary)] text-[var(--text-tertiary)]"
+                }`}
+              >
+                {tab}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-[var(--border-color)] p-2.5">
+            <p className="text-[8px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
+              Último adelanto
+            </p>
+            <p className="mt-1 text-[11px] font-bold text-[var(--text-primary)]">
+              $2.000.000 · reduce_term
+            </p>
+            <p className="mt-1 text-[8px] text-[var(--text-secondary)]">
+              Impacto: 4 cuotas anuladas · interés próximo período −$184.300
+            </p>
+          </div>
+          <div className="rounded-xl border border-[var(--border-color)] p-2.5">
+            <p className="text-[8px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
+              Proyección
+            </p>
+            <div className="mt-2 space-y-1.5">
+              <div className="flex items-center justify-between text-[8px]">
+                <span className="text-[var(--text-secondary)]">Contractual</span>
+                <span className="font-semibold text-[var(--text-primary)]">2039</span>
+              </div>
+              <div className="h-1 rounded-full bg-sky-500/60" />
+              <div className="flex items-center justify-between text-[8px]">
+                <span className="text-[var(--text-secondary)]">Real</span>
+                <span className="font-semibold text-[var(--text-primary)]">2035</span>
+              </div>
+              <div className="h-1 w-4/5 rounded-full bg-emerald-500/70" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="rounded-xl border border-[var(--color-danger)]/35 bg-[var(--bg-secondary)]/50 p-3">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/10 text-[var(--color-danger-text)]">
+            <SymbolicIcon name="trash" size={14} />
+          </span>
+          <p className="text-[11px] font-semibold text-[var(--text-primary)]">Eliminar crédito</p>
+        </div>
+        <p className="mt-2 text-[8px] font-medium text-[var(--color-danger-text)]">
+          Esta acción es permanente y no se puede deshacer.
+        </p>
+        <p className="mt-1.5 text-[8px] leading-relaxed text-[var(--text-secondary)]">
+          Se borran cronograma, cuotas pagas, adelantos y snapshots. Los adelantos dejan de contar
+          en el 20% de Presupuesto.
+        </p>
+        <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-[var(--border-color)] px-2 py-1.5">
+          <span className="mt-0.5 flex h-3 w-3 items-center justify-center rounded bg-[var(--color-primary)] text-[var(--color-on-primary)]">
+            <SymbolicIcon name="check" size={8} />
+          </span>
+          <span className="text-[8px] text-[var(--text-secondary)]">
+            Entiendo que se borran también las cuotas pagas y el historial.
+          </span>
+        </div>
+        <div className="mt-2.5 flex justify-end gap-1.5">
+          <span className="rounded-lg border border-[var(--border-color)] px-2 py-1 text-[8px] text-[var(--text-secondary)]">
+            Cancelar
+          </span>
+          <span className="rounded-lg bg-[var(--color-danger)] px-2 py-1 text-[8px] font-semibold text-white">
+            Eliminar crédito
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── v1.10: Monthly HTML report ──────────────────────── */
+
+export function ReportHtmlV110Mockup() {
+  return (
+    <div className="space-y-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-[var(--text-primary)]">Reporte mensual</p>
+          <p className="text-[10px] text-[var(--text-tertiary)]">Diciembre 2026 · HTML inline</p>
+        </div>
+        <div className="flex items-center gap-1.5 text-[8px]">
+          <span className="rounded-full bg-[var(--color-primary)]/15 px-2 py-0.5 font-semibold text-[var(--color-primary-strong)]">
+            Resumen
+          </span>
+          <span className="rounded-full bg-[var(--bg-secondary)] px-2 py-0.5 text-[var(--text-secondary)]">
+            Créditos
+          </span>
+          <span className="rounded-lg border border-[var(--border-color)] px-2 py-1 text-[var(--text-secondary)]">
+            Exportar HTML
+          </span>
+          <span className="rounded-lg border border-[var(--border-color)] px-2 py-1 text-[var(--text-secondary)]">
+            Imprimir
+          </span>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          ["Gastaste", "$2.093.942", "87% del presupuesto"],
+          ["Ahorraste", "$350.000", "58% de la meta 20%"],
+          ["Próximo mes", "$1.240.000", "reserva sugerida"],
+        ].map(([label, value, detail]) => (
+          <div
+            key={label}
+            className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-2.5"
+          >
+            <p className="text-[8px] uppercase tracking-wide text-[var(--text-tertiary)]">
+              {label}
+            </p>
+            <p className="mt-1 text-[12px] font-bold tabular-nums text-[var(--text-primary)]">
+              {value}
+            </p>
+            <p className="mt-0.5 text-[8px] text-[var(--text-tertiary)]">{detail}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-xl border border-[var(--border-color)] p-2.5">
+          <p className="text-[8px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
+            Qué cambió vs 3 meses
+          </p>
+          <p className="mt-1.5 text-[9px] leading-relaxed text-[var(--text-secondary)]">
+            Delivery subió por tercer mes consecutivo. Supermercado cruzó el 100% por primera vez.
+          </p>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] p-2.5">
+          <p className="text-[8px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
+            Créditos · último adelanto
+          </p>
+          <p className="mt-1.5 text-[9px] font-semibold text-[var(--text-primary)]">
+            $2.000.000 · cuota −$12.400 · 4 cuotas anuladas
+          </p>
+          <p className="mt-0.5 text-[8px] text-[var(--text-tertiary)]">
+            Interés próximo período −$184.300
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── v1.10: Simpler actions and mobile ───────────────── */
+
+export function SimpleActionsV110Mockup() {
+  return (
+    <div className="grid gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] p-4 sm:grid-cols-2">
+      <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-3">
+        <p className="text-[10px] font-semibold text-[var(--text-primary)]">Gastos</p>
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-primary)] px-2.5 py-2">
+          <div>
+            <p className="text-[9px] font-medium text-[var(--text-primary)]">Supermercado</p>
+            <p className="text-[8px] text-[var(--text-tertiary)]">12 dic · Caja de Ahorro</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[9px] font-semibold tabular-nums text-[var(--text-primary)]">
+              $12.500
+            </span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
+              ⋯
+            </span>
+          </div>
+        </div>
+        <div className="ml-auto mt-1.5 w-40 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] p-1.5 text-[8px] text-[var(--text-secondary)] shadow-sm">
+          {["Ver detalle", "Editar", "Cambiar categoría", "Cambiar cuenta"].map((item) => (
+            <p key={item} className="rounded px-2 py-1">
+              {item}
+            </p>
+          ))}
+          <p className="rounded px-2 py-1 font-medium text-[var(--color-danger-text)]">Eliminar</p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-3">
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-semibold text-[var(--text-primary)]">Nuevo gasto</p>
+            <div className="flex gap-1 text-[8px]">
+              <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 font-semibold text-[var(--color-on-primary)]">
+                Manual
+              </span>
+              <span className="rounded-full bg-[var(--bg-primary)] px-2 py-0.5 text-[var(--text-tertiary)]">
+                Comprobante
+              </span>
+            </div>
+          </div>
+          <div className="mt-2 rounded-lg border border-[var(--color-primary)] bg-[var(--bg-primary)] px-2.5 py-2 text-base font-bold tabular-nums text-[var(--text-primary)]">
+            $<span className="text-[var(--text-tertiary)]"> 0,00</span>
+          </div>
+          <div className="mt-2 flex items-center justify-between text-[8px] text-[var(--text-tertiary)]">
+            <span>Más opciones · etiquetas · notas · cuotas</span>
+            <span className="rounded-lg bg-[var(--color-primary)] px-2 py-1 text-[8px] font-semibold text-[var(--color-on-primary)]">
+              Guardar
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-[8px] text-[var(--text-secondary)]">
+          {["Análisis", "Etiquetas y cuentas", "Más: Importar · Guía", "44 px targets"].map(
+            (chip) => (
+              <span
+                key={chip}
+                className="rounded-full border border-[var(--border-color)] bg-[var(--bg-secondary)]/50 px-2 py-1"
+              >
+                {chip}
+              </span>
+            ),
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── v1.10: Telegram and Mini App alignment ──────────── */
+
+export function TelegramV110Mockup() {
+  return (
+    <div className="grid items-center gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] p-4 sm:grid-cols-[1.1fr_0.9fr]">
+      <div className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-3">
+        <div className="flex items-center gap-2">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-sky-500/15 text-sky-500">
+            <SymbolicIcon name="telegram" size={12} />
+          </span>
+          <span className="text-[9px] font-semibold text-[var(--text-primary)]">NikoFin</span>
+        </div>
+        <div className="mt-2 rounded-xl bg-[var(--bg-primary)] px-2.5 py-2 text-[9px] text-[var(--text-secondary)]">
+          gasté 12.500 en supermercado
+        </div>
+        <div className="ml-6 mt-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] px-2.5 py-2">
+          <p className="text-[9px] font-semibold text-[var(--text-primary)]">
+            Supermercado · $12.500
+          </p>
+          <p className="text-[8px] text-[var(--text-tertiary)]">Guardado · Alimentos</p>
+          <div className="mt-1.5 flex gap-1.5 text-[8px]">
+            <span className="rounded-lg border border-[var(--border-color)] px-2 py-0.5 text-[var(--text-secondary)]">
+              Editar
+            </span>
+            <span className="rounded-lg border border-[var(--border-color)] px-2 py-0.5 text-[var(--text-secondary)]">
+              Deshacer
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-1.5 text-[8px] text-[var(--text-secondary)]">
+          {["/presupuesto", "/gastos", "/cuotas", "/suscripciones", "/ayuda"].map((command) => (
+            <span
+              key={command}
+              className="rounded-full border border-[var(--border-color)] bg-[var(--bg-secondary)]/50 px-2 py-1 font-mono"
+            >
+              {command}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            ["Quick Summary", "Gastos + neto"],
+            ["Quick Budget", "Promedio + proyección"],
+            ["Quick Upcoming", "30 días + sin fecha"],
+            ["Safe area", "Tokens y guía"],
+          ].map(([title, detail]) => (
+            <div
+              key={title}
+              className="rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 p-2"
+            >
+              <p className="text-[8px] font-semibold text-[var(--text-primary)]">{title}</p>
+              <p className="mt-0.5 text-[7px] text-[var(--text-tertiary)]">{detail}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── v1.10: Theme, receipts and security ─────────────── */
+
+export function ThemeSecurityV110Mockup() {
+  return (
+    <div className="space-y-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/40 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--color-primary)]/15 text-[var(--color-primary-strong)]">
+            <SymbolicIcon name="moon" size={12} />
+          </span>
+          <span className="text-[9px] font-semibold text-[var(--text-primary)]">
+            Tema claro / oscuro en el header
+          </span>
+        </div>
+        <div className="flex items-center gap-1 rounded-full bg-[var(--bg-primary)] p-0.5 text-[8px]">
+          <span className="flex items-center gap-1 rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[var(--color-on-primary)]">
+            <SymbolicIcon name="sun" size={10} /> Claro
+          </span>
+          <span className="flex items-center gap-1 px-2 py-0.5 text-[var(--text-secondary)]">
+            <SymbolicIcon name="moon" size={10} /> Oscuro
+          </span>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-xl border border-[var(--border-color)] p-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-500">
+              <SymbolicIcon name="card" size={12} />
+            </span>
+            <p className="text-[9px] font-semibold text-[var(--text-primary)]">Comprobante</p>
+          </div>
+          <p className="mt-2 text-[8px] text-[var(--text-secondary)]">
+            Medio de pago detectado: <b className="text-[var(--text-primary)]">Caja de Ahorro</b>
+          </p>
+          <p className="mt-1 text-[8px] text-[var(--text-tertiary)]">
+            Sin guardar dígitos de tarjeta en logs ni respuestas.
+          </p>
+        </div>
+        <div className="rounded-xl border border-[var(--border-color)] p-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-500/10 text-[var(--color-danger-text)]">
+              <SymbolicIcon name="lock" size={12} />
+            </span>
+            <p className="text-[9px] font-semibold text-[var(--text-primary)]">
+              Credenciales de Inversiones
+            </p>
+          </div>
+          <p className="mt-2 text-[8px] text-[var(--text-secondary)]">
+            Cifradas en la base y fuera de la API admin/settings. Si estuvieron visibles, rotalas.
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1 text-[7px] text-[var(--text-tertiary)]">
+            <span className="rounded-full bg-[var(--bg-secondary)] px-1.5 py-0.5">
+              iol_configured
+            </span>
+            <span className="rounded-full bg-[var(--bg-secondary)] px-1.5 py-0.5">
+              ppi_configured
+            </span>
+            <span className="rounded-full bg-[var(--bg-secondary)] px-1.5 py-0.5">mail fix</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
