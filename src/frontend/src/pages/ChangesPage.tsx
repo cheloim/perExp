@@ -30,9 +30,21 @@ import {
   ExpensesSearchBulkMockup,
   BudgetDashboardMockup,
   MiniAppA11yMockup,
+  BudgetPlanV110Mockup,
+  LoansV110Mockup,
+  ReportHtmlV110Mockup,
+  SimpleActionsV110Mockup,
+  TelegramV110Mockup,
+  ThemeSecurityV110Mockup,
 } from "./changes/FeatureMockups";
 
 const FEATURE_MOCKUPS: Record<string, React.FC> = {
+  "📊 Presupuesto mensual y paraguas 20%": BudgetPlanV110Mockup,
+  "🏦 Créditos con adelantos, proyección y borrado seguro": LoansV110Mockup,
+  "🧾 Reportes mensuales en HTML": ReportHtmlV110Mockup,
+  "⚡ Acciones más simples y mobile más liviano": SimpleActionsV110Mockup,
+  "✈️ Telegram y Mini App alineados": TelegramV110Mockup,
+  "🌗 Tema, comprobantes y seguridad": ThemeSecurityV110Mockup,
   "🎙️ Captura por voz y foto": VoiceCaptureMockup,
   "🤖 Asistente renovado": AssistantRevampMockup,
   "🔔 Notificaciones en la barra lateral": NotificationsSidebarMockup,

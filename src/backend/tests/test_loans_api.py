@@ -307,6 +307,44 @@ def test_status_filter(db, test_user):
     assert [row["id"] for row in canceled] == [second]
 
 
+def test_owner_can_delete_any_loan_and_related_history_is_removed(db, test_user):
+    from app.models import Loan, LoanInstallment, LoanPrepayment, LoanScheduleSnapshot
+
+    client = _client(db, test_user)
+    loan_id = _loan_id(client.post("/loans", json=_payload()))
+
+    paid = client.post(f"/loans/{loan_id}/installments/1/pay", json={})
+    assert paid.status_code == 200, paid.text
+    prepayment = client.post(
+        f"/loans/{loan_id}/prepayments",
+        json={"amount": "100000", "unit": "ARS", "date": "2026-01-15"},
+    )
+    assert prepayment.status_code == 201, prepayment.text
+    assert db.query(LoanInstallment).filter(LoanInstallment.loan_id == loan_id).count() > 0
+    assert db.query(LoanPrepayment).filter(LoanPrepayment.loan_id == loan_id).count() == 1
+    assert (
+        db.query(LoanScheduleSnapshot).filter(LoanScheduleSnapshot.loan_id == loan_id).count() > 0
+    )
+
+    deleted = client.delete(f"/loans/{loan_id}")
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json() == {"ok": True}
+    assert db.query(Loan).filter(Loan.id == loan_id).first() is None
+    assert db.query(LoanInstallment).filter(LoanInstallment.loan_id == loan_id).count() == 0
+    assert db.query(LoanPrepayment).filter(LoanPrepayment.loan_id == loan_id).count() == 0
+    assert (
+        db.query(LoanScheduleSnapshot).filter(LoanScheduleSnapshot.loan_id == loan_id).count() == 0
+    )
+    assert client.get(f"/loans/{loan_id}").status_code == 404
+    assert client.delete(f"/loans/{loan_id}").status_code == 404
+
+    canceled_id = _loan_id(client.post("/loans", json=_payload()))
+    assert client.post(f"/loans/{canceled_id}/cancel").status_code == 200
+    canceled_deleted = client.delete(f"/loans/{canceled_id}")
+    assert canceled_deleted.status_code == 200
+    assert canceled_deleted.json() == {"ok": True}
+
+
 def test_foreign_loan_is_hidden_and_mutations_return_404(db):
     owner = _user(db, "owner-loans@example.com", "Owner")
     other = _user(db, "other-loans@example.com", "Other")
@@ -333,6 +371,7 @@ def test_foreign_loan_is_hidden_and_mutations_return_404(db):
         == 404
     )
     assert other_client.put(f"/loans/{loan_id}", json={"notes": "x"}).status_code == 404
+    assert other_client.delete(f"/loans/{loan_id}").status_code == 404
     assert other_client.post(f"/loans/{loan_id}/installments/1/pay").status_code == 404
     assert (
         other_client.post(
@@ -398,6 +437,7 @@ def test_accepted_group_member_can_read_but_not_write(db):
         == 404
     )
     assert member_client.put(f"/loans/{loan_id}", json={"notes": "x"}).status_code == 404
+    assert member_client.delete(f"/loans/{loan_id}").status_code == 404
     assert member_client.post(f"/loans/{loan_id}/cancel").status_code == 404
 
     pending_client = _client(db, pending)

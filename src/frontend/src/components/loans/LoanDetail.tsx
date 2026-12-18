@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Loan, LoanPrepaymentCreate, LoanSchedule } from "../../types/loans";
 import { getLoanPrepayments } from "../../api/loans";
 import { ConfirmDialog } from "../ConfirmDialog";
+import Dialog from "../ui/Dialog";
 import SymbolicIcon from "../SymbolicIcon";
 import LoanPrepaymentModal from "./LoanPrepaymentModal";
 import LoanPrepaymentsTab from "./LoanPrepaymentsTab";
@@ -45,6 +46,9 @@ interface LoanDetailProps {
   onCancel: () => Promise<unknown>;
   isCancelPending: boolean;
   cancelError?: string | null;
+  onDelete: () => Promise<unknown>;
+  isDeletePending: boolean;
+  deleteError?: string | null;
 }
 
 const FOCUS_RING =
@@ -68,11 +72,16 @@ export default function LoanDetail({
   onCancel,
   isCancelPending,
   cancelError = null,
+  onDelete,
+  isDeletePending,
+  deleteError = null,
 }: LoanDetailProps) {
   const [tab, setTab] = useState<TabKey>("schedule");
   const [payOpen, setPayOpen] = useState(false);
   const [prepayOpen, setPrepayOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteAck, setDeleteAck] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const prepaymentsQuery = useQuery({
     queryKey: ["loan-prepayments", loan.id],
@@ -84,6 +93,8 @@ export default function LoanDetail({
     setPayOpen(false);
     setPrepayOpen(false);
     setCancelOpen(false);
+    setDeleteOpen(false);
+    setDeleteAck(false);
   }, [loan.id]);
 
   const active = loan.status === "active";
@@ -192,9 +203,9 @@ export default function LoanDetail({
             </button>
           </div>
         </div>
-        {(payError || cancelError) && (
+        {(payError || cancelError || deleteError) && (
           <p role="alert" className="mt-3 text-sm text-[var(--color-danger-text)]">
-            {payError ?? cancelError}
+            {payError ?? cancelError ?? deleteError}
           </p>
         )}
       </div>
@@ -335,6 +346,11 @@ export default function LoanDetail({
             loan={loan}
             onCancel={() => setCancelOpen(true)}
             isCancelPending={isCancelPending}
+            onDelete={() => {
+              setDeleteAck(false);
+              setDeleteOpen(true);
+            }}
+            isDeletePending={isDeletePending}
           />
         )}
       </div>
@@ -377,6 +393,83 @@ export default function LoanDetail({
             });
         }}
       />
+
+      <Dialog
+        isOpen={deleteOpen}
+        onClose={() => {
+          if (!isDeletePending) setDeleteOpen(false);
+        }}
+        title="Eliminar crédito"
+        description={`${typeLabel(loan.type)} · ${loan.entity}`}
+        size="md"
+        closeLabel="Cerrar confirmación de eliminación"
+        footer={
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(false)}
+              disabled={isDeletePending}
+              className="gnome-btn-secondary text-sm disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void onDelete()
+                  .then(() => setDeleteOpen(false))
+                  .catch(() => {
+                    /* The page renders the error above. */
+                  });
+              }}
+              disabled={!deleteAck || isDeletePending}
+              className="gnome-btn-danger text-sm disabled:opacity-50"
+            >
+              {isDeletePending ? "Eliminando…" : "Eliminar crédito"}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {deleteError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-3 py-2 text-xs text-[var(--color-danger-text)]"
+            >
+              {deleteError}
+            </p>
+          )}
+          <p className="text-sm font-medium text-[var(--color-danger-text)]">
+            Esta acción es permanente y no se puede deshacer.
+          </p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Se eliminarán el cronograma, todas las cuotas (incluidas las pagas), los adelantos de
+            capital y las instantáneas del crédito.
+          </p>
+          {(loan.paid_installments > 0 || (prepaymentsQuery.data?.length ?? 0) > 0) && (
+            <p className="rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning)]/10 px-3 py-2 text-xs text-[var(--color-warning-text)]">
+              Este crédito tiene {loan.paid_installments} cuota
+              {loan.paid_installments === 1 ? "" : "s"} paga
+              {loan.paid_installments === 1 ? "" : "s"} y {prepaymentsQuery.data?.length ?? 0}{" "}
+              adelanto{prepaymentsQuery.data?.length === 1 ? "" : "s"} registrado
+              {prepaymentsQuery.data?.length === 1 ? "" : "s"}. También se van a borrar, y los
+              adelantos dejarán de contar en el 20% de Presupuesto.
+            </p>
+          )}
+          <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border border-[var(--border-color)] px-3 py-2.5">
+            <input
+              type="checkbox"
+              checked={deleteAck}
+              onChange={(event) => setDeleteAck(event.target.checked)}
+              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-[var(--border-color)]"
+            />
+            <span className="text-xs text-[var(--text-secondary)]">
+              Entiendo que se borran también las cuotas pagas, los adelantos y el historial de este
+              crédito.
+            </span>
+          </label>
+        </div>
+      </Dialog>
 
       <LoanPrepaymentModal
         isOpen={prepayOpen}
@@ -426,10 +519,14 @@ function LoanData({
   loan,
   onCancel,
   isCancelPending,
+  onDelete,
+  isDeletePending,
 }: {
   loan: Loan;
   onCancel: () => void;
   isCancelPending: boolean;
+  onDelete: () => void;
+  isDeletePending: boolean;
 }) {
   const isUva = loan.unit === "UVA";
   const items: [string, string][] = [
@@ -467,16 +564,27 @@ function LoanData({
             ? "En un crédito UVA, el capital se expresa en UVAs y se actualiza por CER. La cuota en UVAs es la que se recalcula al hacer un adelanto de capital."
             : "En un crédito a tasa fija en pesos, la cuota se recalcula en pesos al hacer un adelanto de capital."}
         </p>
-        {loan.status === "active" && (
+        <div className="flex flex-wrap gap-2">
+          {loan.status === "active" && (
+            <button
+              type="button"
+              onClick={onCancel}
+              disabled={isCancelPending || isDeletePending}
+              className={`gnome-btn-outline-danger text-sm disabled:opacity-50 ${FOCUS_RING}`}
+            >
+              Marcar como cancelado
+            </button>
+          )}
           <button
             type="button"
-            onClick={onCancel}
-            disabled={isCancelPending}
+            onClick={onDelete}
+            disabled={isDeletePending}
             className={`gnome-btn-outline-danger text-sm disabled:opacity-50 ${FOCUS_RING}`}
           >
-            Marcar como cancelado
+            <SymbolicIcon name="trash" size={14} />
+            Eliminar crédito
           </button>
-        )}
+        </div>
       </div>
     </div>
   );

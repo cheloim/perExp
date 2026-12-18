@@ -287,6 +287,22 @@ def cancel_loan(
     )
 
 
+@router.delete(
+    "/{loan_id}",
+    summary="Delete a loan",
+    description=(
+        "Permanently deletes an owner's loan together with its installments, "
+        "capital advances and schedule snapshots. Foreign loans return 404."
+    ),
+)
+def delete_loan(
+    loan_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.delete_loan(db, current_user, loan_id)
+
+
 @uva_router.get(
     "/rate",
     response_model=UvaRateResponse,

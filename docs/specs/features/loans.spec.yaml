@@ -1,11 +1,11 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.3.0"
+version: "1.5.0"
 status: implemented
 owner: full-stack
 created: 2026-12-07
-updated: 2026-12-10
+updated: 2026-12-18
 github_issue: 700
 
 # === WHAT ===
@@ -91,6 +91,9 @@ requirements:
     - id: FR-15
       requirement: Allow editing the total amount of the next pending installment only; the scheduled interest stays and the following coupons are recalculated over the new balance.
       priority: must
+    - id: FR-16
+      requirement: Allow the owner to permanently delete any of their loans (including loans with paid installments, prepayments or closed status) after an extra confirmation; the delete cascades to installments, capital advances and schedule snapshots.
+      priority: must
 
   non_functional:
     - id: NFR-1
@@ -159,7 +162,7 @@ security:
   auth_scope: required
   threat_notes: |
     Loans are scoped by user_id. List and read include accepted family group
-    members; create, update, pay, prepay and cancel are owner-only. Foreign
+    members; create, update, pay, prepay, cancel and delete are owner-only. Foreign
     resources return 404 so their existence is not leaked. The entity name and
     notes are AES-encrypted fields; entity_hmac is a keyed HMAC used for indexed
     lookup and never replaces encryption. Amounts are financial data but are
@@ -196,6 +199,7 @@ pre_evaluation:
     - "POST /loans/{loan_id}/prepayments - partial prepayment; the backend auto-selects reduce_term or reduce_installment."
     - "POST /loans/{loan_id}/prepayments/preview - calculate a capital-advance scenario without persisting it, with the same automatic strategy."
     - "POST /loans/{loan_id}/cancel - cancel loan and pending installments."
+    - "DELETE /loans/{loan_id} - owner-only permanent delete with cascade to installments, prepayments and snapshots."
     - "GET /uva/rate - latest cached BCRA UVA value."
   ui_changes:
     - "New LoansPage at /loans with KPI strip, loan sidebar and master-detail."
@@ -234,7 +238,7 @@ pre_evaluation:
 # === WHO ===
 users:
   - role: authenticated_user
-    can: [list, read, create, update, pay_installment, prepay, cancel, simulate_projection]
+    can: [list, read, create, update, pay_installment, prepay, cancel, delete, simulate_projection]
     description: "Owns the loans they create and can mutate them."
   - role: family_member
     can: [list, read]
@@ -654,6 +658,28 @@ endpoints:
       - status: 422
         condition: Invalid values or inconsistent TNA/TEA.
 
+  - method: DELETE
+    path: /loans/{loan_id}
+    summary: Permanently delete a loan owned by the user.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+    response:
+      type: object
+      properties:
+        ok:
+          type: boolean
+    validation:
+      - "Only the owner can delete; group members and foreign users receive 404."
+      - "Allowed for any loan status, including active loans with paid installments and prepayments; the UI requires an extra confirmation."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan does not exist or the user is not the owner.
+
   - method: GET
     path: /loans/{loan_id}/schedule
     summary: Get the full installment schedule with ARS estimates for UVA loans.
@@ -978,7 +1004,7 @@ frontend:
     - name: LoanPrepaymentsTab
       description: "Unified history of capital advances with the Nuevo adelanto action, effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy and a detail dialog."
     - name: LoanDataTab
-      description: "Read-only loan data plus owner edit and cancel actions."
+      description: "Read-only loan data plus owner edit, cancel and permanent delete actions; delete requires an extra acknowledgement checkbox in a destructive dialog."
     - name: LoansKpiCard
       description: "Dashboard card with total debt and a link to /loans."
   interactions:
@@ -1014,6 +1040,8 @@ frontend:
       result: "The mutation invalidates the loan list and detail queries and refreshes the schedule."
     - action: "User cancels the loan."
       result: "A confirmation explains that pending installments will be canceled and paid history preserved."
+    - action: "User deletes a loan from Datos del crédito."
+      result: "A destructive dialog warns that schedule, installments (including paid ones), capital advances and snapshots are permanently removed and that advances stop counting in the 20% budget. The final button stays disabled until the acknowledgement checkbox is checked; saving calls DELETE and invalidates loans and budget queries."
     - action: "User opens /loans with no loans."
       result: "An empty state explains how to add the first loan and opens the form modal."
     - action: "User navigates the tabs."
@@ -1367,6 +1395,20 @@ tests:
     when: "The user opens the advance modal and enters an amount."
     then: "The modal explains that the due coupon does not change and shows the lower interest of the following coupon."
     priority: high
+  - id: T-45
+    scenario: Owner deletes a loan with history.
+    type: integration
+    given: An owner loan with a paid installment, a capital advance and a schedule snapshot.
+    when: "DELETE /loans/{loan_id}."
+    then: "Returns 200 {ok: true}; loan, installments, prepayments and snapshots are gone; further reads/deletes return 404. Foreign users and accepted group members get 404 and the loan remains."
+    priority: high
+  - id: T-46
+    scenario: Delete action asks for extra confirmation in the UI.
+    type: unit
+    given: A loan detail with history.
+    when: "The owner clicks Eliminar crédito."
+    then: "A destructive dialog warns that installments, payments, advances and schedule are permanently deleted and keeps the final button disabled until the acknowledgement checkbox is checked."
+    priority: high
 
 # === DOCUMENTATION DELIVERABLES ===
 documentation:
@@ -1415,3 +1457,6 @@ changelog:
   - date: 2026-12-11
     version: "1.4.0"
     change: "Auto-select reduce_term when the advance annuls at least one coupon, otherwise reduce_installment; persist the before/after impact (next interest, payment, balance, annulled coupons and total interest saved) and show the selected strategy in the modal and advance history."
+  - date: 2026-12-18
+    version: "1.5.0"
+    change: "Add owner-only DELETE /loans/{loan_id} with cascade to installments, capital advances and schedule snapshots; allow deleting any loan (including paid/canceled or with history) with an extra destructive confirmation in the UI."

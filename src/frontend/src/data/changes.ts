@@ -16,9 +16,61 @@ export interface ChangeVersion {
   previous?: string;
 }
 
-export const LATEST_VERSION = "v1.9";
+export const LATEST_VERSION = "v1.10";
 
 export const CHANGES: ChangeVersion[] = [
+  {
+    version: "v1.10",
+    date: "18 de Diciembre, 2026",
+    title: "Presupuesto mensual, reportes HTML y créditos más claros",
+    summary:
+      "Todo lo publicado en la serie 1.9.x, reunido y llevado un paso más: el presupuesto ahora es un plan mensual editable con paraguas 20%, los reportes se leen y exportan en HTML, los créditos suman adelantos con impacto, proyección y borrado seguro, y Telegram y la Mini App quedan alineados con la web. Además, tema, comprobantes y credenciales de inversiones más protegidos.",
+    previous: "v1.9",
+    features: [
+      {
+        title: "📊 Presupuesto mensual y paraguas 20%",
+        icon: "chart-bar",
+        color: "#3584e4",
+        description:
+          "Rediseñamos Presupuesto con tres tarjetas claras —Necesidades, Gustos y Ahorro · 20%— y un editor de plan donde cargás los tres sobres a mano, sin pedir ingresos. Cada mes arranca copiando el anterior y los meses pasados quedan congelados. El 20% suma Ahorro/Inversión manual (independiente de Inversiones) y Adelantos de capital que llegan solos desde Créditos, con seguimiento mensual y acumulado desde el mes de estreno. Si las categorías superan un sobre, el editor avisa y ofrece subirlo antes de guardar.",
+      },
+      {
+        title: "🏦 Créditos con adelantos, proyección y borrado seguro",
+        icon: "bank",
+        color: "#2ec27e",
+        description:
+          "Los adelantos de capital se unifican en una pestaña con historial, impacto real en interés, cuota, saldo y cuotas anuladas, y proyección contractual vs. real con un plan mensual opcional plegado. Podés editar solo la próxima cuota y ahora eliminar un crédito mal cargado: el borrado pide una confirmación extra, se lleva cronograma, cuotas, adelantos e instantáneas del crédito, y deja de sumar esos adelantos al 20% de Presupuesto.",
+      },
+      {
+        title: "🧾 Reportes mensuales en HTML",
+        icon: "list",
+        color: "#e5a50a",
+        description:
+          "El reporte del mes se abre inline con pestañas Resumen y Créditos, y también se exporta como HTML autónomo con tema claro/oscuro, hover y CSS de impresión. Compara contra los últimos 3 meses, destaca lo nuevo o lo que persiste, propone contexto para el próximo mes y muestra el impacto del último adelanto. La lectura ahora es más corta y legible.",
+      },
+      {
+        title: "⚡ Acciones más simples y mobile más liviano",
+        icon: "sparkles",
+        color: "#e66100",
+        description:
+          "Gastos suma un menú ⋯ de 44 px en cada fila con ver detalle, editar, cambiar categoría, cambiar cuenta y eliminar. Nuevo gasto abre en modo Manual con Comprobante como opción explícita y Más opciones para etiquetas, notas y cuotas. En el teléfono el header y la búsqueda ganan espacio, Más suma Importar y Guía, y Novedades usa el diálogo accesible compartido.",
+      },
+      {
+        title: "✈️ Telegram y Mini App alineados",
+        icon: "telegram",
+        color: "#8b5cf6",
+        description:
+          "Menú, /ayuda y teclado salen de un solo registry de comandos. Editar funciona de punta a punta con tarjeta de guardado y acciones Editar + Deshacer; el dispatch quedó corregido para que audio/foto reciban una sola respuesta y /cancelar responda una sola cosa. La Mini App suma tokens correctos, safe area, Quick Summary con KPIs estables, Quick Budget con promedio/proyección/moneda, Quick Upcoming de 30 días y una guía detallada ruteada.",
+      },
+      {
+        title: "🌗 Tema, comprobantes y seguridad",
+        icon: "lock",
+        color: "#c01c28",
+        description:
+          "El cambio de tema claro/oscuro se muda al header del sidebar y al header mobile, sin toggle duplicado en Mi cuenta. Las imágenes de comprobantes resuelven el medio de pago detectado sin guardar dígitos de tarjeta. Las credenciales de brokers de Inversiones quedan cifradas y fuera de la API de administración y settings: si estuvieron visibles, conviene rotarlas. También se corrigió el envío de emails transaccionales.",
+      },
+    ],
+  },
   {
     version: "v1.9",
     date: "9 de Diciembre, 2026",

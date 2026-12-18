@@ -4,6 +4,7 @@ import {
   cancelLoan,
   createLoan,
   createPrepayment,
+  deleteLoan,
   getLoanSchedule,
   getLoans,
   loanErrorMessage,
@@ -40,6 +41,7 @@ export default function LoansPage() {
   const [prepayError, setPrepayError] = useState<string | null>(null);
   const [editNextError, setEditNextError] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const loansQuery = useQuery({
@@ -66,6 +68,7 @@ export default function LoansPage() {
     setPrepayError(null);
     setEditNextError(null);
     setCancelError(null);
+    setDeleteError(null);
   }, [selectedLoanId]);
 
   useEffect(() => {
@@ -80,6 +83,10 @@ export default function LoansPage() {
     queryClient.invalidateQueries({ queryKey: ["loan-projection"] });
     queryClient.invalidateQueries({ queryKey: ["loan-prepayments"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["budget-overview"] });
+    queryClient.invalidateQueries({ queryKey: ["budget-summary"] });
+    queryClient.invalidateQueries({ queryKey: ["budget-groups"] });
+    queryClient.invalidateQueries({ queryKey: ["budget-suggestions"] });
   };
 
   const createMutation = useMutation({
@@ -156,6 +163,17 @@ export default function LoansPage() {
       setSuccessMessage("El crédito quedó marcado como cancelado.");
     },
     onError: (error) => setCancelError(loanErrorMessage(error, "No pudimos cancelar el crédito.")),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteLoan(id),
+    onMutate: () => setDeleteError(null),
+    onSuccess: () => {
+      setSelectedId(null);
+      invalidateLoans();
+      setSuccessMessage("Crédito eliminado definitivamente.");
+    },
+    onError: (error) => setDeleteError(loanErrorMessage(error, "No pudimos eliminar el crédito.")),
   });
 
   const kpis = useMemo(() => {
@@ -347,6 +365,9 @@ export default function LoansPage() {
                   onCancel={() => cancelMutation.mutateAsync(selectedLoan.id)}
                   isCancelPending={cancelMutation.isPending}
                   cancelError={cancelError}
+                  onDelete={() => deleteMutation.mutateAsync(selectedLoan.id)}
+                  isDeletePending={deleteMutation.isPending}
+                  deleteError={deleteError}
                 />
               </div>
             ) : (
