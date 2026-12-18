@@ -4944,7 +4944,7 @@ paths:
       summary: Delete a loan owned by the user
       description: |
         Permanently deletes the loan together with its installments, capital
-        advances and schedule snapshots. The legacy cancel endpoint remains the
+        advances and schedule snapshots. The cancel endpoint remains the
         non-destructive alternative. Foreign loans return 404.
       operationId: deleteLoan
       responses:

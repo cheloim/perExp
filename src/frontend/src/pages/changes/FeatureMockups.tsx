@@ -1801,7 +1801,7 @@ export function LoansV110Mockup() {
               Último adelanto
             </p>
             <p className="mt-1 text-[11px] font-bold text-[var(--text-primary)]">
-              $2.000.000 · reduce_term
+              $2.000.000 · reduce plazo
             </p>
             <p className="mt-1 text-[8px] text-[var(--text-secondary)]">
               Impacto: 4 cuotas anuladas · interés próximo período −$184.300
@@ -1837,8 +1837,8 @@ export function LoansV110Mockup() {
           Esta acción es permanente y no se puede deshacer.
         </p>
         <p className="mt-1.5 text-[8px] leading-relaxed text-[var(--text-secondary)]">
-          Se borran cronograma, cuotas pagas, adelantos y snapshots. Los adelantos dejan de contar
-          en el 20% de Presupuesto.
+          Se borran cronograma, cuotas pagas, adelantos e instantáneas del crédito. Los adelantos
+          dejan de contar en el 20% de Presupuesto.
         </p>
         <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-[var(--border-color)] px-2 py-1.5">
           <span className="mt-0.5 flex h-3 w-3 items-center justify-center rounded bg-[var(--color-primary)] text-[var(--color-on-primary)]">
@@ -2115,12 +2115,12 @@ export function ThemeSecurityV110Mockup() {
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1 text-[7px] text-[var(--text-tertiary)]">
             <span className="rounded-full bg-[var(--bg-secondary)] px-1.5 py-0.5">
-              iol_configured
+              IOL configurado
             </span>
             <span className="rounded-full bg-[var(--bg-secondary)] px-1.5 py-0.5">
-              ppi_configured
+              PPI configurado
             </span>
-            <span className="rounded-full bg-[var(--bg-secondary)] px-1.5 py-0.5">mail fix</span>
+            <span className="rounded-full bg-[var(--bg-secondary)] px-1.5 py-0.5">Emails</span>
           </div>
         </div>
       </div>

@@ -39,7 +39,7 @@ export const CHANGES: ChangeVersion[] = [
         icon: "bank",
         color: "#2ec27e",
         description:
-          "Los adelantos de capital se unifican en una pestaña con historial, impacto real en interés, cuota, saldo y cuotas anuladas, y proyección contractual vs. real con un plan mensual opcional plegado. Podés editar solo la próxima cuota y ahora eliminar un crédito mal cargado: el borrado pide una confirmación extra, se lleva cronograma, cuotas, adelantos y snapshots, y deja de sumar esos adelantos al 20% de Presupuesto.",
+          "Los adelantos de capital se unifican en una pestaña con historial, impacto real en interés, cuota, saldo y cuotas anuladas, y proyección contractual vs. real con un plan mensual opcional plegado. Podés editar solo la próxima cuota y ahora eliminar un crédito mal cargado: el borrado pide una confirmación extra, se lleva cronograma, cuotas, adelantos e instantáneas del crédito, y deja de sumar esos adelantos al 20% de Presupuesto.",
       },
       {
         title: "🧾 Reportes mensuales en HTML",
