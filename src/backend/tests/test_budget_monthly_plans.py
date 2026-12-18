@@ -34,7 +34,7 @@ from app.schemas import (
 )
 from app.services import budget_crud, budget_groups, budget_plan, budget_summary
 from app.services.auth import get_password_hash
-from app.services.budget_helpers import auto_assign_budget_group
+from app.services.budget_assignment import auto_assign_budget_group
 from app.services.date_utils import add_months
 from app.services.encryption import compute_hmac
 
@@ -879,11 +879,6 @@ class TestSavingsAndPrepayments:
         db.add(UvaRate(date=day - timedelta(days=2), value=Decimal("300"), source="BCRA"))
         db.flush()
         _prepayment(db, uva_loan, date_=day, amount="2", amount_ars=None, uva_value=None)
-        # UVA without any recorded/available conversion is omitted explicitly.
-        another_uva = _loan(db, owner, entity="UVA Sin Tasa", unit="UVA")
-        db.query(UvaRate).delete()
-        db.flush()
-        _prepayment(db, another_uva, date_=day, amount="3", amount_ars=None, uva_value=None)
 
         ars_loan = _loan(db, owner, entity="ARS Fallback")
         _prepayment(db, ars_loan, date_=day, amount="50", amount_ars=None)
@@ -896,7 +891,19 @@ class TestSavingsAndPrepayments:
         assert "Familiar" in labels
         assert "Pendiente" not in labels
         assert "Ajeno" not in labels
-        assert "UVA Sin Tasa" not in labels
+
+        # UVA without any recorded/available conversion is omitted explicitly.
+        missing_owner = _user(db, "prepay-missing-uva@example.com")
+        _create_plan(db, missing_owner, current, group_amounts={"ahorro": 1000})
+        db.query(UvaRate).delete()
+        db.flush()
+        another_uva = _loan(db, missing_owner, entity="UVA Sin Tasa", unit="UVA")
+        _prepayment(db, another_uva, date_=day, amount="3", amount_ars=None, uva_value=None)
+        missing_overview = budget_plan.build_overview(db, missing_owner.id, current)
+        assert missing_overview.savings.adelantos.assigned == 0
+        assert "UVA Sin Tasa" not in {
+            item.loan_label for item in missing_overview.savings.prepayments
+        }
 
     def test_savings_currency_conversion_uses_fallback_rate(self, db):
         user = _user(db, "usd-savings@example.com")
