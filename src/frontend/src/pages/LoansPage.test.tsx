@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import LoansPage from "./LoansPage";
@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   createPrepayment: vi.fn(),
   payInstallment: vi.fn(),
   cancelLoan: vi.fn(),
+  deleteLoan: vi.fn(),
 }));
 
 vi.mock("../api/loans", async (importOriginal) => {
@@ -37,6 +38,7 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   const loan = makeLoan();
+  h.deleteLoan.mockResolvedValue({ ok: true });
   h.getLoanSchedule.mockResolvedValue(makeSchedule(loan));
   h.getLoanPrepayments.mockResolvedValue([]);
   h.getLoanProjection.mockResolvedValue({
@@ -224,5 +226,30 @@ describe("LoansPage query states", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(h.getLoans.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("deletes a loan only after the extra acknowledgement", async () => {
+    const loan = makeLoan();
+    h.getLoans.mockResolvedValueOnce([loan]).mockResolvedValue([]);
+    renderPage();
+
+    await screen.findByText("Deuda total");
+    fireEvent.click(screen.getByRole("tab", { name: "Datos del crédito" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar crédito" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Eliminar crédito" });
+    const confirm = within(dialog).getByRole("button", { name: "Eliminar crédito" });
+    expect(confirm).toBeDisabled();
+    expect(
+      within(dialog).getByText(/Esta acción es permanente y no se puede deshacer/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(confirm).not.toBeDisabled();
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(h.deleteLoan).toHaveBeenCalledWith(loan.id));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(await screen.findByText("Crédito eliminado definitivamente.")).toBeInTheDocument();
   });
 });

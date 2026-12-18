@@ -4939,6 +4939,29 @@ paths:
           description: Loan not found or the user is not the owner
         '422':
           description: Invalid values or inconsistent TNA/TEA
+    delete:
+      tags: [loans]
+      summary: Delete a loan owned by the user
+      description: |
+        Permanently deletes the loan together with its installments, capital
+        advances and schedule snapshots. The legacy cancel endpoint remains the
+        non-destructive alternative. Foreign loans return 404.
+      operationId: deleteLoan
+      responses:
+        '200':
+          description: Loan deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan not found or the user is not the owner
 
   /loans/{loan_id}/schedule:
     parameters:

@@ -64,6 +64,9 @@ export const previewPrepayment = (id: number, data: LoanPrepaymentCreate) =>
 export const cancelLoan = (id: number, data: LoanCancel = {}) =>
   api.post<Loan>(`/loans/${id}/cancel`, data).then((r) => r.data);
 
+export const deleteLoan = (id: number) =>
+  api.delete<{ ok: boolean }>(`/loans/${id}`).then((r) => r.data);
+
 export const getUvaRate = () => api.get<UvaRate>("/uva/rate").then((r) => r.data);
 
 interface ApiErrorBody {

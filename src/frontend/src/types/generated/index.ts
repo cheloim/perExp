@@ -121,6 +121,7 @@ export * from "./dashboardSummary.ts";
 export * from "./dashboardSummaryTopCategoriesItem.ts";
 export * from "./deleteAllExpensesExpensesAllDeleteBody.ts";
 export * from "./deleteBrokerSettingsSettingsBrokerBrokerDeleteParams.ts";
+export * from "./deleteLoan200.ts";
 export * from "./deleteSavingsAssignment200.ts";
 export * from "./deleteSettingSettingsKeyDeleteParams.ts";
 export * from "./downloadMonthlyReportDashboardMonthlyReportDownloadGetParams.ts";

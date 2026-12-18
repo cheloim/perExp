@@ -1056,6 +1056,14 @@ def cancel_loan(db: Session, user: User, loan_id: int, payload: LoanCancelReques
     return loan
 
 
+def delete_loan(db: Session, user: User, loan_id: int) -> dict:
+    """Permanently delete an owner's loan and its cascade-owned history."""
+    loan = _owned_loan(db, user, loan_id)
+    db.delete(loan)
+    db.commit()
+    return {"ok": True}
+
+
 # ── UVA (BCRA) ───────────────────────────────────────────────────────────────
 
 
