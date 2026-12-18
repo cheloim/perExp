@@ -13,93 +13,126 @@ const CATEGORIES = [
   { id: 2, name: "Transporte", color: "#33d17a", keywords: "" },
 ];
 
-const BUDGET_SUMMARY = {
-  month: "2026-11",
+const EMPTY_BUDGET_OVERVIEW = {
+  month: "2026-12",
   currency: "ARS",
+  has_plan: false,
+  editable: true,
+  cutoff_month: null,
   fx_rate: null,
   fx_rate_date: null,
   fx_rate_source: null,
-  total_budget: 300_000,
-  total_spent: 120_000,
-  total_percentage: 40,
-  categories: [
+  totals: {
+    expense_budget: 0,
+    expense_spent: 0,
+    expense_percentage: 0,
+    expense_remaining: 0,
+  },
+  groups: [
     {
-      category_id: 10,
-      category_name: "Vivienda",
-      category_color: "#3584e4",
-      budget_group: "necesidades",
-      budget_amount: 200_000,
-      spent_amount: 100_000,
-      avg_monthly: 90_000,
-      months_with_data: 3,
-      percentage: 50,
-      status: "ok",
-      has_budget: true,
-      children: [
-        {
-          category_id: 1,
-          category_name: "Supermercado",
-          category_color: "#3584e4",
-          budget_group: "necesidades",
-          budget_amount: 200_000,
-          spent_amount: 100_000,
-          avg_monthly: 90_000,
-          months_with_data: 3,
-          percentage: 50,
-          status: "ok",
-          has_budget: true,
-          children: [],
-        },
-      ],
+      name: "necesidades",
+      display_name: "Necesidades",
+      amount: 0,
+      percentage: 0,
+      spent: 0,
+      status: "no_budget",
+      budgeted_categories: 0,
+      unassigned: 0,
+    },
+    {
+      name: "gustos",
+      display_name: "Gustos",
+      amount: 0,
+      percentage: 0,
+      spent: 0,
+      status: "no_budget",
+      budgeted_categories: 0,
+      unassigned: 0,
+    },
+    {
+      name: "ahorro",
+      display_name: "Ahorro",
+      amount: 0,
+      percentage: 0,
+      spent: 0,
+      status: "no_budget",
+      budgeted_categories: 0,
+      unassigned: 0,
     },
   ],
-  trend_6m: [{ month: "2026-10", total: 100_000 }],
+  savings: {
+    target: 0,
+    assigned: 0,
+    percentage: 0,
+    remaining: 0,
+    met: false,
+    ahorro_inversion: { assigned: 0, accumulated: 0 },
+    adelantos: { assigned: 0, accumulated: 0 },
+    accumulated: 0,
+    cutoff_month: null,
+    manual_assignments: [],
+    prepayments: [],
+  },
+  categories: [],
+  trend_6m: [],
 };
 
-const BUDGET_GROUPS = [
-  {
-    id: 1,
-    name: "necesidades",
-    display_name: "Necesidades",
-    percentage: 50,
-    amount: 150_000,
-    currency: "ARS",
-    spent: 100_000,
-    committed: 0,
-    available: 50_000,
-    alert_thresholds: null,
-    categories: [],
-    is_active: true,
+const FILLED_BUDGET_OVERVIEW = {
+  ...EMPTY_BUDGET_OVERVIEW,
+  has_plan: true,
+  cutoff_month: "2026-12",
+  totals: {
+    expense_budget: 800_000,
+    expense_spent: 0,
+    expense_percentage: 0,
+    expense_remaining: 800_000,
   },
-  {
-    id: 2,
-    name: "gustos",
-    display_name: "Gustos",
-    percentage: 30,
-    amount: 90_000,
-    currency: "ARS",
-    spent: 20_000,
-    committed: 0,
-    available: 70_000,
-    alert_thresholds: null,
-    categories: [],
-    is_active: true,
+  groups: [
+    {
+      name: "necesidades",
+      display_name: "Necesidades",
+      amount: 500_000,
+      percentage: 55.6,
+      spent: 0,
+      status: "ok",
+      budgeted_categories: 0,
+      unassigned: 500_000,
+    },
+    {
+      name: "gustos",
+      display_name: "Gustos",
+      amount: 300_000,
+      percentage: 33.3,
+      spent: 0,
+      status: "ok",
+      budgeted_categories: 0,
+      unassigned: 300_000,
+    },
+    {
+      name: "ahorro",
+      display_name: "Ahorro",
+      amount: 100_000,
+      percentage: 11.1,
+      spent: 0,
+      status: "ok",
+      budgeted_categories: 0,
+      unassigned: 0,
+    },
+  ],
+  savings: {
+    target: 100_000,
+    assigned: 0,
+    percentage: 0,
+    remaining: 100_000,
+    met: false,
+    ahorro_inversion: { assigned: 0, accumulated: 0 },
+    adelantos: { assigned: 0, accumulated: 0 },
+    accumulated: 0,
+    cutoff_month: "2026-12",
+    manual_assignments: [],
+    prepayments: [],
   },
-  {
-    id: 3,
-    name: "ahorro",
-    display_name: "Ahorro",
-    percentage: 20,
-    amount: 60_000,
-    currency: "ARS",
-    spent: 0,
-    committed: 0,
-    available: 60_000,
-    alert_thresholds: null,
-    categories: [],
-    is_active: true,
-  },
-];
+};
 
 async function openApp(page: Page, path: string, overrides: Record<string, unknown> = {}) {
   await seedAuth(page, { whatsNewDismissedVersion: LATEST_VERSION });
@@ -240,41 +273,51 @@ test.describe("critical flows smoke", () => {
     });
   });
 
-  test("budget: create the 50/30/20 groups from the empty state", async ({ page }) => {
-    let created = false;
-    let monthlyIncome: string | null = null;
+  test("budget: arm the monthly plan from the empty state", async ({ page }) => {
+    let saved = false;
+    let planBody: Record<string, unknown> | null = null;
 
     await openApp(page, "/budget", {
-      "/budgets/summary": BUDGET_SUMMARY,
+      "/budgets/overview": EMPTY_BUDGET_OVERVIEW,
       "/budgets/events": [],
-      "/budgets/config": { ahorro_enabled: true },
       "/budgets/suggest": { suggestions: [] },
-      "/budgets/groups": [],
+      "/categories": CATEGORIES,
     });
-    await page.route(/\/api\/budgets\/groups$/, (route) =>
+    await page.route(/\/api\/budgets\/overview(\?.*)?$/, (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(created ? BUDGET_GROUPS : []),
+        body: JSON.stringify(saved ? FILLED_BUDGET_OVERVIEW : EMPTY_BUDGET_OVERVIEW),
       }),
     );
-    await page.route(/\/api\/budgets\/groups\/init(\?.*)?$/, async (route) => {
-      created = true;
-      monthlyIncome = new URL(route.request().url()).searchParams.get("monthly_income");
+    await page.route(/\/api\/budgets\/plan$/, async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      planBody = route.request().postDataJSON();
+      saved = true;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(BUDGET_GROUPS),
+        body: JSON.stringify(FILLED_BUDGET_OVERVIEW),
       });
     });
 
-    await expect(page.getByText("Empezá a controlar tu presupuesto")).toBeVisible();
-    await page.getByPlaceholder("500,000").fill("500000");
-    await page.getByRole("button", { name: "Crear mi presupuesto" }).click();
+    await expect(page.getByText("Armá el plan del mes")).toBeVisible();
+    await page.getByRole("button", { name: "Armar plan del mes" }).click();
+    const dialog = page.getByRole("dialog", { name: "Editar plan" });
+    await expect(dialog).toBeVisible();
 
-    await expect.poll(() => monthlyIncome).toBe("500000");
-    await expect(page.getByText("Disponible", { exact: true })).toBeVisible();
-    await expect(page.getByText("Necesidades").first()).toBeVisible();
+    await dialog.getByLabel("Necesidades").fill("500000");
+    await dialog.getByLabel("Gustos").fill("300000");
+    await dialog.getByLabel("Ahorro · 20%").fill("100000");
+    await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
+
+    await expect.poll(() => planBody).not.toBeNull();
+    expect(planBody).toMatchObject({
+      groups: { necesidades: 500_000, gustos: 300_000, ahorro: 100_000 },
+    });
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Gastos del mes", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ahorro · 20%" })).toBeVisible();
   });
 
   test("group: invite a family member with their code", async ({ page }) => {
