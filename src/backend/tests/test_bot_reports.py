@@ -76,31 +76,90 @@ def _create_expense(db, user, amount, category_id=None, date_=None, is_income=Fa
     return expense
 
 
-def _create_budget(db, user, category_id, amount, threshold=0.80):
-    from app.models import Budget
+def _ensure_plan(db, user):
+    from app.models import BudgetPlan, BudgetPlanGroup
 
-    budget = Budget(
-        user_id=user.id,
-        category_id=category_id,
-        amount=amount,
-        alert_threshold=threshold,
+    month = datetime.now(ZoneInfo("America/Argentina/Buenos_Aires")).strftime("%Y-%m")
+    plan = (
+        db.query(BudgetPlan)
+        .filter(BudgetPlan.user_id == user.id, BudgetPlan.month == month)
+        .first()
     )
-    db.add(budget)
+    if plan is not None:
+        return plan
+    plan = BudgetPlan(user_id=user.id, month=month, currency="ARS")
+    db.add(plan)
     db.flush()
-    return budget
+    for name, display in (
+        ("necesidades", "Necesidades"),
+        ("gustos", "Gustos"),
+        ("ahorro", "Ahorro"),
+    ):
+        db.add(
+            BudgetPlanGroup(
+                plan_id=plan.id,
+                name=name,
+                display_name=display,
+                amount=0,
+                is_active=True,
+            )
+        )
+    db.flush()
+    return plan
+
+
+def _create_budget(db, user, category_id, amount, threshold=0.80):
+    from app.models import BudgetPlanCategory
+
+    plan = _ensure_plan(db, user)
+    existing = (
+        db.query(BudgetPlanCategory)
+        .filter(
+            BudgetPlanCategory.plan_id == plan.id,
+            BudgetPlanCategory.category_id == category_id,
+        )
+        .first()
+    )
+    if existing is None:
+        existing = BudgetPlanCategory(
+            plan_id=plan.id,
+            category_id=category_id,
+            group_name="necesidades",
+            amount=amount,
+            alert_threshold=threshold,
+            alert_thresholds=None,
+            rollover=False,
+            is_active=True,
+        )
+        db.add(existing)
+    else:
+        existing.amount = amount
+        existing.alert_threshold = threshold
+    db.flush()
+    return existing
 
 
 def _create_budget_group(db, user, name, display_name, percentage, amount=0):
-    from app.models import BudgetGroup
+    from app.models import BudgetPlanGroup
 
-    group = BudgetGroup(
-        user_id=user.id,
-        name=name,
-        display_name=display_name,
-        percentage=percentage,
-        amount=amount,
+    plan = _ensure_plan(db, user)
+    group = (
+        db.query(BudgetPlanGroup)
+        .filter(BudgetPlanGroup.plan_id == plan.id, BudgetPlanGroup.name == name)
+        .first()
     )
-    db.add(group)
+    if group is None:
+        group = BudgetPlanGroup(
+            plan_id=plan.id,
+            name=name,
+            display_name=display_name,
+            amount=amount,
+            is_active=True,
+        )
+        db.add(group)
+    else:
+        group.display_name = display_name
+        group.amount = amount
     db.flush()
     return group
 
@@ -250,12 +309,9 @@ def test_build_budget_status_groups(db):
 
     report = build_budget_status(user.id, db)
 
-    assert len(report.groups) == 2
-    # Groups are filtered by BUDGET_AHORRO_ENABLED (default false), but
-    # necesidades and gustos are always present
+    assert len(report.groups) == 3
     nombres = {g.display_name for g in report.groups}
-    assert "Necesidades" in nombres
-    assert "Gustos" in nombres
+    assert {"Necesidades", "Gustos", "Ahorro"} <= nombres
 
 
 # ── Tests: build_period_summary ──────────────────────────────────────

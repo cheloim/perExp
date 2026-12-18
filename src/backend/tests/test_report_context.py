@@ -191,12 +191,48 @@ def _w_create_expense(db, user, amount, category_id, date_):
 
 
 def _w_create_budget(db, user, category_id, amount):
-    from app.models import Budget
+    from datetime import date
 
-    budget = Budget(user_id=user.id, category_id=category_id, amount=amount)
-    db.add(budget)
+    from app.models import BudgetPlan, BudgetPlanCategory, BudgetPlanGroup
+
+    month = date.today().strftime("%Y-%m")
+    plan = (
+        db.query(BudgetPlan)
+        .filter(BudgetPlan.user_id == user.id, BudgetPlan.month == month)
+        .first()
+    )
+    if plan is None:
+        plan = BudgetPlan(user_id=user.id, month=month, currency="ARS")
+        db.add(plan)
+        db.flush()
+        for name, display, group_amount in (
+            ("necesidades", "Necesidades", max(float(amount), 1_000_000)),
+            ("gustos", "Gustos", 0),
+            ("ahorro", "Ahorro", 0),
+        ):
+            db.add(
+                BudgetPlanGroup(
+                    plan_id=plan.id,
+                    name=name,
+                    display_name=display,
+                    amount=group_amount,
+                    is_active=True,
+                )
+            )
+        db.flush()
+    row = BudgetPlanCategory(
+        plan_id=plan.id,
+        category_id=category_id,
+        group_name="necesidades",
+        amount=amount,
+        alert_threshold=0.80,
+        alert_thresholds=None,
+        rollover=False,
+        is_active=True,
+    )
+    db.add(row)
     db.flush()
-    return budget
+    return row
 
 
 class TestMonthlyWiring:

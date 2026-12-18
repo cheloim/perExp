@@ -87,6 +87,10 @@ OPTIONAL_TABLES = (
     "loan_prepayments",
     "loan_schedule_snapshots",
     "uva_rates",
+    "budget_plans",
+    "budget_plan_groups",
+    "budget_plan_categories",
+    "budget_savings_assignments",
 )
 
 # Columnas que una revisión de Alembic puede agregar a un dump previo. Si no
@@ -129,6 +133,10 @@ PROCESS_ORDER = (
     "budget_groups",
     "investments",
     "budgets",
+    "budget_plans",
+    "budget_plan_groups",
+    "budget_plan_categories",
+    "budget_savings_assignments",
     "category_suggestions",
     "expense_tags",
     "group_members",
@@ -192,6 +200,48 @@ RULES: dict[str, dict[str, Rule]] = {
         "updated_at",
         "alert_thresholds",
     ),
+    "budget_plans": _keep(
+        "id",
+        "user_id",
+        "month",
+        "currency",
+        "created_at",
+        "updated_at",
+    ),
+    "budget_plan_groups": {
+        **_keep(
+            "id",
+            "plan_id",
+            "name",
+            "amount",
+            "is_active",
+        ),
+        "display_name": Rule("text", prefix="Group"),
+    },
+    "budget_plan_categories": _keep(
+        "id",
+        "plan_id",
+        "category_id",
+        "group_name",
+        "amount",
+        "alert_threshold",
+        "alert_thresholds",
+        "rollover",
+        "is_active",
+    ),
+    "budget_savings_assignments": {
+        **_keep(
+            "id",
+            "user_id",
+            "date",
+            "amount",
+            "currency",
+            "label",
+            "created_at",
+            "updated_at",
+        ),
+        "note": _const(""),
+    },
     "card_closings": {
         **_keep(
             "id",

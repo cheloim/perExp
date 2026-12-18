@@ -1,428 +1,415 @@
 feature: budgets
 domain: Budget Management
 type: full
-version: "1.0.0"
+version: "2.0.0"
 status: implemented
 owner: backend
 created: 2026-08-16
-updated: 2026-08-16
+updated: 2026-12-17
 github_issue: null
 
 description: |
-  Monthly budget management with 50/30/20 rule support. Budgets are set per
-  category per month. BudgetGroups (Necesidades/Gustos/Ahorro) track spending
-  against income allocation. BudgetEvents handle special spending periods
-  (vacations, holidays). Includes auto-suggestion and expense linking.
+  Monthly budget plans stored as per-user monthly snapshots. Each snapshot has
+  three envelopes (necesidades, gustos, ahorro/20%) and per-category budgets
+  that freeze group, amount and alert levels for that month. Past months are
+  read-only; future months copy forward from the latest snapshot. The 20%
+  umbrella tracks manual savings/investment assignments plus read-only capital
+  prepayments from loans, monthly and accumulated from the cutoff month.
+  Legacy budgets/budget_groups tables remain for rollback and legacy endpoints
+  operate as compatibility shims over the current snapshot. BudgetEvents keep
+  handling temporary spending periods.
 
 requirements:
   functional:
     - id: BUD-F01
-      description: "Create/edit/delete monthly budget per category"
+      description: "Create/edit/delete monthly budgets per category through the plan snapshot"
       priority: must
     - id: BUD-F02
-      description: "List budgets for current user"
+      description: "Read monthly overview with envelopes, categories, savings and 6-month trend"
       priority: must
     - id: BUD-F03
-      description: "Budget summary with spending vs budget comparison"
+      description: "Budget summary vs spending comparison from the month snapshot"
       priority: must
     - id: BUD-F04
-      description: "BudgetGroups: Necesidades (50%), Gustos (30%), Ahorro (20%)"
+      description: "Three envelopes: Necesidades, Gustos and Ahorro (20% umbrella)"
       priority: must
     - id: BUD-F05
-      description: "BudgetGroups auto-initialization via POST /budgets/groups/init"
+      description: "Monthly copy-forward snapshots, frozen past months and cutoff read-only reference"
       priority: must
     - id: BUD-F06
       description: "BudgetEvents for special spending periods with category linking"
       priority: should
     - id: BUD-F07
-      description: "Auto-assign categories to budget groups by keywords"
+      description: "Auto-assign categories to necesidades/gustos by keywords"
       priority: should
     - id: BUD-F08
-      description: "Budget suggestion based on historical spending"
+      description: "Budget suggestion based on historical spending compared to the month snapshot"
       priority: could
     - id: BUD-F09
       description: "Link expenses to budget events"
       priority: should
     - id: BUD-F10
-      description: "Alert threshold per budget (default 80%)"
+      description: "Category alert levels per snapshot row (default 75%/90%/100%)"
       priority: should
     - id: BUD-F11
-      description: "Rollover option for unused budget"
-      priority: could
+      description: "Envelope validation: category budgets cannot exceed their group envelope"
+      priority: must
+    - id: BUD-F12
+      description: "Manual savings/investment assignments for the 20% umbrella"
+      priority: must
+    - id: BUD-F13
+      description: "Capital prepayments from visible loans count toward the 20%, read-only"
+      priority: must
+    - id: BUD-F14
+      description: "Monthly and accumulated 20% totals from the cutoff month"
+      priority: must
 
   non-functional:
     - id: BUD-NF01
       description: "Budget summary calculated within 500ms"
       priority: should
     - id: BUD-NF02
-      description: "Unique constraint (user_id, category_id) for budgets"
+      description: "Unique (user_id, month) for plans and unique (plan_id, category_id) for snapshot rows"
+      priority: must
+    - id: BUD-NF03
+      description: "Reads of missing snapshots never mutate the database"
+      priority: must
+    - id: BUD-NF04
+      description: "Plan edits are atomic and validated before persisting"
       priority: must
 
 pre-evaluation:
   auth: "JWT token required (Depends(get_current_user))"
   database: "PostgreSQL via SQLAlchemy session (Depends(get_db))"
+  currency: "AR/ USD; fixed when the first plan is created, inherited by copy-forward"
 
 users:
   - role: authenticated_user
-    actions: [create, read, update, delete, summary, suggest, manage_groups, manage_events, auto_assign, link_expenses]
-    scope: own_budgets only
+    actions: [read_overview, edit_plan, manage_savings_assignments, legacy_crud, summary, suggest, manage_groups, manage_events, auto_assign, link_expenses]
+    scope: own_budgets_only; savings scope own; loan prepayments read from accepted family scope
 
 entities:
   - name: Budget
     table: budgets
+    notes: "Legacy table kept intact for rollback; no longer written by the app."
     fields:
-      - name: id
-        type: Integer
-        constraints: [PK, auto-increment]
-      - name: user_id
-        type: Integer
-        constraints: [FK -> users.id, NOT NULL]
-      - name: category_id
-        type: Integer
-        constraints: [FK -> categories.id, NOT NULL]
-      - name: amount
-        type: Float
-        constraints: [NOT NULL]
-        notes: "Monthly budget limit"
-      - name: alert_threshold
-        type: Float
-        constraints: [default 0.80]
-        notes: "Alert at 80% by default"
-      - name: rollover
-        type: Boolean
-        constraints: [default False]
-        notes: "Unused budget carries over"
-      - name: is_active
-        type: Boolean
-        constraints: [default True]
-      - name: created_at
-        type: DateTime
-        constraints: [default utcnow]
-      - name: updated_at
-        type: DateTime
-        constraints: [onupdate utcnow]
+      - { name: id, type: Integer, constraints: [PK, auto-increment] }
+      - { name: user_id, type: Integer, constraints: [FK -> users.id, NOT NULL, CASCADE] }
+      - { name: category_id, type: Integer, constraints: [FK -> categories.id, NOT NULL, CASCADE] }
+      - { name: amount, type: Float, constraints: [NOT NULL] }
+      - { name: currency, type: String(3), constraints: [NOT NULL, default ARS] }
+      - { name: alert_threshold, type: Float, constraints: [default 0.80] }
+      - { name: alert_thresholds, type: Text, constraints: [nullable] }
+      - { name: rollover, type: Boolean, constraints: [default False] }
+      - { name: is_active, type: Boolean, constraints: [default True] }
+      - { name: created_at, type: DateTime }
+      - { name: updated_at, type: DateTime }
     constraints:
-      - type: unique
-        columns: [user_id, category_id]
-        name: uq_budget_user_cat
-    indexes:
-      - columns: [user_id]
-      - columns: [category_id]
-    relationships:
-      - { name: category, target: Category, back_populates: budgets }
+      - { type: unique, columns: [user_id, category_id], name: uq_budget_user_cat }
 
   - name: BudgetGroup
     table: budget_groups
+    notes: "Legacy table kept intact for rollback; no longer written by the app."
     fields:
-      - name: id
-        type: Integer
-        constraints: [PK, auto-increment]
-      - name: user_id
-        type: Integer
-        constraints: [FK -> users.id, NOT NULL]
-      - name: name
-        type: String(20)
-        constraints: [NOT NULL]
-        values: [necesidades, gustos, ahorro]
-      - name: display_name
-        type: String(50)
-        constraints: [NOT NULL]
-        notes: "UI label"
-      - name: percentage
-        type: Float
-        constraints: [NOT NULL]
-        notes: "% of income"
-      - name: amount
-        type: Float
-        constraints: [default 0]
-        notes: "Calculated amount"
-      - name: spent
-        type: Float
-        constraints: [default 0]
-        notes: "Current spending"
-      - name: is_active
-        type: Boolean
-        constraints: [default True]
-      - name: created_at
-        type: DateTime
-        constraints: [default utcnow]
-      - name: updated_at
-        type: DateTime
-        constraints: [onupdate utcnow]
+      - { name: id, type: Integer, constraints: [PK, auto-increment] }
+      - { name: user_id, type: Integer, constraints: [FK -> users.id, NOT NULL, CASCADE] }
+      - { name: name, type: String(20), constraints: [NOT NULL] }
+      - { name: display_name, type: String(50), constraints: [NOT NULL] }
+      - { name: percentage, type: Float, constraints: [NOT NULL] }
+      - { name: amount, type: Float, constraints: [default 0] }
+      - { name: currency, type: String(3), constraints: [NOT NULL, default ARS] }
+      - { name: spent, type: Float, constraints: [default 0] }
+      - { name: alert_thresholds, type: Text, constraints: [nullable] }
+      - { name: is_active, type: Boolean, constraints: [default True] }
+
+  - name: BudgetPlan
+    table: budget_plans
+    fields:
+      - { name: id, type: Integer, constraints: [PK, auto-increment] }
+      - { name: user_id, type: Integer, constraints: [FK -> users.id, NOT NULL, CASCADE] }
+      - { name: month, type: String(7), constraints: [NOT NULL], notes: "YYYY-MM" }
+      - { name: currency, type: String(3), constraints: [NOT NULL, default ARS] }
+      - { name: created_at, type: DateTime }
+      - { name: updated_at, type: DateTime }
     constraints:
-      - type: unique
-        columns: [user_id, name]
-        name: uq_budget_group_user_name
+      - { type: unique, columns: [user_id, month], name: uq_budget_plan_user_month }
     indexes:
       - columns: [user_id]
+
+  - name: BudgetPlanGroup
+    table: budget_plan_groups
+    fields:
+      - { name: id, type: Integer, constraints: [PK, auto-increment] }
+      - { name: plan_id, type: Integer, constraints: [FK -> budget_plans.id, NOT NULL, CASCADE] }
+      - { name: name, type: String(20), constraints: [NOT NULL], values: [necesidades, gustos, ahorro] }
+      - { name: display_name, type: String(50), constraints: [NOT NULL] }
+      - { name: amount, type: Float, constraints: [default 0] }
+      - { name: is_active, type: Boolean, constraints: [default True] }
+    constraints:
+      - { type: unique, columns: [plan_id, name], name: uq_budget_plan_group_plan_name }
+    indexes:
+      - columns: [plan_id]
+
+  - name: BudgetPlanCategory
+    table: budget_plan_categories
+    fields:
+      - { name: id, type: Integer, constraints: [PK, auto-increment] }
+      - { name: plan_id, type: Integer, constraints: [FK -> budget_plans.id, NOT NULL, CASCADE] }
+      - { name: category_id, type: Integer, constraints: [FK -> categories.id, NOT NULL, CASCADE] }
+      - { name: group_name, type: String(20), constraints: [NOT NULL], values: [necesidades, gustos] }
+      - { name: amount, type: Float, constraints: [nullable], notes: "NULL = sin presupuesto; si no, > 0" }
+      - { name: alert_threshold, type: Float, constraints: [default 0.80] }
+      - { name: alert_thresholds, type: Text, constraints: [nullable], notes: "JSON array of levels" }
+      - { name: rollover, type: Boolean, constraints: [default False] }
+      - { name: is_active, type: Boolean, constraints: [default True] }
+    constraints:
+      - { type: unique, columns: [plan_id, category_id], name: uq_budget_plan_category_plan_category }
+    indexes:
+      - columns: [plan_id]
+      - columns: [category_id]
+
+  - name: BudgetSavingsAssignment
+    table: budget_savings_assignments
+    fields:
+      - { name: id, type: Integer, constraints: [PK, auto-increment] }
+      - { name: user_id, type: Integer, constraints: [FK -> users.id, NOT NULL, CASCADE] }
+      - { name: date, type: Date, constraints: [NOT NULL] }
+      - { name: amount, type: Float, constraints: [NOT NULL], notes: "> 0" }
+      - { name: currency, type: String(3), constraints: [NOT NULL, default ARS] }
+      - { name: label, type: String(20), constraints: [nullable], values: [ahorro, inversion, null] }
+      - { name: note, type: EncryptedType, constraints: [NOT NULL, default empty], notes: "texto libre cifrado" }
+      - { name: created_at, type: DateTime }
+      - { name: updated_at, type: DateTime }
+    indexes:
+      - columns: [user_id, date]
 
   - name: BudgetEvent
     table: budget_events
+    notes: "Unchanged."
     fields:
-      - name: id
-        type: Integer
-        constraints: [PK, auto-increment]
-      - name: user_id
-        type: Integer
-        constraints: [FK -> users.id, NOT NULL]
-      - name: name
-        type: String(100)
-        constraints: [NOT NULL]
-        notes: "Event name (e.g., 'Vacaciones')"
-      - name: start_date
-        type: Date
-        constraints: [NOT NULL]
-      - name: end_date
-        type: Date
-        constraints: [NOT NULL]
-      - name: total_amount
-        type: Float
-        constraints: [NOT NULL]
-      - name: spent
-        type: Float
-        constraints: [default 0]
-      - name: categories
-        type: Text
-        constraints: ['default "[]"']
-        notes: "JSON array of category IDs"
-      - name: is_active
-        type: Boolean
-        constraints: [default True]
-      - name: created_at
-        type: DateTime
-        constraints: [default utcnow]
-      - name: updated_at
-        type: DateTime
-        constraints: [onupdate utcnow]
-    indexes:
-      - columns: [user_id]
+      - { name: id, type: Integer, constraints: [PK] }
+      - { name: user_id, type: Integer, constraints: [FK -> users.id, NOT NULL] }
+      - { name: name, type: String(100), constraints: [NOT NULL] }
+      - { name: start_date, type: Date, constraints: [NOT NULL] }
+      - { name: end_date, type: Date, constraints: [NOT NULL] }
+      - { name: total_amount, type: Float, constraints: [NOT NULL] }
+      - { name: spent, type: Float, constraints: [default 0] }
+      - { name: categories, type: Text, constraints: ['default "[]"'] }
+      - { name: is_active, type: Boolean, constraints: [default True] }
 
-    schemas:
-      BudgetCreate:
-        fields:
-          - { name: category_id, type: int, required: true }
-          - { name: amount, type: float, required: true }
-          - { name: alert_threshold, type: float, default: 0.80 }
-          - { name: rollover, type: bool, default: false }
-      BudgetResponse:
-        fields:
-          - { name: id, type: int }
-          - { name: user_id, type: int }
-          - { name: category_id, type: int }
-          - { name: amount, type: float }
-          - { name: alert_threshold, type: float }
-          - { name: rollover, type: bool }
-          - { name: is_active, type: bool }
-          - { name: created_at, type: datetime }
-          - { name: category_name, type: "str | null", computed: true }
-          - { name: category_color, type: "str | null", computed: true }
-          - { name: spent, type: float, computed: true, notes: "Current month spending" }
-      BudgetGroupCreate:
-        fields:
-          - { name: name, type: str, required: true }
-          - { name: display_name, type: str, required: true }
-          - { name: percentage, type: float, required: true }
-      BudgetGroupResponse:
-        fields:
-          - { name: id, type: int }
-          - { name: user_id, type: int }
-          - { name: name, type: str }
-          - { name: display_name, type: str }
-          - { name: percentage, type: float }
-          - { name: amount, type: float }
-          - { name: spent, type: float }
-          - { name: is_active, type: bool }
-      BudgetEventCreate:
-        fields:
-          - { name: name, type: str, required: true }
-          - { name: start_date, type: date, required: true }
-          - { name: end_date, type: date, required: true }
-          - { name: total_amount, type: float, required: true }
-          - { name: categories, type: str, default: "[]" }
-      BudgetEventResponse:
-        fields:
-          - { name: id, type: int }
-          - { name: user_id, type: int }
-          - { name: name, type: str }
-          - { name: start_date, type: date }
-          - { name: end_date, type: date }
-          - { name: total_amount, type: float }
-          - { name: spent, type: float }
-          - { name: categories, type: str }
-          - { name: is_active, type: bool }
+schemas:
+  BudgetPlanUpdate:
+    fields:
+      - { name: month, type: str, required: true }
+      - { name: groups, type: "BudgetPlanGroupAmounts | null" }
+      - { name: categories, type: "list[BudgetPlanCategoryUpdate] | null" }
+  BudgetPlanGroupAmounts:
+    fields:
+      - { name: necesidades, type: "float | null" }
+      - { name: gustos, type: "float | null" }
+      - { name: ahorro, type: "float | null" }
+  BudgetPlanCategoryUpdate:
+    fields:
+      - { name: category_id, type: int, required: true }
+      - { name: group_name, type: "necesidades | gustos | null" }
+      - { name: amount, type: "float | null" }
+      - { name: alert_thresholds, type: "list[float] | null" }
+  BudgetOverviewResponse:
+    fields:
+      - { name: month, type: str }
+      - { name: currency, type: str }
+      - { name: has_plan, type: bool }
+      - { name: editable, type: bool }
+      - { name: cutoff_month, type: "str | null" }
+      - { name: fx_rate, type: "float | null" }
+      - { name: fx_rate_date, type: "str | null" }
+      - { name: fx_rate_source, type: "str | null" }
+      - { name: totals, type: BudgetOverviewTotals }
+      - { name: groups, type: "list[BudgetOverviewGroup]" }
+      - { name: savings, type: BudgetSavingsSummary }
+      - { name: categories, type: "list[BudgetSummaryItem]" }
+      - { name: trend_6m, type: "list[BudgetTrendPoint]" }
+  BudgetSavingsAssignment:
+    fields:
+      - { name: id, type: int }
+      - { name: date, type: str }
+      - { name: amount, type: float }
+      - { name: currency, type: str }
+      - { name: label, type: "ahorro | inversion | null" }
+      - { name: note, type: str }
+  BudgetSavingsPrepayment:
+    fields:
+      - { name: id, type: int }
+      - { name: loan_id, type: int }
+      - { name: date, type: str }
+      - { name: amount, type: float, notes: "en moneda del plan" }
+      - { name: loan_label, type: str }
 
 endpoints:
   - method: GET
+    path: /budgets/overview
+    response_model: BudgetOverviewResponse
+    query_params: [month]
+    description: "Monthly plan overview; reads never create snapshots"
+  - method: PUT
+    path: /budgets/plan
+    response_model: BudgetOverviewResponse
+    description: "Atomically edit an editable month snapshot; 400 envelope/validation, 409 frozen"
+  - method: POST
+    path: /budgets/savings/assignments
+    response_model: BudgetSavingsAssignment
+    status_code: 201
+    description: "Create a manual 20% assignment (requires plan and date >= cutoff month start)"
+  - method: PUT
+    path: "/budgets/savings/assignments/{assignment_id}"
+    response_model: BudgetSavingsAssignment
+    description: "Update own manual assignment with the same validations"
+  - method: DELETE
+    path: "/budgets/savings/assignments/{assignment_id}"
+    description: "Delete own manual assignment; returns {ok: true}"
+  - method: GET
     path: /budgets
     response_model: "list[BudgetResponse]"
-    status_code: 200
-    description: "List budgets for current user"
-    logic:
-      - "Query budgets filtered by user_id == current_user.id"
-      - "Compute spent amount for current month per budget"
-
+    description: "Legacy shim: active budgets from the current month snapshot"
   - method: POST
     path: /budgets
     response_model: BudgetResponse
     status_code: 201
-    description: "Create a budget for a category"
-    validation:
-      - "category_id must exist"
-      - "Unique (user_id, category_id)"
-    logic:
-      - "Create Budget, commit, return"
-
+    description: "Legacy shim: create/update category budget in current snapshot with envelope validation"
   - method: PUT
     path: "/budgets/{budget_id}"
     response_model: BudgetResponse
-    status_code: 200
-    description: "Update budget amount/threshold/rollover"
-
+    description: "Legacy shim by snapshot row id; frozen past months return 409"
   - method: DELETE
     path: "/budgets/{budget_id}"
-    status_code: 200
-    description: "Delete a budget"
-
+    description: "Legacy shim: clear amount preserving snapshot row"
   - method: GET
     path: /budgets/summary
     response_model: BudgetSummaryResponse
-    description: "Budget summary with spending vs budget comparison"
-    logic:
-      - "Calculate total budgeted vs total spent"
-      - "Per-category breakdown with percentage used"
-      - "Alert categories exceeding threshold"
-
+    query_params: [month]
+    description: "Summary from snapshot; total_budget = necesidades + gustos envelopes"
   - method: GET
     path: /budgets/suggest
-    description: "Suggest budget amounts based on historical spending"
-    response: "Suggested amounts per category"
-
+    query_params: [month]
+    description: "Suggestions compared against the requested month snapshot"
   - method: GET
     path: /budgets/groups
     response_model: "list[BudgetGroupResponse]"
-    description: "List budget groups (Necesidades/Gustos/Ahorro)"
-
+    query_params: [month]
+    description: "Three snapshot groups; percentages derived from amounts; ahorro spent = assigned"
   - method: POST
     path: /budgets/groups
     response_model: BudgetGroupResponse
-    description: "Create a budget group"
-
+    description: "Legacy create group shim over current snapshot"
   - method: PUT
     path: "/budgets/groups/{group_id}"
     response_model: BudgetGroupResponse
-    description: "Update budget group"
-
+    description: "Legacy update group shim over current snapshot with envelope validation"
   - method: POST
     path: /budgets/groups/init
-    description: "Initialize default budget groups (50/30/20)"
-    logic:
-      - "Create Necesidades (50%), Gustos (30%), Ahorro (20%)"
-
+    response_model: "list[BudgetGroupResponse]"
+    query_params: [monthly_income]
+    description: "Guarantee current month plan snapshot (monthly_income deprecated/ignored)"
+  - method: GET
+    path: /budgets/config
+    description: "Compatibility config: always {ahorro_enabled: true}"
+  - method: PUT
+    path: "/budgets/category-group/{category_id}"
+    description: "Assign category to necesidades/gustos in current snapshot and Category.budget_group"
+  - method: POST
+    path: /budgets/auto-assign-groups
+    description: "Auto-assign categories to necesidades/gustos by keywords; never returns ahorro"
   - method: GET
     path: /budgets/events
     response_model: "list[BudgetEventResponse]"
-    description: "List budget events"
-
   - method: POST
     path: /budgets/events
     response_model: BudgetEventResponse
-    description: "Create a budget event"
-
   - method: PUT
     path: "/budgets/events/{event_id}"
     response_model: BudgetEventResponse
-    description: "Update budget event"
-
   - method: DELETE
     path: "/budgets/events/{event_id}"
-    description: "Delete budget event"
-
-  - method: PUT
-    path: "/budgets/category-group/{category_id}"
-    description: "Set budget group for a category"
-
-  - method: POST
-    path: /budgets/auto-assign-groups
-    description: "Auto-assign categories to budget groups by keywords"
-
-  - method: GET
-    path: /budgets/config
-    description: "Get budget configuration"
-
   - method: POST
     path: "/budgets/events/{event_id}/link-expenses"
-    description: "Link matching expenses to budget event"
-
   - method: GET
     path: "/budgets/events/{event_id}/expenses"
-    description: "List expenses linked to budget event"
 
 business_rules:
   - id: BR-BUD-01
-    description: "Budgets are per user per category, unique constraint enforced"
+    description: "Snapshots are unique per (user_id, month); reads resolve exact, latest <= month or cutoff snapshot without mutating"
   - id: BR-BUD-02
-    description: "BudgetGroups follow 50/30/20 rule: Necesidades (50%), Gustos (30%), Ahorro (20%)"
+    description: "Three envelopes per snapshot: necesidades, gustos, ahorro (20%); percentages derive from amount sum"
   - id: BR-BUD-03
-    description: "BudgetGroup.amount = (user income * percentage) / 100"
+    description: "First snapshot is the current month; PUT /budgets/plan on future months requires a current plan first"
   - id: BR-BUD-04
-    description: "BudgetGroup.spent = sum of expenses in categories assigned to group for current month"
+    description: "editable = (month >= current month) and (month >= cutoff or no plan); past months are read-only (409)"
   - id: BR-BUD-05
-    description: "Alert triggered when spending exceeds alert_threshold (default 80%)"
+    description: "Sum of active category budgets in necesidades/gustos must be <= envelope amount + 0.01; otherwise 400 with no partial writes"
   - id: BR-BUD-06
-    description: "BudgetEvents track spending for specific periods with linked categories"
+    description: "Category budget amount is NULL or > 0; new budgets default alert levels [0.75, 0.90, 1.0]"
   - id: BR-BUD-07
-    description: "Auto-assign groups by category keywords: categories with 'supermercado', 'farmacia' → necesidades"
+    description: "Categories created after a snapshot are virtualized on read (ahorro maps to gustos, amount NULL) and materialized on write"
   - id: BR-BUD-08
-    description: "Budget suggestion based on average monthly spending per category over last 3-6 months"
+    description: "Changing a category group updates the editable snapshot and Category.budget_group; past snapshots are untouched"
+  - id: BR-BUD-09
+    description: "Plan currency is fixed at first snapshot and copied forward; legacy endpoints validate currency matches the plan"
+  - id: BR-BUD-10
+    description: "20% target = ahorro envelope of the month reference snapshot; assigned = manual assignments + loan prepayments of the month"
+  - id: BR-BUD-11
+    description: "20% accumulated sums manual assignments + prepayments from the cutoff month start through selected month end; no accumulated target"
+  - id: BR-BUD-12
+    description: "Loan prepayments use amount_ars capital without fee, visible accepted family scope; UVA uses recorded/available conversion, missing conversion omitted"
+  - id: BR-BUD-13
+    description: "Manual assignments require a plan, date >= cutoff month first day, amount > 0, own-user scope; note is encrypted"
+  - id: BR-BUD-14
+    description: "Alerts only fire for category budgets in necesidades/gustos from the current snapshot; no macro-group or 20% alerts"
+  - id: BR-BUD-15
+    description: "BudgetEvents behavior is unchanged"
 
 integrations:
   - system: categories
-    type: references
-    description: "Budget.category_id -> Category.id"
-  - system: expenses
-    type: references
-    description: "BudgetEvent linked expenses via date range and category filtering"
-  - system: categories
     type: uses
-    description: "Category.budget_group for 50/30/20 classification"
+    description: "Category.budget_group is the default for new snapshots; ahorro maps to gustos"
+  - system: expenses
+    type: uses
+    description: "Spending converted with expense FX snapshots into plan currency"
+  - system: loans
+    type: reads
+    description: "LoanPrepayment capital (amount_ars) from accepted family scope feeds the 20% umbrella"
+  - system: fx_rates
+    type: uses
+    description: "resolve_fallback_rate converts assignments/prepayments when plan currency is USD"
 
 migrations:
-  - description: "Initial budgets table"
-  - description: "Add budget_groups table"
-  - description: "Add budget_events table"
-  - description: "Add alert_threshold and rollover to budgets"
+  - description: "000000000012 creates budget_plans, budget_plan_groups, budget_plan_categories, budget_savings_assignments and seeds current-month snapshots from legacy budgets/budget_groups/categories"
+  - description: "Legacy budgets/budget_groups remain intact; downgrade drops only the four new tables"
 
 tests:
-  - name: "Create budget for category"
+  - name: "Snapshot copy-forward, cutoff and frozen past months"
     type: integration
-    description: "POST /budgets with category_id and amount"
-    expected: "Budget created with correct amount"
-  - name: "Budget summary with spending"
+  - name: "Atomic envelope validation and virtual category reads"
     type: integration
-    description: "GET /budgets/summary after creating expenses"
-    expected: "Summary shows correct spent vs budgeted amounts"
-  - name: "Initialize default groups"
+  - name: "20% monthly/accumulated with manual assignments, prepayments, cutoff, scope and FX"
     type: integration
-    description: "POST /budgets/groups/init creates 3 groups"
-    expected: "Necesidades (50%), Gustos (30%), Ahorro (20%) created"
-  - name: "Budget event with linked expenses"
+  - name: "Legacy compatibility endpoints and consumer reports/alerts"
     type: integration
-    description: "POST /budgets/events/{id}/link-expenses links matching expenses"
-    expected: "Expenses in date range with matching categories linked"
-  - name: "Auto-assign groups by keywords"
+  - name: "Alembic migration idempotent upgrade/downgrade and seeding"
     type: integration
-    description: "POST /budgets/auto-assign-groups assigns categories to groups"
-    expected: "Categories assigned based on budget_group field"
 
 documentation:
   - file: "specs/architecture/data-model.md"
-    section: "Budget"
-  - file: "specs/architecture/data-model.md"
-    section: "BudgetGroup"
-  - file: "specs/architecture/data-model.md"
-    section: "BudgetEvent"
+    section: "BudgetPlan / BudgetPlanGroup / BudgetPlanCategory / BudgetSavingsAssignment"
+  - file: "docs/Budgets.md"
+  - file: "docs/Configuration.md"
 
 changelog:
   - date: "2026-08-16"
     version: "1.0.0"
     changes: ["Initial feature spec created"]
+  - date: "2026-12-17"
+    version: "2.0.0"
+    changes:
+      - "Monthly plan snapshots with three envelopes and copy-forward"
+      - "20% umbrella with manual assignments and loan prepayments"
+      - "Legacy endpoints adapted as snapshot shims; macro-group alerts removed"

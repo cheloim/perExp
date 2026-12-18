@@ -223,3 +223,15 @@ def test_known_pii_columns_are_not_kept():
     assert RULES["recurring_expenses"]["merchant_key"].action == "text"
     assert RULES["categorization_reviews"]["evidence"].action == "json_scrub"
     assert RULES["users"]["hashed_password"].action == "const"
+
+
+def test_monthly_budget_tables_are_classified_and_note_is_not_kept():
+    for table in (
+        "budget_plans",
+        "budget_plan_groups",
+        "budget_plan_categories",
+        "budget_savings_assignments",
+    ):
+        assert table in RULES
+        assert table in PROCESS_ORDER
+    assert RULES["budget_savings_assignments"]["note"].action == "const"

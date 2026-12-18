@@ -508,6 +508,77 @@
 | `created_at` | DateTime | default `utcnow` | |
 | `updated_at` | DateTime | onupdate | |
 
+### BudgetPlan
+
+Monthly snapshot header. The legacy `Budgets` and `BudgetGroup` tables remain
+intact for rollback; the app reads and writes monthly snapshots.
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `user_id` | Integer | FK → users.id, NOT NULL | CASCADE delete |
+| `month` | String(7) | NOT NULL | `YYYY-MM` |
+| `currency` | String(3) | NOT NULL, default `ARS` | Snapshot currency, fixed on first plan |
+| `created_at` | DateTime | default `utcnow` | |
+| `updated_at` | DateTime | onupdate | |
+
+**Constraints:** UNIQUE(`user_id`, `month`)
+**Indexes:** `user_id`
+
+### BudgetPlanGroup
+
+Three rows per plan: `necesidades`, `gustos`, `ahorro` (20% umbrella).
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `plan_id` | Integer | FK → budget_plans.id, NOT NULL | CASCADE delete |
+| `name` | String(20) | NOT NULL | `necesidades` / `gustos` / `ahorro` |
+| `display_name` | String(50) | NOT NULL | UI label |
+| `amount` | Float | default `0` | Envelope amount or 20% target |
+| `is_active` | Boolean | default `True` | Compatibility |
+
+**Constraints:** UNIQUE(`plan_id`, `name`)
+**Indexes:** `plan_id`
+
+### BudgetPlanCategory
+
+Per-category snapshot row; includes categories without a budget to freeze group
+and alert levels for the month.
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `plan_id` | Integer | FK → budget_plans.id, NOT NULL | CASCADE delete |
+| `category_id` | Integer | FK → categories.id, NOT NULL | CASCADE delete |
+| `group_name` | String(20) | NOT NULL | `necesidades` / `gustos` |
+| `amount` | Float | nullable | `NULL` = no budget; otherwise `> 0` |
+| `alert_threshold` | Float | default `0.80` | Legacy-compatible single threshold |
+| `alert_thresholds` | Text | nullable | JSON array of alert levels |
+| `rollover` | Boolean | default `False` | Compatibility |
+| `is_active` | Boolean | default `True` | Compatibility |
+
+**Constraints:** UNIQUE(`plan_id`, `category_id`)
+**Indexes:** `plan_id`, `category_id`
+
+### BudgetSavingsAssignment
+
+Manual savings/investment entry for the 20% umbrella.
+
+| Field | Type | Constraints | Notes |
+|---|---|---|---|
+| `id` | Integer | PK, auto-increment | |
+| `user_id` | Integer | FK → users.id, NOT NULL | CASCADE delete |
+| `date` | Date | NOT NULL | Must be >= cutoff month first day |
+| `amount` | Float | NOT NULL | `> 0` |
+| `currency` | String(3) | NOT NULL, default `ARS` | Plan currency of the assignment month |
+| `label` | String(20) | nullable | `ahorro` / `inversion` / `NULL` |
+| `note` | EncryptedType | NOT NULL | Encrypted free text |
+| `created_at` | DateTime | default `utcnow` | |
+| `updated_at` | DateTime | onupdate | |
+
+**Indexes:** (`user_id`, `date`)
+
 ### CategorySuggestion
 
 | Field | Type | Constraints | Notes |

@@ -2,148 +2,113 @@
 
 ## Overview
 
-The budget system lets you set monthly spending limits per category, organized into macro groups (50/30/20). It tracks spending against budgets, sends escalated alerts when spending crosses configurable levels (75%/90%/100% by default), and supports temporary "event" budgets for vacations or special occasions.
+The budget system organizes monthly spending into three editable envelopes —
+**Necesidades**, **Gustos** and **Ahorro · 20%** — plus per-category budgets
+inside the two expense envelopes. The plan is stored as one snapshot per user
+and month (`budget_plans` and children), so editing the current or a future
+month never rewrites past months.
 
-### Consumption Alerts (issue #171)
+`budget_groups` and `budgets` are the legacy tables: they are kept intact for
+rollback and the legacy endpoints still operate as compatibility shims over the
+current month snapshot.
 
-- **Levels:** each category budget and macro group has `alert_thresholds` (default `[0.75, 0.90, 1.0]`). One notification fires per crossed level per month — no repeats for the same level.
-- **Triggers:** realtime on expense creation (API + Telegram bot) plus a daily Celery task (`check_budget_alerts`, 10:00 UTC) for anything missed.
-- **Channels:** resolved per user via `notify_user()` — `inapp` (SSE stream + toast + panel), `telegram` (bot proactive message), `both` (default), or `none`. Users pick the channel in the profile panel (`notify_channel` setting) and can disable budget alerts entirely (`budget_alerts_enabled`).
-- **Scope:** gasto vs. presupuesto only. No email channel, no native Web Push (in-app realtime is the "push" surface).
+### Monthly Snapshots
 
-## Key Concepts
+- **Cutoff:** first day of the user's oldest snapshot month (`MIN(month)`).
+- **Reads never mutate:** reading a month resolves the exact snapshot, else the
+  latest snapshot with `month <= M`, else the cutoff snapshot for months before
+  the cutoff (read-only). Categories created after the snapshot are included
+  virtually with their current `Category.budget_group` mapped (`ahorro` →
+  `gustos`) and no budget.
+- **Editable:** `editable = (M >= current month) and (M >= cutoff or no plan)`.
+  Past months return `409` on write.
+- **First plan:** must be the current month. `PUT /budgets/plan` on a future
+  month without a plan returns `409`.
+- **Copy-forward:** creating a snapshot copies the latest snapshot at or before
+  the month (envelopes, currency, category rows) and adds rows for categories
+  created after it.
+- **Currency:** fixed when the first plan is created (migration uses legacy
+  groups/budgets currency, else `ARS`) and inherited by later snapshots.
+- **Envelope rule:** for `necesidades` and `gustos`, the sum of active category
+  budgets cannot exceed the envelope amount (tolerance `0.01`). The server
+  rejects invalid plans atomically with `400` indicating envelope and excess.
+- **Category budget:** `NULL` (no budget) or `> 0`. New budgets default to alert
+  levels `[0.75, 0.90, 1.0]`; changing a category group updates the editable
+  snapshot and `Category.budget_group` without touching past snapshots.
 
-### Macro Groups (50/30/20)
+### 20% Umbrella
 
-Budgets are organized into two macro groups:
+The 20% (Ahorro) target is the `ahorro` envelope of the month's reference
+snapshot. It is measured with:
 
-- **Necesidades** (60% of income) — Essential: Food, Transport, Health, Housing, Services
-- **Gustos** (40% of income) — Discretionary: Entertainment, Clothing, Subscriptions, Dining
+- **Manual assignments:** date, amount, optional label `ahorro`/`inversion`,
+  encrypted free-text note. Dates must be from the first day of the cutoff month
+  onward; currency is taken from the plan of the assignment's month.
+- **Adelantos (loan prepayments):** read-only capital advances from loans in the
+  accepted family scope, using `amount_ars` without fee. UVA advances use the
+  recorded/available conversion; rows without a conversion are omitted.
 
-> **Note:** The "Ahorro" (Savings) group is planned but not yet enabled. The split will become 50/30/20 when the Income module is ready.
+Both are shown **monthly** (selected month) and **accumulated** from the cutoff
+month through the end of the selected month, with per-subgroup breakdowns. There
+is no accumulated target and the 20% never emits notifications.
 
-Each category belongs to one group. You can reassign categories to different groups.
+### Consumption Alerts
 
-### Budget Hierarchy
-
-```
-Necesidades (60%)
-├── Alimentación (parent)
-│   ├── Supermercado — $80,000 budget
-│   ├── Delivery — no budget
-│   └── Restaurantes — $15,000 budget
-├── Transporte (parent)
-│   ├── Combustible — $25,000 budget
-│   └── Taxi — no budget
-└── Hogar (parent)
-    ├── Expensas — $120,000 budget
-    └── Internet — $8,000 budget
-```
-
-Budgets are set **per subcategory** (leaf), not per parent. The parent's budget is the sum of its children's budgets.
+- **Levels:** each snapshot category row carries `alert_thresholds` (default
+  `[0.75, 0.90, 1.0]`). One notification fires per crossed level per category
+  per month.
+- **Scope:** only category budgets in `necesidades`/`gustos` from the current
+  month snapshot. Macro-group alerts were removed and the 20% does not notify.
+- **Triggers:** realtime on expense creation (API + Telegram bot) plus the daily
+  Celery task `check_budget_alerts` (10:00 UTC).
+- **Channels:** resolved per user via `notify_user()` and can be disabled with
+  the `budget_alerts_enabled` setting.
 
 ### Temporal Events
 
-Temporary budgets for specific time periods (vacations, holidays, trips):
-
-- **Name**: e.g., "Vacaciones Europa"
-- **Date range**: start_date — end_date
-- **Budget**: total amount for the event
-- **Linked expenses**: expenses within the date range can be linked to the event
-- **Spent**: auto-calculated from linked expenses
-
-## UI Components
-
-### Budget Page (/budget)
-
-The page shows:
-
-1. **KPI Row** — Presupuestado, Gastado, Quedan (remaining), Sin presupuesto
-2. **Donut Circles** — Clickable macro group visualization
-3. **Category Groups** — Expandable accordion with per-category bars
-4. **Events Section** — Full-width cards for temporal events
-5. **Suggestions Banner** — AI-generated budget suggestions
-
-### Donut Circles
-
-Each macro group shows:
-- Percentage ring (color-coded)
-- Remaining amount
-- Assigned / Spent stats
-
-Click a donut to filter categories by that group.
-
-### Category Bars
-
-Each category shows:
-- Color dot (category color)
-- Gradient bar (green→yellow→orange→red based on % used)
-- Remaining amount (or over-budget indicator)
-- Status badge: 🟢 Bien / 🟡 Cuidado / 🔴 Alerta
-
-### Event Cards
-
-Each event shows:
-- Name, date range
-- Stats: total days, days remaining, % used, remaining
-- Progress bar
-- "Vincular gastos" button to link expenses
-
-Click an event to see linked expenses in a side panel.
-
-## Telegram Bot Integration
-
-When you log an expense via Telegram that falls within an event's date range, the bot asks:
-
-> 📅 ¿Este gasto pertenece a un evento temporal?
-
-- Select an event to link the expense
-- Or "No vincular" to save normally
+`BudgetEvent` endpoints are unchanged: temporary budgets for date ranges with
+linked expenses.
 
 ## API Endpoints
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/budgets` | GET | List budgets |
-| `/budgets` | POST | Create budget |
-| `/budgets/{id}` | PUT | Update budget |
-| `/budgets/{id}` | DELETE | Delete budget |
-| `/budgets/summary` | GET | Budget vs actual summary |
-| `/budgets/groups` | GET | List macro groups |
-| `/budgets/groups/init` | POST | Initialize groups from income |
-| `/budgets/groups/{id}` | PUT | Update group |
-| `/budgets/events` | GET | List events |
-| `/budgets/events` | POST | Create event |
-| `/budgets/events/{id}` | PUT | Update event |
-| `/budgets/events/{id}` | DELETE | Delete event |
+| `/budgets/overview?month=` | GET | Main screen data: totals, 3 groups, 20% summary, categories, 6m trend |
+| `/budgets/plan` | PUT | Atomically edit envelopes/category budgets of an editable month |
+| `/budgets/savings/assignments` | POST | Create manual 20% assignment (`201`) |
+| `/budgets/savings/assignments/{id}` | PUT | Update manual 20% assignment |
+| `/budgets/savings/assignments/{id}` | DELETE | Delete manual 20% assignment |
+| `/budgets` | GET | Legacy shim: active budgets from current snapshot |
+| `/budgets` | POST | Legacy shim: create/update category budget |
+| `/budgets/{id}` | PUT | Legacy shim by snapshot row id |
+| `/budgets/{id}` | DELETE | Legacy shim: clear amount, keep snapshot row |
+| `/budgets/summary?month=` | GET | Summary; `total_budget` = necesidades + gustos envelopes |
+| `/budgets/suggest?month=` | GET | Suggestions compared against the requested month snapshot |
+| `/budgets/groups?month=` | GET | Three snapshot groups; derived percentage; ahorro spent = assigned |
+| `/budgets/groups` | POST | Legacy create group shim |
+| `/budgets/groups/{id}` | PUT | Legacy update group shim |
+| `/budgets/groups/init` | POST | Guarantee current month plan snapshot (`monthly_income` deprecated) |
+| `/budgets/config` | GET | Compatibility flag: always `{"ahorro_enabled": true}` |
+| `/budgets/category-group/{id}` | PUT | Assign category to necesidades/gustos in current snapshot |
+| `/budgets/auto-assign-groups` | POST | Auto-assign categories by keywords (never `ahorro`) |
+| `/budgets/events` | GET/POST | Temporal budget events |
+| `/budgets/events/{id}` | PUT/DELETE | Update/delete event |
 | `/budgets/events/{id}/link-expenses` | POST | Link expenses to event |
-| `/budgets/events/{id}/expenses` | GET | Get event expenses |
-| `/budgets/config` | GET | Budget config (ahorro_enabled) |
-| `/budgets/suggest` | GET | AI budget suggestions |
-| `/budgets/auto-assign-groups` | POST | Auto-assign categories to groups |
-| `/budgets/category-group/{id}` | PUT | Assign category to group |
+| `/budgets/events/{id}/expenses` | GET | Event expenses |
 
 ## Configuration
 
-### Environment Variables
+`BUDGET_AHORRO_ENABLED` was removed: the three groups are always present.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `BUDGET_AHORRO_ENABLED` | `false` | Enable Ahorro (savings) group |
+## Migration
 
-### Migration
+Budgets schema changes use Alembic only:
 
-Run `scripts/migrate_add_budgets.py` to create budget tables and migrate data.
-
-Steps:
-1. Create `budgets` table
-2. Create `budget_groups` table
-3. Create `budget_events` table
-4. Add `budget_group` column to `categories`
-5. Create indexes
-6. Auto-assign categories to groups
-7. Deactivate Ahorro if disabled
-8. Add `budget_event_id` to expenses
+- `000000000012_budget_monthly_plans.py` creates the four new tables and seeds
+  the current-month snapshot for each existing user from `budget_groups`,
+  `budgets` and `categories` (`ahorro` categories map to `gustos`, missing
+  `ahorro` group becomes `$0`). It is idempotent and `downgrade()` drops only the
+  new tables; legacy data is untouched.
 
 ## Related Pages
 

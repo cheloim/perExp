@@ -34,5 +34,8 @@
  */
 
 export type InitBudgetGroupsParams = {
-  monthly_income: number;
+  /**
+   * @nullable
+   */
+  monthly_income?: number | null;
 };

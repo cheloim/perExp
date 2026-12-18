@@ -39,5 +39,7 @@ export interface BudgetCreate {
   amount: number;
   currency?: BudgetCreateCurrency;
   alert_threshold?: number;
+  /** @nullable */
+  alert_thresholds?: number[] | null;
   rollover?: boolean;
 }
