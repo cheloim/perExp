@@ -82,12 +82,66 @@ const OVERRIDES = {
   "/dashboard/scheduled-summary": { installments: [], manual: [] },
   "/fx/usd-rate": { rate: 1000 },
   "/investments": [],
-  "/budgets/summary": {
+  "/budgets/overview": {
     month: "2026-11",
     currency: "ARS",
-    total_budget: 10000,
-    total_spent: 1500,
-    total_percentage: 15,
+    has_plan: true,
+    editable: true,
+    cutoff_month: "2026-11",
+    fx_rate: null,
+    fx_rate_date: null,
+    fx_rate_source: null,
+    totals: {
+      expense_budget: 10000,
+      expense_spent: 1500,
+      expense_percentage: 0.15,
+      expense_remaining: 8500,
+    },
+    groups: [
+      {
+        name: "necesidades",
+        display_name: "Necesidades",
+        amount: 10000,
+        percentage: 100,
+        spent: 1500,
+        status: "ok",
+        budgeted_categories: 10000,
+        unassigned: 0,
+      },
+      {
+        name: "gustos",
+        display_name: "Gustos",
+        amount: 0,
+        percentage: 0,
+        spent: 0,
+        status: "no_budget",
+        budgeted_categories: 0,
+        unassigned: 0,
+      },
+      {
+        name: "ahorro",
+        display_name: "Ahorro",
+        amount: 0,
+        percentage: 0,
+        spent: 0,
+        status: "no_budget",
+        budgeted_categories: 0,
+        unassigned: 0,
+      },
+    ],
+    savings: {
+      target: 0,
+      assigned: 0,
+      percentage: 0,
+      remaining: 0,
+      met: false,
+      ahorro_inversion: { assigned: 0, accumulated: 0 },
+      adelantos: { assigned: 0, accumulated: 0 },
+      accumulated: 0,
+      cutoff_month: "2026-11",
+      manual_assignments: [],
+      prepayments: [],
+    },
     categories: [
       {
         category_id: 10,
@@ -106,22 +160,6 @@ const OVERRIDES = {
     ],
     trend_6m: [],
   },
-  "/budgets/groups": [
-    {
-      id: 1,
-      name: "necesidades",
-      display_name: "Necesidades",
-      percentage: 50,
-      amount: 10000,
-      currency: "ARS",
-      spent: 1500,
-      committed: 0,
-      available: 8500,
-      alert_thresholds: [0.8],
-      categories: [],
-      is_active: true,
-    },
-  ],
   "/budgets/events": [
     {
       id: 1,
@@ -134,7 +172,6 @@ const OVERRIDES = {
       is_active: true,
     },
   ],
-  "/budgets/config": { ahorro_enabled: false },
   "/budgets/suggest": { suggestions: [] },
 };
 
@@ -229,11 +266,11 @@ test("a row opens, edits and saves with the keyboard only", async ({ page }) => 
 
 test("closing a budget dialog returns focus to its trigger", async ({ page }) => {
   await open(page, "/budget");
-  const trigger = page.getByRole("button", { name: "Asignar presupuesto" });
+  const trigger = page.getByRole("button", { name: "Editar plan" });
   await trigger.focus();
   await page.keyboard.press("Enter");
 
-  const dialog = page.getByRole("dialog", { name: "Todo lo presupuestado" });
+  const dialog = page.getByRole("dialog", { name: "Editar plan" });
   await expect(dialog).toBeVisible();
 
   await page.keyboard.press("Escape");
