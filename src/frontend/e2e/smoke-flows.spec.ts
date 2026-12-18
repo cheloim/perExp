@@ -306,9 +306,9 @@ test.describe("critical flows smoke", () => {
     const dialog = page.getByRole("dialog", { name: "Editar plan" });
     await expect(dialog).toBeVisible();
 
-    await dialog.getByLabel("Necesidades").fill("500000");
-    await dialog.getByLabel("Gustos").fill("300000");
-    await dialog.getByLabel("Ahorro · 20%").fill("100000");
+    await dialog.getByLabel("Necesidades", { exact: true }).fill("500000");
+    await dialog.getByLabel("Gustos", { exact: true }).fill("300000");
+    await dialog.getByLabel("Ahorro · 20%", { exact: true }).fill("100000");
     await dialog.getByRole("button", { name: "Guardar", exact: true }).click();
 
     await expect.poll(() => planBody).not.toBeNull();

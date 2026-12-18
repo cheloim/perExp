@@ -51,6 +51,7 @@ class BudgetSummaryItem(BaseModel):
     percentage: float = 0
     status: str = "no_budget"  # ok | warning | exceeded | no_budget
     has_budget: bool = False
+    alert_thresholds: list[float] | None = None
     children: list["BudgetSummaryItem"] = []
 
 

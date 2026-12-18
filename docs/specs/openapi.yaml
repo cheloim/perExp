@@ -6448,6 +6448,11 @@ components:
           enum: [ok, warning, exceeded, no_budget]
         has_budget:
           type: boolean
+        alert_thresholds:
+          type: array
+          items:
+            type: number
+          nullable: true
         children:
           type: array
           items:

@@ -7,7 +7,7 @@ import { showToast } from "../../utils/toast";
 import { getCategoryIcon } from "../../utils/categoryIcon";
 import SymbolicIcon from "../SymbolicIcon";
 import { CurrencyInput } from "../ui/CurrencyInput";
-import { BudgetStatusBadge, budgetStatusFromBackend } from "./status";
+import { BudgetBackendStatusBadge, budgetStatusFromBackend } from "./status";
 import type { FlatBudgetCategory } from "./utils";
 import {
   budgetApiErrorMessage,
@@ -57,9 +57,9 @@ function CategoryRow({
     category.budget_amount > 0 ? (category.spent_amount / category.budget_amount) * 100 : 0;
   const icon = getCategoryIcon(category.category_name);
   const barColor =
-    pct >= 100
+    category.status === "exceeded"
       ? "var(--color-danger)"
-      : pct >= 80
+      : category.status === "warning"
         ? "var(--color-warning)"
         : "var(--color-success)";
   const statusMeta = budgetStatusFromBackend(category.status);
@@ -221,7 +221,7 @@ function CategoryRow({
             </span>
           </div>
           {hasBudget ? (
-            <BudgetStatusBadge pct={pct} />
+            <BudgetBackendStatusBadge status={category.status} />
           ) : (
             <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
               <SymbolicIcon name={statusMeta.icon} size={12} />

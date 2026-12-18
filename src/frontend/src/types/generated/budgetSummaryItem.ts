@@ -48,5 +48,7 @@ export interface BudgetSummaryItem {
   percentage?: number;
   status?: BudgetSummaryItemStatus;
   has_budget?: boolean;
+  /** @nullable */
+  alert_thresholds?: number[] | null;
   children?: BudgetSummaryItem[];
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getBudgets, getExpenses, updateBudgetPlan } from "../../api/client";
+import { getExpenses, updateBudgetPlan } from "../../api/client";
 import type { BudgetOverviewGroup, BudgetPlanUpdatePayload } from "../../types";
 import { formatDateDMY, formatMoney, formatMoneyTotals } from "../../utils/format";
 import { showToast } from "../../utils/toast";
@@ -60,23 +60,18 @@ export default function CategoryPanel({
     enabled: categoryIds.length > 0,
   });
 
-  const { data: budgets = [] } = useQuery({
-    queryKey: ["budgets"],
-    queryFn: getBudgets,
-  });
-  const existingBudget = budgets.find((budget) => budget.category_id === category.category_id);
-
   const hasBudget = category.has_budget || category.budget_amount > 0;
   const initialGroup = mapCategoryGroup(category.budget_group);
   const [amount, setAmount] = useState<number | null>(hasBudget ? category.budget_amount : null);
   const [levelsText, setLevelsText] = useState<string | null>(null);
+  const [levelsDirty, setLevelsDirty] = useState(false);
   const [groupValue, setGroupValue] = useState<string>(initialGroup);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const levelsFallback =
-    existingBudget?.alert_thresholds?.map((level) => Math.round(level * 100)).join(", ") ??
-    "75, 90, 100";
+  const levelsFallback = category.alert_thresholds?.length
+    ? category.alert_thresholds.map((level) => Math.round(level * 100)).join(", ")
+    : "75, 90, 100";
   const levelsValue = levelsText ?? levelsFallback;
   const parsedLevels = parseAlertLevels(levelsValue);
   const targetGroupName = groupValue === "gustos" ? "gustos" : "necesidades";
@@ -122,16 +117,17 @@ export default function CategoryPanel({
   });
 
   const buildPayload = (bumpGroup: boolean): BudgetPlanUpdatePayload => {
+    const categoryUpdate: NonNullable<BudgetPlanUpdatePayload["categories"]>[number] = {
+      category_id: category.category_id,
+      group_name: targetGroupName,
+      amount: newAmount > 0 ? newAmount : null,
+    };
+    if (levelsDirty && parsedLevels) {
+      categoryUpdate.alert_thresholds = parsedLevels;
+    }
     const payload: BudgetPlanUpdatePayload = {
       month,
-      categories: [
-        {
-          category_id: category.category_id,
-          group_name: targetGroupName,
-          amount: newAmount > 0 ? newAmount : null,
-          alert_thresholds: parsedLevels ?? [],
-        },
-      ],
+      categories: [categoryUpdate],
     };
     if (bumpGroup) {
       payload.groups = { [targetGroupName]: Math.round(assignedAfter * 100) / 100 };
@@ -140,7 +136,7 @@ export default function CategoryPanel({
   };
 
   const save = async (bumpGroup: boolean) => {
-    if (!parsedLevels) {
+    if (levelsDirty && !parsedLevels) {
       setError("Niveles inválidos: ej. 75, 90, 100 (1-5 valores entre 1 y 200)");
       return;
     }
@@ -331,7 +327,10 @@ export default function CategoryPanel({
                     id="category-alert-levels"
                     type="text"
                     value={levelsValue}
-                    onChange={(event) => setLevelsText(event.target.value)}
+                    onChange={(event) => {
+                      setLevelsDirty(true);
+                      setLevelsText(event.target.value);
+                    }}
                     placeholder="75, 90, 100"
                     className="input w-full"
                   />

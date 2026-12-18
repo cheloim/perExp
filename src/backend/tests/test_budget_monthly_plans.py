@@ -6,7 +6,9 @@ from decimal import Decimal
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
+from app.database import get_db
 from app.models import (
     BudgetPlan,
     BudgetPlanCategory,
@@ -33,7 +35,7 @@ from app.schemas import (
     BudgetUpdate,
 )
 from app.services import budget_crud, budget_groups, budget_plan, budget_summary
-from app.services.auth import get_password_hash
+from app.services.auth import get_current_user, get_password_hash
 from app.services.budget_assignment import auto_assign_budget_group
 from app.services.date_utils import add_months
 from app.services.encryption import compute_hmac
@@ -1027,3 +1029,128 @@ class TestSnapshotAlertsAndReports:
         assert groups["Ahorro"]["amount"] == 200
         assert groups["Ahorro"]["spent"] == 75
         assert any(item["category_name"] == "Comida" for item in report["budgets"])
+
+
+class TestBudgetHttpEndpoints:
+    @pytest.fixture
+    def http_client(self, db):
+        def _make(user):
+            from main import app
+
+            app.dependency_overrides[get_db] = lambda: db
+            app.dependency_overrides[get_current_user] = lambda: user
+            return TestClient(app)
+
+        yield _make
+
+        from main import app
+
+        app.dependency_overrides.clear()
+
+    def test_new_endpoints_require_authentication(self, db):
+        from main import app
+
+        app.dependency_overrides[get_db] = lambda: db
+        client = TestClient(app)
+        current = date.today().strftime("%Y-%m")
+        try:
+            assert client.get("/budgets/overview").status_code == 401
+            assert client.put("/budgets/plan", json={"month": current}).status_code == 401
+            assert (
+                client.post(
+                    "/budgets/savings/assignments",
+                    json={"date": date.today().isoformat(), "amount": 10},
+                ).status_code
+                == 401
+            )
+        finally:
+            app.dependency_overrides.clear()
+
+    def test_overview_plan_and_savings_flow(self, db, http_client):
+        user = _user(db, "http-owner@example.com")
+        cat = _category(db, user, "Supermercado")
+        client = http_client(user)
+        current = date.today().strftime("%Y-%m")
+        today_iso = date.today().isoformat()
+
+        initial = client.get("/budgets/overview")
+        assert initial.status_code == 200, initial.text
+        assert initial.json()["has_plan"] is False
+
+        saved = client.put(
+            "/budgets/plan",
+            json={
+                "month": current,
+                "groups": {"necesidades": 1000, "gustos": 500, "ahorro": 200},
+                "categories": [{"category_id": cat.id, "amount": 300}],
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        body = saved.json()
+        assert body["has_plan"] is True
+        category_item = body["categories"][0]
+        assert category_item["category_id"] == cat.id
+        assert category_item["budget_amount"] == 300
+        assert category_item["alert_thresholds"] == [0.75, 0.9, 1.0]
+
+        created = client.post(
+            "/budgets/savings/assignments",
+            json={
+                "date": today_iso,
+                "amount": 50,
+                "label": "inversion",
+                "note": "FCI",
+            },
+        )
+        assert created.status_code == 201, created.text
+        assignment_id = created.json()["id"]
+        assert created.json()["label"] == "inversion"
+
+        updated = client.put(f"/budgets/savings/assignments/{assignment_id}", json={"amount": 75})
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["amount"] == 75
+
+        overview = client.get(f"/budgets/overview?month={current}")
+        assert overview.status_code == 200
+        savings = overview.json()["savings"]
+        assert savings["assigned"] == 75
+        assert savings["accumulated"] == 75
+        assert [item["amount"] for item in savings["manual_assignments"]] == [75]
+
+        overflow = client.put(
+            "/budgets/plan",
+            json={"month": current, "categories": [{"category_id": cat.id, "amount": 1200}]},
+        )
+        assert overflow.status_code == 400
+
+        frozen = client.put(
+            "/budgets/plan",
+            json={"month": _month_shift(-1), "groups": {"necesidades": 10}},
+        )
+        assert frozen.status_code == 409
+
+        assert client.get("/budgets/overview?month=2026-13").status_code == 400
+
+        deleted = client.delete(f"/budgets/savings/assignments/{assignment_id}")
+        assert deleted.status_code == 200, deleted.text
+        after_delete = client.get(f"/budgets/overview?month={current}").json()
+        assert after_delete["savings"]["manual_assignments"] == []
+        assert after_delete["savings"]["assigned"] == 0
+
+        # Re-create an assignment to verify another user cannot mutate it.
+        second = client.post(
+            "/budgets/savings/assignments",
+            json={"date": today_iso, "amount": 20},
+        )
+        assert second.status_code == 201
+        second_id = second.json()["id"]
+
+        other_user = _user(db, "http-other@example.com")
+        other_client = http_client(other_user)
+        assert (
+            other_client.put(
+                f"/budgets/savings/assignments/{second_id}", json={"amount": 30}
+            ).status_code
+            == 404
+        )
+        assert other_client.delete(f"/budgets/savings/assignments/{second_id}").status_code == 404

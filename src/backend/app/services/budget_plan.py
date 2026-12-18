@@ -55,11 +55,10 @@ from app.services.budget_levels import (
     normalize_levels,
 )
 from app.services.budget_spending import (
-    avg_monthly_spending,
+    CategorySpendingCache,
+    build_category_spending_cache,
     converted_spending,
     group_user_ids,
-    months_with_spending,
-    spending_for_category,
 )
 
 GROUP_NAMES = ("necesidades", "gustos", "ahorro")
@@ -285,6 +284,7 @@ def group_spending_for_snapshot(
     uid_list: list[int],
     currency: str,
     states: dict[int, CategorySnapshotState] | None = None,
+    cache: CategorySpendingCache | None = None,
 ) -> dict[str, float]:
     """Spending per expense envelope using the snapshot category groups."""
     states = states if states is not None else build_category_snapshots(db, user_id, plan)
@@ -292,9 +292,11 @@ def group_spending_for_snapshot(
     year, mon = int(month[:4]), int(month[5:7])
     for group_name in EXPENSE_GROUPS:
         cat_ids = [cat_id for cat_id, state in states.items() if state.group_name == group_name]
-        result[group_name] = round(
-            _spending_for_category_ids(db, cat_ids, year, mon, uid_list, currency), 2
-        )
+        if cache is not None:
+            spent = cache.spent_for_ids(db, cat_ids, currency)
+        else:
+            spent = _spending_for_category_ids(db, cat_ids, year, mon, uid_list, currency)
+        result[group_name] = round(spent, 2)
     return result
 
 
@@ -355,12 +357,15 @@ def build_category_items(
     currency: str,
     uid_list: list[int],
     states: dict[int, CategorySnapshotState] | None = None,
+    cache: CategorySpendingCache | None = None,
 ) -> list[BudgetSummaryItem]:
     """Parent/child summary items using snapshot group and budget."""
     states = states if states is not None else build_category_snapshots(db, user_id, plan)
     year, mon = int(month[:4]), int(month[5:7])
 
     all_cats = [state.category for state in states.values()]
+    if cache is None:
+        cache = build_category_spending_cache(db, all_cats, uid_list, year, mon, currency)
     parent_map: dict[int, list[Category]] = {}
     for cat in all_cats:
         if cat.parent_id:
@@ -375,7 +380,8 @@ def build_category_items(
         parent_state = states.get(int(parent.id))
         parent_budget = parent_state.amount if parent_state else None
         parent_budget_amount = parent_budget or 0.0
-        parent_spent = spending_for_category(parent.id, year, mon, uid_list, db, currency)
+        parent_stats = cache.stats.get(int(parent.id))
+        parent_spent = parent_stats.spent_month if parent_stats else 0.0
         parent_levels = (
             levels_from_db(parent_state.alert_thresholds, parent_state.alert_threshold)
             if parent_state
@@ -391,18 +397,10 @@ def build_category_items(
                 child_state = states.get(int(child.id))
                 child_budget = child_state.amount if child_state else None
                 child_budget_amount = child_budget or 0.0
-                child_has_expenses = (
-                    db.query(Expense.id)
-                    .filter(
-                        Expense.user_id.in_(uid_list),
-                        Expense.category_id == child.id,
-                        Expense.is_income == False,  # noqa: E712
-                    )
-                    .first()
-                    is not None
-                )
+                child_stats = cache.stats.get(int(child.id))
+                child_has_expenses = bool(child_stats and child_stats.has_any_expenses)
                 if child_budget_amount > 0 or child_has_expenses:
-                    child_spent = spending_for_category(child.id, year, mon, uid_list, db, currency)
+                    child_spent = child_stats.spent_month if child_stats else 0.0
                     child_levels = (
                         levels_from_db(child_state.alert_thresholds, child_state.alert_threshold)
                         if child_state
@@ -419,15 +417,14 @@ def build_category_items(
                             currency=currency,
                             budget_amount=round(child_budget_amount, 2),
                             spent_amount=round(child_spent, 2),
-                            avg_monthly=round(
-                                avg_monthly_spending(child.id, uid_list, db, currency), 2
-                            ),
-                            months_with_data=months_with_spending(child.id, uid_list, db),
+                            avg_monthly=round(child_stats.avg_monthly if child_stats else 0.0, 2),
+                            months_with_data=(child_stats.months_with_data if child_stats else 0),
                             percentage=round(child_pct, 4),
                             status=_status_for_budget(
                                 child_spent, child_budget_amount, child_warning
                             ),
                             has_budget=child_budget_amount > 0,
+                            alert_thresholds=child_levels,
                         )
                     )
                     processed.add(int(child.id))
@@ -442,11 +439,12 @@ def build_category_items(
                 currency=currency,
                 budget_amount=round(parent_budget_amount, 2),
                 spent_amount=round(parent_spent, 2),
-                avg_monthly=round(avg_monthly_spending(parent.id, uid_list, db, currency), 2),
-                months_with_data=months_with_spending(parent.id, uid_list, db),
+                avg_monthly=round(parent_stats.avg_monthly if parent_stats else 0.0, 2),
+                months_with_data=parent_stats.months_with_data if parent_stats else 0,
                 percentage=round(parent_pct, 4),
                 status=_status_for_budget(parent_spent, parent_budget_amount, warning_level),
                 has_budget=parent_budget_amount > 0,
+                alert_thresholds=parent_levels,
                 children=children_items,
             )
         )
@@ -677,12 +675,23 @@ def build_overview(db: Session, user_id: int, month: str | None = None) -> Budge
     uid_list = group_user_ids(user_id, db)
 
     states = build_category_snapshots(db, user_id, plan)
-    categories = build_category_items(db, user_id, month_norm, plan, currency, uid_list, states)
+    all_categories = [state.category for state in states.values()]
+    cache = build_category_spending_cache(
+        db,
+        all_categories,
+        uid_list,
+        int(month_norm[:4]),
+        int(month_norm[5:7]),
+        currency,
+    )
+    categories = build_category_items(
+        db, user_id, month_norm, plan, currency, uid_list, states, cache=cache
+    )
     savings = build_savings_summary(db, user_id, month_norm, plan, cutoff_month)
 
     group_rows = plan_group_rows(db, plan)
     group_spending = group_spending_for_snapshot(
-        db, user_id, month_norm, plan, uid_list, currency, states
+        db, user_id, month_norm, plan, uid_list, currency, states, cache=cache
     )
 
     amounts: dict[str, float] = {}

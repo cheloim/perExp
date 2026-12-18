@@ -64,6 +64,26 @@ export function budgetStatusFromBackend(status: string): { label: string; icon: 
   return BACKEND_STATUS[status] ?? BACKEND_STATUS.no_budget;
 }
 
+export function budgetStatusColorFromBackend(status: string): string {
+  if (status === "exceeded") return "var(--color-danger-text)";
+  if (status === "warning") return "var(--color-warning-text)";
+  if (status === "ok") return "var(--color-success-text)";
+  return "var(--text-tertiary)";
+}
+
+export function BudgetBackendStatusBadge({ status }: { status: string }) {
+  const meta = budgetStatusFromBackend(status);
+  return (
+    <span
+      className="text-xs font-semibold inline-flex items-center gap-1.5"
+      style={{ color: budgetStatusColorFromBackend(status) }}
+    >
+      <SymbolicIcon name={meta.icon} size={12} />
+      {meta.label}
+    </span>
+  );
+}
+
 export function BudgetStatusBadge({ pct }: { pct: number }) {
   const status = budgetStatusForPct(pct);
   return (

@@ -616,6 +616,36 @@ describe("BudgetPage category panel", () => {
     });
   });
 
+  it("keeps the selected snapshot's alert levels when they are not edited", async () => {
+    h.getBudgetOverview.mockResolvedValue(
+      makeOverview({
+        categories: [
+          { ...CATEGORIES.supermercado, alert_thresholds: [0.7, 0.9] },
+          CATEGORIES.salidas,
+          CATEGORIES.transporte,
+        ],
+      }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Ver detalle de Supermercado" }));
+    const panel = await screen.findByRole("dialog", { name: "Supermercado" });
+
+    expect(within(panel).getByLabelText("Niveles de alerta (% del límite)")).toHaveValue("70, 90");
+    fireEvent.click(within(panel).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(h.updateBudgetPlan).toHaveBeenCalledTimes(1));
+    expect(h.updateBudgetPlan).toHaveBeenCalledWith({
+      month: "2026-12",
+      categories: [
+        {
+          category_id: 1,
+          group_name: "necesidades",
+          amount: 60_000,
+        },
+      ],
+    });
+  });
+
   it("deletes a category budget with confirmation", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Ver detalle de Supermercado" }));

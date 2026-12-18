@@ -247,6 +247,7 @@ export interface BudgetSummaryItem {
   percentage: number;
   status: "ok" | "warning" | "exceeded" | "no_budget";
   has_budget: boolean;
+  alert_thresholds?: number[] | null;
   children: BudgetSummaryItem[];
 }
 

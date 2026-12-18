@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.schemas import BudgetSummaryResponse
 from app.services import budget_plan
-from app.services.budget_spending import group_user_ids
+from app.services.budget_spending import build_category_spending_cache, group_user_ids
 
 
 def build_summary(db: Session, user_id: int, month: str | None = None) -> BudgetSummaryResponse:
@@ -15,8 +15,17 @@ def build_summary(db: Session, user_id: int, month: str | None = None) -> Budget
     uid_list = group_user_ids(user_id, db)
 
     states = budget_plan.build_category_snapshots(db, user_id, plan)
+    all_categories = [state.category for state in states.values()]
+    cache = build_category_spending_cache(
+        db,
+        all_categories,
+        uid_list,
+        int(month_norm[:4]),
+        int(month_norm[5:7]),
+        currency,
+    )
     categories = budget_plan.build_category_items(
-        db, user_id, month_norm, plan, currency, uid_list, states
+        db, user_id, month_norm, plan, currency, uid_list, states, cache=cache
     )
 
     group_rows = budget_plan.plan_group_rows(db, plan)
@@ -26,7 +35,7 @@ def build_summary(db: Session, user_id: int, month: str | None = None) -> Budget
         envelope_budget += float(row.amount or 0) if row is not None else 0.0
 
     group_spending = budget_plan.group_spending_for_snapshot(
-        db, user_id, month_norm, plan, uid_list, currency, states
+        db, user_id, month_norm, plan, uid_list, currency, states, cache=cache
     )
     total_spent = sum(group_spending.values())
     total_percentage = total_spent / envelope_budget if envelope_budget > 0 else 0.0

@@ -13,9 +13,36 @@ from app.schemas import (
     BudgetGroupUpdate,
 )
 from app.services import budget_plan
-from app.services.budget_spending import group_user_ids, spending_for_category
+from app.services.budget_spending import (
+    CategorySpendingCache,
+    build_category_spending_cache,
+    group_user_ids,
+)
 
 ENVELOPE_TOLERANCE = 0.01
+
+
+def _build_spending_context(
+    db: Session,
+    user_id: int,
+    plan: BudgetPlan,
+    month: str,
+    uid_list: list[int],
+    states: dict[int, budget_plan.CategorySnapshotState],
+) -> tuple[CategorySpendingCache, dict[str, float]]:
+    categories = [state.category for state in states.values()]
+    cache = build_category_spending_cache(
+        db,
+        categories,
+        uid_list,
+        int(month[:4]),
+        int(month[5:7]),
+        plan.currency,
+    )
+    group_spendings = budget_plan.group_spending_for_snapshot(
+        db, user_id, month, plan, uid_list, plan.currency, states, cache=cache
+    )
+    return cache, group_spendings
 
 
 def _group_response(
@@ -28,8 +55,18 @@ def _group_response(
     group_rows: dict[str, BudgetPlanGroup],
     states: dict[int, budget_plan.CategorySnapshotState],
     savings_assigned: float,
+    cache: CategorySpendingCache | None = None,
+    group_spendings: dict[str, float] | None = None,
 ) -> BudgetGroupResponse:
-    year, mon = int(month[:4]), int(month[5:7])
+    if cache is None or group_spendings is None:
+        computed_cache, computed_spendings = _build_spending_context(
+            db, user_id, plan, month, uid_list, states
+        )
+        if cache is None:
+            cache = computed_cache
+        if group_spendings is None:
+            group_spendings = computed_spendings
+    assert cache is not None and group_spendings is not None
     committed = 0.0
     cat_items: list[BudgetGroupCategory] = []
     for state in states.values():
@@ -37,17 +74,12 @@ def _group_response(
             continue
         budgeted = state.amount or 0.0
         committed += budgeted
-        spent = spending_for_category(
-            int(state.category.id) if state.category.id is not None else 0,
-            year,
-            mon,
-            uid_list,
-            db,
-            plan.currency,
-        )
+        category_id = int(state.category.id) if state.category.id is not None else 0
+        stats = cache.stats.get(category_id)
+        spent = stats.spent_month if stats else 0.0
         cat_items.append(
             BudgetGroupCategory(
-                category_id=int(state.category.id) if state.category.id is not None else 0,
+                category_id=category_id,
                 category_name=state.category.name or "",
                 category_color=state.category.color or "",
                 budgeted=round(budgeted, 2),
@@ -58,9 +90,7 @@ def _group_response(
     if group.name == "ahorro":
         spent = savings_assigned
     else:
-        spent = budget_plan.group_spending_for_snapshot(
-            db, user_id, month, plan, uid_list, plan.currency, states
-        ).get(group.name, 0.0)
+        spent = group_spendings.get(group.name, 0.0)
 
     amounts = {
         name: float(row.amount or 0) if row is not None else 0.0
@@ -95,6 +125,7 @@ def _list_groups_for_plan(
     states = budget_plan.build_category_snapshots(db, user_id, plan)
     cutoff = budget_plan.get_cutoff_month(db, user_id)
     savings = budget_plan.build_savings_summary(db, user_id, month, plan, cutoff)
+    cache, group_spendings = _build_spending_context(db, user_id, plan, month, uid_list, states)
     result: list[BudgetGroupResponse] = []
     for name in budget_plan.GROUP_NAMES:
         group = group_rows.get(name)
@@ -111,6 +142,8 @@ def _list_groups_for_plan(
                 group_rows,
                 states,
                 savings.assigned,
+                cache=cache,
+                group_spendings=group_spendings,
             )
         )
     return result
@@ -161,6 +194,9 @@ def create_group(db: Session, user_id: int, data: BudgetGroupCreate) -> BudgetGr
     savings = budget_plan.build_savings_summary(
         db, user_id, budget_plan.current_month(), plan, cutoff
     )
+    cache, group_spendings = _build_spending_context(
+        db, user_id, plan, budget_plan.current_month(), uid_list, states
+    )
     return _group_response(
         db,
         user_id,
@@ -171,6 +207,8 @@ def create_group(db: Session, user_id: int, data: BudgetGroupCreate) -> BudgetGr
         group_rows,
         states,
         savings.assigned,
+        cache=cache,
+        group_spendings=group_spendings,
     )
 
 
@@ -243,6 +281,9 @@ def update_group(
     states = budget_plan.build_category_snapshots(db, user_id, plan)
     cutoff = budget_plan.get_cutoff_month(db, user_id)
     savings = budget_plan.build_savings_summary(db, user_id, plan.month, plan, cutoff)
+    cache, group_spendings = _build_spending_context(
+        db, user_id, plan, plan.month, uid_list, states
+    )
     return _group_response(
         db,
         user_id,
@@ -253,6 +294,8 @@ def update_group(
         group_rows,
         states,
         savings.assigned,
+        cache=cache,
+        group_spendings=group_spendings,
     )
 
 
@@ -283,6 +326,17 @@ def group_response(
     states = budget_plan.build_category_snapshots(db, user_id, plan)
     cutoff = budget_plan.get_cutoff_month(db, user_id)
     savings = budget_plan.build_savings_summary(db, user_id, month_norm, plan, cutoff)
+    cache, group_spendings = _build_spending_context(db, user_id, plan, month_norm, uid, states)
     return _group_response(
-        db, user_id, group, plan, month_norm, uid, group_rows, states, savings.assigned
+        db,
+        user_id,
+        group,
+        plan,
+        month_norm,
+        uid,
+        group_rows,
+        states,
+        savings.assigned,
+        cache=cache,
+        group_spendings=group_spendings,
     )

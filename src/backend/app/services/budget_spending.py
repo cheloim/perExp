@@ -7,6 +7,7 @@ dashboard and Gastos (#508c/#508d): rows are never summed nominally.
 """
 
 from calendar import monthrange
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
@@ -47,6 +48,144 @@ def converted_spending(rows, db: Session, target: str = "ARS") -> float:
         ),
         fallback=fallback,
     ).converted_total
+
+
+@dataclass
+class CategorySpendingStats:
+    """Pre-computed spending metrics for one category (including direct children)."""
+
+    spent_month: float
+    avg_monthly: float
+    months_with_data: int
+    has_any_expenses: bool
+
+
+@dataclass
+class CategorySpendingCache:
+    """Batch-loaded expenses so summaries/overviews avoid per-category queries."""
+
+    stats: dict[int, CategorySpendingStats]
+    month_rows_by_category: dict[int, list[tuple]]
+
+    def spent_for_ids(self, db: Session, category_ids: list[int], currency: str) -> float:
+        rows: list[tuple] = []
+        for category_id in category_ids:
+            rows.extend(self.month_rows_by_category.get(int(category_id), []))
+        if not rows:
+            return 0.0
+        return converted_spending(rows, db, currency)
+
+
+def _expense_rows_by_category(
+    db: Session,
+    uid_list: list[int],
+    category_ids: list[int],
+    start: date,
+    end: date,
+) -> dict[int, list[tuple]]:
+    if not category_ids:
+        return {}
+    rows = (
+        db.query(
+            Expense.category_id,
+            Expense.amount,
+            Expense.currency,
+            Expense.fx_rate,
+            Expense.fx_rate_date,
+            Expense.fx_rate_source,
+        )
+        .filter(
+            Expense.user_id.in_(uid_list),
+            Expense.category_id.in_(category_ids),
+            Expense.date >= start,
+            Expense.date <= end,
+            Expense.is_income == False,  # noqa: E712
+        )
+        .all()
+    )
+    grouped: dict[int, list[tuple]] = {}
+    for category_id, amount, currency, fx_rate, fx_date, fx_source in rows:
+        if category_id is None:
+            continue
+        grouped.setdefault(int(category_id), []).append(
+            (amount, currency, fx_rate, fx_date, fx_source)
+        )
+    return grouped
+
+
+def build_category_spending_cache(
+    db: Session,
+    categories: list[Category],
+    uid_list: list[int],
+    year: int,
+    month: int,
+    currency: str = "ARS",
+) -> CategorySpendingCache:
+    """Compute month/avg/evidence/history metrics with a constant query count."""
+    category_ids = [int(cat.id) for cat in categories if cat.id is not None]
+    if not category_ids:
+        return CategorySpendingCache(stats={}, month_rows_by_category={})
+
+    category_id_set = set(category_ids)
+    children_by_parent: dict[int, list[int]] = {}
+    for cat in categories:
+        if cat.id is None or cat.parent_id is None:
+            continue
+        parent_id = int(cat.parent_id)
+        if parent_id in category_id_set:
+            children_by_parent.setdefault(parent_id, []).append(int(cat.id))
+
+    def _collect(rows_map: dict[int, list[tuple]], ids: list[int]) -> list[tuple]:
+        collected: list[tuple] = []
+        for item_id in ids:
+            collected.extend(rows_map.get(item_id, []))
+        return collected
+
+    start = date(year, month, 1)
+    end = date(year, month, monthrange(year, month)[1])
+    month_rows = _expense_rows_by_category(db, uid_list, category_ids, start, end)
+
+    today = date.today()
+    period_rows: list[dict[int, list[tuple]]] = []
+    for i in range(3):
+        month_date = today.replace(day=1) - timedelta(days=30 * i)
+        period_start = month_date.replace(day=1)
+        period_end = period_start.replace(day=monthrange(period_start.year, period_start.month)[1])
+        period_rows.append(
+            _expense_rows_by_category(db, uid_list, category_ids, period_start, period_end)
+        )
+
+    any_rows = (
+        db.query(Expense.category_id)
+        .filter(
+            Expense.user_id.in_(uid_list),
+            Expense.category_id.in_(category_ids),
+            Expense.is_income == False,  # noqa: E712
+        )
+        .distinct()
+        .all()
+    )
+    any_expense_ids = {int(row[0]) for row in any_rows if row[0] is not None}
+
+    stats: dict[int, CategorySpendingStats] = {}
+    for category_id in category_ids:
+        ids = [category_id, *children_by_parent.get(category_id, [])]
+        spent_month = converted_spending(_collect(month_rows, ids), db, currency)
+        period_totals: list[float] = []
+        months_with_data = 0
+        for rows_map in period_rows:
+            combined = _collect(rows_map, ids)
+            period_totals.append(converted_spending(combined, db, currency))
+            if combined:
+                months_with_data += 1
+        avg_monthly = sum(period_totals) / len(period_totals) if period_totals else 0.0
+        stats[category_id] = CategorySpendingStats(
+            spent_month=spent_month,
+            avg_monthly=avg_monthly,
+            months_with_data=months_with_data,
+            has_any_expenses=category_id in any_expense_ids,
+        )
+    return CategorySpendingCache(stats=stats, month_rows_by_category=month_rows)
 
 
 def spending_for_category(
