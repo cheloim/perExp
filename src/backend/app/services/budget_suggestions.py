@@ -1,26 +1,25 @@
-"""Budget auto-suggestion use case (#569)."""
+"""Budget auto-suggestion use case (#569), compared against plan snapshots."""
 
 from calendar import monthrange
 from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.models import Budget, Category, Expense
+from app.models import Category, Expense
+from app.services import budget_plan
 from app.services.budget_spending import converted_spending, group_user_ids
 
 
-def build_suggestions(db: Session, user_id: int) -> dict:
+def build_suggestions(db: Session, user_id: int, month: str | None = None) -> dict:
     """Analyze last 3 months and suggest budgets based on spending patterns."""
+    month_norm = budget_plan.parse_month(month)
+    plan = budget_plan.get_reference_plan(db, user_id, month_norm)
+    currency = plan.currency if plan is not None else "ARS"
+    states = budget_plan.build_category_snapshots(db, user_id, plan)
+
     today = date.today()
     uid_list = group_user_ids(user_id, db)
-
     categories = db.query(Category).filter(Category.user_id == user_id).all()
-    existing_currency = (
-        db.query(Budget.currency)
-        .filter(Budget.user_id == user_id, Budget.is_active == True)
-        .scalar()
-    )
-    currency = existing_currency or "ARS"
     suggestions = []
 
     for cat in categories:
@@ -28,7 +27,6 @@ def build_suggestions(db: Session, user_id: int) -> dict:
         if db.query(Category).filter(Category.parent_id == cat.id).first():
             continue
 
-        # Get average monthly spending for this category
         cat_ids = [int(cat.id)]
         children = db.query(Category).filter(Category.parent_id == cat.id).all()
         cat_ids.extend([int(c.id) for c in children])
@@ -52,7 +50,7 @@ def build_suggestions(db: Session, user_id: int) -> dict:
                     Expense.category_id.in_(cat_ids),
                     Expense.date >= start,
                     Expense.date <= end,
-                    Expense.is_income == False,
+                    Expense.is_income == False,  # noqa: E712
                 )
                 .all()
             )
@@ -61,19 +59,12 @@ def build_suggestions(db: Session, user_id: int) -> dict:
         avg_monthly = sum(monthly_totals) / len(monthly_totals) if monthly_totals else 0
 
         if avg_monthly > 0:
-            # Suggest 90% of average (10% reduction for savings)
-            suggested = round(avg_monthly * 0.9, -2)  # Round to nearest 100
+            suggested = round(avg_monthly * 0.9, -2)
             if suggested <= 0:
-                # Tiny averages round down to $0, which creates useless
-                # invisible budgets — skip instead of suggesting nothing.
                 continue
 
-            # Check if budget already exists
-            existing = (
-                db.query(Budget)
-                .filter(Budget.user_id == user_id, Budget.category_id == cat.id)
-                .first()
-            )
+            state = states.get(int(cat.id))
+            has_budget = bool(state and state.amount is not None and state.amount > 0)
 
             suggestions.append(
                 {
@@ -84,12 +75,10 @@ def build_suggestions(db: Session, user_id: int) -> dict:
                     "months_with_data": sum(1 for t in monthly_totals if t > 0),
                     "suggested": suggested,
                     "currency": currency,
-                    "has_budget": existing is not None,
-                    "current_budget": existing.amount if existing else None,
+                    "has_budget": has_budget,
+                    "current_budget": state.amount if has_budget and state else None,
                 }
             )
 
-    # Sort by average spending descending
     suggestions.sort(key=lambda x: x["avg_monthly"], reverse=True)
-
-    return {"suggestions": suggestions[:15]}  # Top 15 categories
+    return {"suggestions": suggestions[:15]}

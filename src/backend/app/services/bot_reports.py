@@ -5,7 +5,6 @@ Group-aware: includes accepted family group members' data.
 """
 
 import json
-import os
 from calendar import monthrange
 from collections import defaultdict
 from dataclasses import dataclass
@@ -16,9 +15,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app.models import (
-    Budget,
     BudgetEvent,
-    BudgetGroup,
     Card,
     Category,
     Expense,
@@ -27,13 +24,11 @@ from app.models import (
 )
 from app.services.budget_helpers import (
     get_group_user_ids,
-    get_spending_for_category,
-    get_spending_for_group,
 )
+from app.services.budget_plan import build_overview
 from app.services.category_tree import ancestors_of, parent_of
 
 BUE = ZoneInfo("America/Argentina/Buenos_Aires")
-BUDGET_AHORRO_ENABLED = os.getenv("BUDGET_AHORRO_ENABLED", "false").lower() == "true"
 
 
 # ── Status indicators ────────────────────────────────────────────────
@@ -250,67 +245,68 @@ def build_cat_levels(category_id: int | None, db: Session) -> list[str]:
 # ── 1. Budget status report ──────────────────────────────────────────
 
 
+def _flatten_summary_items(items):
+    flattened = []
+    for item in items:
+        flattened.append((item, False))
+        for child in item.children:
+            flattened.append((child, True))
+    return flattened
+
+
 def build_budget_status(user_id: int, db: Session) -> BudgetStatusReport:
     """Build budget vs spending status for the current month, group-aware."""
     today = datetime.now(BUE).date()
-    y, m = today.year, today.month
-    uid_list = get_group_user_ids(user_id, db)
-    month_label = f"{y}-{m:02d}"
-
-    # ── Per-category flagged items (budgets with ≥threshold usage) ──
-    budgets = db.query(Budget).filter(Budget.user_id == user_id, Budget.is_active == True).all()
+    month_label = f"{today.year}-{today.month:02d}"
+    overview = build_overview(db, user_id, month_label)
+    if not overview.has_plan:
+        return BudgetStatusReport(
+            month=month_label,
+            total_budget=0,
+            total_spent=0,
+            total_pct=0,
+            groups=[],
+            flagged=[],
+        )
 
     flagged: list[BudgetCategoryRow] = []
-    for b in budgets:
-        spent = get_spending_for_category(b.category_id, y, m, uid_list, db)
-        pct = round((spent / b.amount * 100) if b.amount > 0 else 0, 1)
-        threshold = b.alert_threshold * 100
-        if pct >= threshold:
-            cat = db.query(Category).filter(Category.id == b.category_id).first()
-            status = "exceeded" if pct >= 100 else "warning"
-            flagged.append(
-                BudgetCategoryRow(
-                    name=cat.name if cat else "Sin categoría",
-                    budget=b.amount,
-                    spent=round(spent, 2),
-                    pct=pct,
-                    status=status,
-                )
+    for item, is_child in _flatten_summary_items(overview.categories):
+        if not item.has_budget or item.status not in ("warning", "exceeded"):
+            continue
+        flagged.append(
+            BudgetCategoryRow(
+                name=item.category_name,
+                budget=round(float(item.budget_amount), 2),
+                spent=round(float(item.spent_amount), 2),
+                pct=round(float(item.percentage) * 100, 1),
+                status=item.status,
+                is_child=is_child,
             )
+        )
     flagged.sort(key=lambda x: x.pct, reverse=True)
 
-    # ── Macro groups (50/30/20 or 60/40) ──
-    groups = (
-        db.query(BudgetGroup)
-        .filter(BudgetGroup.user_id == user_id, BudgetGroup.is_active == True)
-        .all()
-    )
-    if not BUDGET_AHORRO_ENABLED:
-        groups = [g for g in groups if g.name != "ahorro"]
-
     group_rows: list[BudgetGroupRow] = []
-    for g in groups:
-        spent = get_spending_for_group(g.name, y, m, uid_list, db)
-        pct = round((spent / g.amount * 100) if g.amount > 0 else 0, 1)
+    for group in overview.groups:
+        pct = round((group.spent / group.amount * 100) if group.amount > 0 else 0, 1)
         status = "exceeded" if pct >= 100 else "warning" if pct >= 80 else "ok"
         group_rows.append(
             BudgetGroupRow(
-                display_name=g.display_name,
-                amount=g.amount,
-                spent=round(spent, 2),
+                display_name=group.display_name,
+                amount=round(float(group.amount), 2),
+                spent=round(float(group.spent), 2),
                 pct=pct,
                 status=status,
             )
         )
 
-    total_budget = sum(g.amount for g in groups) if groups else 0
-    total_spent = sum(g.spent for g in group_rows) if group_rows else 0
+    total_budget = round(sum(group.amount for group in overview.groups), 2)
+    total_spent = round(sum(group.spent for group in overview.groups), 2)
     total_pct = round((total_spent / total_budget * 100) if total_budget > 0 else 0, 1)
 
     return BudgetStatusReport(
         month=month_label,
         total_budget=total_budget,
-        total_spent=round(total_spent, 2),
+        total_spent=total_spent,
         total_pct=total_pct,
         groups=group_rows,
         flagged=flagged,
@@ -664,25 +660,24 @@ def build_weekly_report_data(user_id: int, start: date, end: date, db) -> dict:
         for exp in upcoming
     ]
 
-    # 6. Budget warnings (≥80%)
+    # 6. Budget warnings (≥80%) from the current month snapshot
     from app.services.budget_helpers import get_spending_for_event
 
     today_bue = datetime.now(BUE).date()
-    budgets = db.query(Budget).filter(Budget.user_id == user_id, Budget.is_active == True).all()
-
+    overview = build_overview(db, user_id, f"{today_bue.year}-{today_bue.month:02d}")
+    flat_summary = _flatten_summary_items(overview.categories)
     budget_items = []
-    for b in budgets:
-        spent = get_spending_for_category(
-            b.category_id, today_bue.year, today_bue.month, uid_list, db
-        )
-        pct = round((spent / b.amount * 100) if b.amount > 0 else 0, 1)
+    for item, _is_child in flat_summary:
+        if not item.has_budget:
+            continue
+        pct = round(float(item.percentage) * 100, 1)
         if pct >= 80:
             status = "exceeded" if pct >= 100 else "warning"
             budget_items.append(
                 {
-                    "category_name": _get_category_name(b.category_id, db),
-                    "budget_amount": b.amount,
-                    "spent": spent,
+                    "category_name": item.category_name,
+                    "budget_amount": item.budget_amount,
+                    "spent": item.spent_amount,
                     "percentage": pct,
                     "status": status,
                 }
@@ -777,10 +772,22 @@ def build_weekly_report_data(user_id: int, start: date, end: date, db) -> dict:
 
     # 10. Evidence-based context (budget as context, no questionnaires)
     from app.services.date_utils import add_months
-    from app.services.report_context import get_monthly_budget_lines, get_report_context
+    from app.services.report_context import build_budget_vs_real_lines, get_report_context
 
     month_anchor = date(today_bue.year, today_bue.month, 1)
     weekly_ctx = get_report_context(uid_list, db, add_months(month_anchor, -1))
+    budget_vs_real = build_budget_vs_real_lines(
+        [
+            {
+                "category_name": item.category_name,
+                "budget_amount": item.budget_amount,
+                "spent": item.spent_amount,
+                "avg_monthly": item.avg_monthly,
+            }
+            for item, _is_child in flat_summary
+            if item.has_budget
+        ]
+    )
 
     return {
         "week_start": start.strftime("%d/%m"),
@@ -800,7 +807,7 @@ def build_weekly_report_data(user_id: int, start: date, end: date, db) -> dict:
         "upcoming_combined_total": sum(e.get("amount", 0) for e in upcoming_expenses)
         + sum(r.get("amount", 0) for r in recurring_items),
         "tag_breakdown": tag_list,
-        "budget_vs_real": get_monthly_budget_lines(user_id, uid_list, db, today_bue),
+        "budget_vs_real": budget_vs_real,
         "compra_mensual": weekly_ctx["compras_mensuales"],
         "history_months": weekly_ctx["history_months"],
         "limited_history": weekly_ctx["limited"],

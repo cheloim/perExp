@@ -32,16 +32,21 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { BudgetGroupCategory } from "./budgetGroupCategory.ts";
 import type { BudgetGroupResponseCurrency } from "./budgetGroupResponseCurrency.ts";
 
 export interface BudgetGroupResponse {
   id?: number;
-  user_id?: number;
-  currency?: BudgetGroupResponseCurrency;
   name?: string;
   display_name?: string;
   percentage?: number;
   amount?: number;
+  currency?: BudgetGroupResponseCurrency;
   spent?: number;
+  committed?: number;
+  available?: number;
+  /** @nullable */
+  alert_thresholds?: number[] | null;
+  categories?: BudgetGroupCategory[];
   is_active?: boolean;
 }

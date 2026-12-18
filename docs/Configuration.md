@@ -99,7 +99,6 @@ secrets/<env>/frontend/GOOGLE_CLIENT_ID
 | `GRAFANA_INTERNAL_URL`, `GRAFANA_ADMIN_PASSWORD`, `GF_SECURITY_ADMIN_USER` | — | Integración con Grafana. |
 | `GRAFANA_CLOUD_LOKI_*`, `GRAFANA_CLOUD_PROMETHEUS_*` | — | Envío de logs y métricas a Grafana Cloud. |
 | `CELERY_BEAT_SCHEDULE_FILENAME` | `/tmp/celerybeat-schedule` | Estado del beat. **No debe versionarse.** |
-| `BUDGET_AHORRO_ENABLED` | `true` | Habilita el grupo "Ahorro" del 50/30/20. |
 | `DEBUG_CATEGORIZATION` | `0` | Logging verboso del categorizador. |
 
 ### Administrador inicial

@@ -223,14 +223,40 @@ def test_stats_and_dashboard_agree_on_the_converted_total(db):
 
 
 def test_budget_summary_converts_usd_with_the_snapshot(db):
-    from app.models import Budget
+    from app.models import BudgetPlan, BudgetPlanCategory, BudgetPlanGroup
     from app.routers.budgets import budget_summary
 
     user = _user(db, "budget-fx@example.com")
     category = Category(name="Comida", user_id=user.id)
     db.add(category)
     db.flush()
-    db.add(Budget(user_id=user.id, category_id=category.id, amount=100000.0))
+    plan = BudgetPlan(user_id=user.id, month=date.today().strftime("%Y-%m"), currency="ARS")
+    db.add(plan)
+    db.flush()
+    for name, display, amount in (
+        ("necesidades", "Necesidades", 1_000_000.0),
+        ("gustos", "Gustos", 0),
+        ("ahorro", "Ahorro", 0),
+    ):
+        db.add(
+            BudgetPlanGroup(
+                plan_id=plan.id,
+                name=name,
+                display_name=display,
+                amount=amount,
+                is_active=True,
+            )
+        )
+    db.add(
+        BudgetPlanCategory(
+            plan_id=plan.id,
+            category_id=category.id,
+            group_name="necesidades",
+            amount=100000.0,
+            alert_threshold=0.80,
+            is_active=True,
+        )
+    )
     _expense(
         db,
         user,
@@ -249,14 +275,40 @@ def test_budget_summary_converts_usd_with_the_snapshot(db):
 
 
 def test_usd_budget_uses_usd_spending(db):
-    from app.models import Budget
+    from app.models import BudgetPlan, BudgetPlanCategory, BudgetPlanGroup
     from app.routers.budgets import budget_summary
 
     user = _user(db, "budget-usd@example.com")
     category = Category(name="Comida", user_id=user.id)
     db.add(category)
     db.flush()
-    db.add(Budget(user_id=user.id, category_id=category.id, amount=100.0, currency="USD"))
+    plan = BudgetPlan(user_id=user.id, month=date.today().strftime("%Y-%m"), currency="USD")
+    db.add(plan)
+    db.flush()
+    for name, display, amount in (
+        ("necesidades", "Necesidades", 1000.0),
+        ("gustos", "Gustos", 0),
+        ("ahorro", "Ahorro", 0),
+    ):
+        db.add(
+            BudgetPlanGroup(
+                plan_id=plan.id,
+                name=name,
+                display_name=display,
+                amount=amount,
+                is_active=True,
+            )
+        )
+    db.add(
+        BudgetPlanCategory(
+            plan_id=plan.id,
+            category_id=category.id,
+            group_name="necesidades",
+            amount=100.0,
+            alert_threshold=0.80,
+            is_active=True,
+        )
+    )
     _expense(db, user, 10.0, currency="USD", category=category)
     _expense(db, user, 5000.0, currency="ARS", category=category)
     db.flush()
@@ -270,7 +322,7 @@ def test_usd_budget_uses_usd_spending(db):
 def test_mixed_currency_budgets_are_rejected(db):
     from fastapi import HTTPException
 
-    from app.models import Budget
+    from app.models import BudgetPlan, BudgetPlanGroup
     from app.routers.budgets import create_budget
     from app.schemas import BudgetCreate
 
@@ -279,7 +331,23 @@ def test_mixed_currency_budgets_are_rejected(db):
     second = Category(name="Transporte", user_id=user.id)
     db.add_all([first, second])
     db.flush()
-    db.add(Budget(user_id=user.id, category_id=first.id, amount=100.0, currency="ARS"))
+    plan = BudgetPlan(user_id=user.id, month=date.today().strftime("%Y-%m"), currency="ARS")
+    db.add(plan)
+    db.flush()
+    for name, display, amount in (
+        ("necesidades", "Necesidades", 1_000_000.0),
+        ("gustos", "Gustos", 0),
+        ("ahorro", "Ahorro", 0),
+    ):
+        db.add(
+            BudgetPlanGroup(
+                plan_id=plan.id,
+                name=name,
+                display_name=display,
+                amount=amount,
+                is_active=True,
+            )
+        )
     db.flush()
 
     with pytest.raises(HTTPException) as exc:

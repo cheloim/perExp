@@ -392,7 +392,8 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
             uva_rate = loans_service.get_cached_uva_rate(db)
             if uva_rate is None:
                 uva_rate = loans_service.get_uva_rate(db)
-        except Exception:
+        except Exception as exc:
+            logger.warning("[MONTHLY REPORT] Could not fetch UVA rate: %s", exc)
             uva_rate = loans_service.get_cached_uva_rate(db)
 
     prepayment_rows = (
@@ -740,40 +741,42 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
         "weekday": round(weekday_total, 2),
     }
 
-    # Budget data
-    from app.models import Budget, BudgetEvent, BudgetGroup
-    from app.services.budget_helpers import (
-        get_avg_monthly_spending,
-        get_spending_for_category,
-        get_spending_for_event,
-        get_spending_for_group,
-    )
+    # Budget data (monthly snapshot)
+    from app.models import BudgetEvent
+    from app.services.budget_helpers import get_spending_for_event
+    from app.services.budget_plan import build_overview
 
     uid_list = get_group_user_ids(user_id, db)
     year_int = int(month_str[:4])
     month_int = int(month_str[5:7])
 
-    budgets = db.query(Budget).filter(Budget.user_id == user_id, Budget.is_active == True).all()
+    overview = build_overview(db, user_id, month_str)
+    flat_items = []
+    for item in overview.categories:
+        flat_items.append(item)
+        flat_items.extend(item.children)
+
     budget_items = []
     total_budget = 0.0
     total_spent = 0.0
-    for b in budgets:
-        spent = get_spending_for_category(b.category_id, year_int, month_int, uid_list, db)
-        pct = round((spent / b.amount * 100) if b.amount > 0 else 0, 1)
-        avg = get_avg_monthly_spending(b.category_id, uid_list, db)
-        cat = db.query(Category).filter(Category.id == b.category_id).first()
+    for item in flat_items:
+        if not item.has_budget:
+            continue
+        budget_amount = float(item.budget_amount or 0)
+        spent = float(item.spent_amount or 0)
+        pct = round((spent / budget_amount * 100) if budget_amount > 0 else 0, 1)
         status = "exceeded" if pct >= 100 else "warning" if pct >= 80 else "ok"
         budget_items.append(
             {
-                "category_name": cat.name if cat else "Sin categoría",
-                "budget_amount": b.amount,
+                "category_name": item.category_name,
+                "budget_amount": budget_amount,
                 "spent": spent,
                 "percentage": pct,
                 "status": status,
-                "avg_monthly": avg,
+                "avg_monthly": item.avg_monthly,
             }
         )
-        total_budget += b.amount
+        total_budget += budget_amount
         total_spent += spent
 
     budget_summary = {
@@ -1168,23 +1171,18 @@ No inventes fechas, feriados ni montos; usá solo el contexto provisto."""
             "trend_comment": "",
         }
 
-    # Budget groups (50/30/20)
-    budget_groups = (
-        db.query(BudgetGroup)
-        .filter(BudgetGroup.user_id == user_id, BudgetGroup.is_active == True)
-        .all()
-    )
+    # Budget groups (monthly snapshot; ahorro shows assigned as spent)
     budget_group_items = []
-    for bg in budget_groups:
-        group_spent = get_spending_for_group(bg.name, year_int, month_int, uid_list, db)
-        budget_group_items.append(
-            {
-                "name": bg.display_name,
-                "percentage": bg.percentage,
-                "amount": bg.amount,
-                "spent": group_spent,
-            }
-        )
+    if overview.has_plan:
+        for group in overview.groups:
+            budget_group_items.append(
+                {
+                    "name": group.display_name,
+                    "percentage": group.percentage,
+                    "amount": group.amount,
+                    "spent": group.spent,
+                }
+            )
 
     # Budget events
     month_start = date(year_int, month_int, 1)

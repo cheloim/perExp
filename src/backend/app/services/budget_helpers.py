@@ -254,7 +254,9 @@ def check_budget_threshold_on_expense(
 
 
 def _check_budget_threshold(db: Session, user_id: int, category_id: int) -> None:
-    from app.models import Budget, BudgetGroup, Category, Setting
+    from app.models import Category, Setting
+    from app.services import budget_plan
+    from app.services.budget_spending import spending_for_category
     from app.services.notify import notify_user
 
     # Check if alerts enabled for user
@@ -273,65 +275,27 @@ def _check_budget_threshold(db: Session, user_id: int, category_id: int) -> None
     if not cat:
         return
 
-    # ── Individual category budget ──
-    budget = (
-        db.query(Budget)
+    plan = budget_plan.get_reference_plan(db, user_id, month_key)
+    if plan is None:
+        return
+    row = (
+        db.query(budget_plan.BudgetPlanCategory)
         .filter(
-            Budget.user_id == user_id, Budget.category_id == category_id, Budget.is_active == True
+            budget_plan.BudgetPlanCategory.plan_id == plan.id,
+            budget_plan.BudgetPlanCategory.category_id == category_id,
         )
         .first()
     )
-
-    if budget and budget.amount > 0:
-        spent = get_spending_for_category(category_id, year, month, uid_list, db)
-        pct = spent / budget.amount
-        existing_levels = existing_alert_levels(db, user_id, month_key, category_id=category_id)
-        level = highest_new_alert_level(pct, get_alert_levels(budget), existing_levels)
-
-        if level is not None:
-            is_exceeded = pct >= 1.0 or level >= 1.0
-            status = "exceeded" if is_exceeded else "warning"
-            notify_user(
-                db,
-                user_id,
-                "budget_warning",
-                f"{'🔴 Excedido' if is_exceeded else '🟡 Alerta'}: {cat.name}",
-                f"Presupuesto {format_money(budget.amount, 'ARS')} | Gastado {format_money(spent, 'ARS')} ({pct:.0%})",
-                {
-                    "category_id": category_id,
-                    "category_name": cat.name,
-                    "month": month_key,
-                    "budget_amount": budget.amount,
-                    "spent_amount": spent,
-                    "percentage": pct,
-                    "status": status,
-                    "level": level,
-                },
-            )
-
-    # ── Macro group budget ──
-    if not cat.budget_group:
+    if row is None or row.amount is None or not row.is_active or float(row.amount) <= 0:
+        return
+    if row.group_name not in budget_plan.EXPENSE_GROUPS:
         return
 
-    group = (
-        db.query(BudgetGroup)
-        .filter(
-            BudgetGroup.user_id == user_id,
-            BudgetGroup.name == cat.budget_group,
-            BudgetGroup.is_active == True,
-        )
-        .first()
-    )
-
-    if not group or group.amount <= 0:
-        return
-
-    group_spent = get_spending_for_group(cat.budget_group, year, month, uid_list, db)
-    pct = group_spent / group.amount
-
-    display_names = {"necesidades": "Necesidades", "gustos": "Gustos", "ahorro": "Ahorro"}
-    existing_levels = existing_alert_levels(db, user_id, month_key, group_name=cat.budget_group)
-    level = highest_new_alert_level(pct, get_alert_levels(group), existing_levels)
+    budget_amount = float(row.amount)
+    spent = spending_for_category(category_id, year, month, uid_list, db, plan.currency)
+    pct = spent / budget_amount
+    existing_levels = existing_alert_levels(db, user_id, month_key, category_id=category_id)
+    level = highest_new_alert_level(pct, get_alert_levels(row), existing_levels)
 
     if level is not None:
         is_exceeded = pct >= 1.0 or level >= 1.0
@@ -340,13 +304,14 @@ def _check_budget_threshold(db: Session, user_id: int, category_id: int) -> None
             db,
             user_id,
             "budget_warning",
-            f"{'🔴 Excedido' if is_exceeded else '🟡 Alerta'}: {display_names.get(cat.budget_group, cat.budget_group)}",
-            f"Presupuesto {format_money(group.amount, 'ARS')} | Gastado {format_money(group_spent, 'ARS')} ({pct:.0%})",
+            f"{'🔴 Excedido' if is_exceeded else '🟡 Alerta'}: {cat.name}",
+            f"Presupuesto {format_money(budget_amount, plan.currency)} | Gastado {format_money(spent, plan.currency)} ({pct:.0%})",
             {
-                "group_name": cat.budget_group,
+                "category_id": category_id,
+                "category_name": cat.name,
                 "month": month_key,
-                "budget_amount": group.amount,
-                "spent_amount": group_spent,
+                "budget_amount": budget_amount,
+                "spent_amount": spent,
                 "percentage": pct,
                 "status": status,
                 "level": level,

@@ -4,7 +4,7 @@ All models are organized by domain in separate modules:
 - base.py: User, Group, GroupMember
 - financial.py: Account, Card, Expense, Tag, ExpenseTag, CardClosing
 - categories.py: Category
-- budgets.py: Budget, BudgetGroup, BudgetEvent
+- budgets.py: legacy Budget/BudgetGroup/BudgetEvent + monthly plan snapshots
 - investments.py: Investment, Setting
 - imports.py: ImportJob, ScheduledExpense, RecurringExpense
 - loans.py: Loan, LoanInstallment, LoanPrepayment, LoanScheduleSnapshot, UvaRate
@@ -36,7 +36,15 @@ from app.models.ai import (
 from app.models.base import Group, GroupMember, RefreshToken, User
 
 # Budgets
-from app.models.budgets import Budget, BudgetEvent, BudgetGroup
+from app.models.budgets import (
+    Budget,
+    BudgetEvent,
+    BudgetGroup,
+    BudgetPlan,
+    BudgetPlanCategory,
+    BudgetPlanGroup,
+    BudgetSavingsAssignment,
+)
 
 # Categories
 from app.models.categories import Category
@@ -79,6 +87,10 @@ __all__ = [
     "Budget",
     "BudgetEvent",
     "BudgetGroup",
+    "BudgetPlan",
+    "BudgetPlanCategory",
+    "BudgetPlanGroup",
+    "BudgetSavingsAssignment",
     "Investment",
     "Setting",
     "Loan",

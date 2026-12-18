@@ -50,13 +50,48 @@ def _make_expense(db, user, amount, category_id, date_):
     return expense
 
 
-def _make_budget(db, user, category_id, amount):
-    from app.models import Budget
+def _make_plan(db, user, group_amount=1_000_000):
+    from app.models import BudgetPlan, BudgetPlanGroup
 
-    budget = Budget(user_id=user.id, category_id=category_id, amount=amount)
-    db.add(budget)
+    month = date.today().strftime("%Y-%m")
+    plan = BudgetPlan(user_id=user.id, month=month, currency="ARS")
+    db.add(plan)
     db.flush()
-    return budget
+    for name, display, amount in (
+        ("necesidades", "Necesidades", group_amount),
+        ("gustos", "Gustos", 0),
+        ("ahorro", "Ahorro", 0),
+    ):
+        db.add(
+            BudgetPlanGroup(
+                plan_id=plan.id,
+                name=name,
+                display_name=display,
+                amount=amount,
+                is_active=True,
+            )
+        )
+    db.flush()
+    return plan
+
+
+def _make_budget(db, user, category_id, amount):
+    from app.models import BudgetPlanCategory
+
+    plan = _make_plan(db, user, group_amount=max(float(amount), 1_000_000))
+    row = BudgetPlanCategory(
+        plan_id=plan.id,
+        category_id=category_id,
+        group_name="necesidades",
+        amount=amount,
+        alert_threshold=0.80,
+        alert_thresholds=None,
+        rollover=False,
+        is_active=True,
+    )
+    db.add(row)
+    db.flush()
+    return row
 
 
 def _last_months(n):
@@ -168,18 +203,29 @@ class TestUpdateBudget:
 
 class TestUpdateGroupAndEvent:
     def _make_group(self, db, user):
-        from app.models import BudgetGroup
+        from app.models import BudgetPlan, BudgetPlanGroup
 
-        group = BudgetGroup(
-            user_id=user.id,
-            name="necesidades",
-            display_name="Necesidades",
-            percentage=50,
-            amount=200000,
-        )
-        db.add(group)
+        month = date.today().strftime("%Y-%m")
+        plan = BudgetPlan(user_id=user.id, month=month, currency="ARS")
+        db.add(plan)
         db.flush()
-        return group
+        groups = {}
+        for name, display, amount in (
+            ("necesidades", "Necesidades", 200000),
+            ("gustos", "Gustos", 100000),
+            ("ahorro", "Ahorro", 0),
+        ):
+            group = BudgetPlanGroup(
+                plan_id=plan.id,
+                name=name,
+                display_name=display,
+                amount=amount,
+                is_active=True,
+            )
+            db.add(group)
+            groups[name] = group
+        db.flush()
+        return groups["necesidades"]
 
     def _make_event(self, db, user):
         from datetime import date
@@ -208,7 +254,8 @@ class TestUpdateGroupAndEvent:
             group.id, BudgetGroupUpdate(percentage=60), db=db, current_user=user
         )
 
-        assert result.percentage == 60
+        assert result.amount == 200000
+        assert result.percentage == 66.67
         assert result.is_active is True
 
     def test_put_group_with_is_active(self, db):

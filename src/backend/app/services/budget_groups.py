@@ -1,249 +1,288 @@
-"""Budget group use cases (50/30/20 and 60/40) (#569)."""
+"""Budget group compatibility endpoints backed by monthly plan snapshots (#569)."""
 
-import os
-from datetime import date
+import math
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import Budget, BudgetGroup, Category
+from app.models import BudgetPlan, BudgetPlanGroup
 from app.schemas import (
     BudgetGroupCategory,
     BudgetGroupCreate,
     BudgetGroupResponse,
     BudgetGroupUpdate,
 )
-from app.services.budget_currency import (
-    assert_group_matches_budget_currency,
-    assert_single_group_currency,
-)
-from app.services.budget_levels import levels_from_db, levels_to_db, normalize_levels
-from app.services.budget_spending import (
-    group_user_ids,
-    spending_for_category,
-    spending_for_group,
-)
+from app.services import budget_plan
+from app.services.budget_spending import group_user_ids, spending_for_category
 
-# Feature flag: Ahorro (savings) group — disabled until Income module is ready
-BUDGET_AHORRO_ENABLED = os.getenv("BUDGET_AHORRO_ENABLED", "false").lower() == "true"
+ENVELOPE_TOLERANCE = 0.01
 
 
-def _category_items(
+def _group_response(
     db: Session,
     user_id: int,
-    categories: list[Category],
-    year: int,
-    month: int,
+    group: BudgetPlanGroup,
+    plan: BudgetPlan,
+    month: str,
     uid_list: list[int],
-    currency: str,
-) -> tuple[list[BudgetGroupCategory], float]:
-    """Build the per-category rows and the committed amount for a group."""
+    group_rows: dict[str, BudgetPlanGroup],
+    states: dict[int, budget_plan.CategorySnapshotState],
+    savings_assigned: float,
+) -> BudgetGroupResponse:
+    year, mon = int(month[:4]), int(month[5:7])
     committed = 0.0
-    cat_items = []
-    for cat in categories:
-        budget = (
-            db.query(Budget)
-            .filter(
-                Budget.user_id == user_id,
-                Budget.category_id == cat.id,
-                Budget.is_active == True,
-            )
-            .first()
+    cat_items: list[BudgetGroupCategory] = []
+    for state in states.values():
+        if state.group_name != group.name:
+            continue
+        budgeted = state.amount or 0.0
+        committed += budgeted
+        spent = spending_for_category(
+            int(state.category.id) if state.category.id is not None else 0,
+            year,
+            mon,
+            uid_list,
+            db,
+            plan.currency,
         )
-
-        budget_amount = budget.amount if budget else 0
-        committed += budget_amount
-
-        # Get spending for this category
-        spent = spending_for_category(cat.id, year, month, uid_list, db, currency)
-        pct = spent / budget_amount if budget_amount > 0 else 0
-        status = (
-            "exceeded"
-            if pct >= 1.0
-            else "warning"
-            if pct >= (budget.alert_threshold if budget else 0.8)
-            else "ok"
-        )
-
         cat_items.append(
             BudgetGroupCategory(
-                category_id=cat.id,
-                category_name=cat.name,
-                category_color=cat.color,
-                budget_amount=budget_amount,
-                spent_amount=round(spent, 2),
-                percentage=round(pct, 4),
-                status=status,
+                category_id=int(state.category.id) if state.category.id is not None else 0,
+                category_name=state.category.name or "",
+                category_color=state.category.color or "",
+                budgeted=round(budgeted, 2),
+                spent=round(spent, 2),
             )
         )
-    return cat_items, committed
 
+    if group.name == "ahorro":
+        spent = savings_assigned
+    else:
+        spent = budget_plan.group_spending_for_snapshot(
+            db, user_id, month, plan, uid_list, plan.currency, states
+        ).get(group.name, 0.0)
 
-def group_response(
-    db: Session,
-    user_id: int,
-    group: BudgetGroup,
-    uid_list: list[int] | None = None,
-    today: date | None = None,
-) -> BudgetGroupResponse:
-    """Computed response for one group (categories, committed, spent, available)."""
-    today = today or date.today()
-    uid_list = uid_list if uid_list is not None else group_user_ids(user_id, db)
-
-    categories = (
-        db.query(Category)
-        .filter(Category.budget_group == group.name, Category.user_id == user_id)
-        .all()
-    )
-    cat_items, committed = _category_items(
-        db, user_id, categories, today.year, today.month, uid_list, group.currency
-    )
-
-    # Get actual spending for the group
-    spent = spending_for_group(group.name, today.year, today.month, uid_list, db, group.currency)
+    amounts = {
+        name: float(row.amount or 0) if row is not None else 0.0
+        for name, row in ((n, group_rows.get(n)) for n in budget_plan.GROUP_NAMES)
+    }
+    total_amounts = sum(amounts.values())
 
     return BudgetGroupResponse(
         id=group.id,
         name=group.name,
         display_name=group.display_name,
-        percentage=group.percentage,
-        amount=group.amount,
-        currency=group.currency,
+        percentage=budget_plan.group_percentage(float(group.amount or 0), total_amounts),
+        amount=round(float(group.amount or 0), 2),
+        currency=plan.currency,
         spent=round(spent, 2),
         committed=round(committed, 2),
-        available=round(group.amount - committed, 2),
-        alert_thresholds=levels_from_db(group.alert_thresholds, 0.80),
+        available=round(float(group.amount or 0) - committed, 2),
+        alert_thresholds=None,
         categories=cat_items,
         is_active=group.is_active,
     )
 
 
-def list_groups(db: Session, user_id: int) -> list[BudgetGroupResponse]:
-    """List all active budget groups with computed fields."""
-    today = date.today()
+def _list_groups_for_plan(
+    db: Session,
+    user_id: int,
+    plan: BudgetPlan,
+    month: str,
+    uid_list: list[int],
+) -> list[BudgetGroupResponse]:
+    group_rows = budget_plan.plan_group_rows(db, plan)
+    states = budget_plan.build_category_snapshots(db, user_id, plan)
+    cutoff = budget_plan.get_cutoff_month(db, user_id)
+    savings = budget_plan.build_savings_summary(db, user_id, month, plan, cutoff)
+    result: list[BudgetGroupResponse] = []
+    for name in budget_plan.GROUP_NAMES:
+        group = group_rows.get(name)
+        if group is None:
+            continue
+        result.append(
+            _group_response(
+                db,
+                user_id,
+                group,
+                plan,
+                month,
+                uid_list,
+                group_rows,
+                states,
+                savings.assigned,
+            )
+        )
+    return result
+
+
+def list_groups(db: Session, user_id: int, month: str | None = None) -> list[BudgetGroupResponse]:
+    """List the three snapshot groups with computed fields for a month."""
+    month_norm = budget_plan.parse_month(month)
+    plan = budget_plan.get_reference_plan(db, user_id, month_norm)
+    if plan is None:
+        return []
     uid_list = group_user_ids(user_id, db)
-
-    groups = (
-        db.query(BudgetGroup)
-        .filter(BudgetGroup.user_id == user_id, BudgetGroup.is_active == True)
-        .all()
-    )
-
-    # Filter out Ahorro group if feature flag is off
-    if not BUDGET_AHORRO_ENABLED:
-        groups = [g for g in groups if g.name != "ahorro"]
-
-    return [group_response(db, user_id, group, uid_list, today) for group in groups]
+    return _list_groups_for_plan(db, user_id, plan, month_norm, uid_list)
 
 
 def create_group(db: Session, user_id: int, data: BudgetGroupCreate) -> BudgetGroupResponse:
-    """Create a budget group (50/30/20)."""
+    """Legacy create-group shim over the current month snapshot."""
+    if data.name not in budget_plan.GROUP_NAMES:
+        raise HTTPException(400, "Invalid group name. Must be: necesidades, gustos, ahorro")
+    if not math.isfinite(data.amount) or data.amount < 0:
+        raise HTTPException(400, "El monto del grupo debe ser un número finito mayor o igual a 0")
+    plan = budget_plan.ensure_current_plan_for_edit(db, user_id, data.currency)
+    if data.currency != plan.currency:
+        raise HTTPException(400, "Los presupuestos y los grupos deben usar la misma moneda")
     existing = (
-        db.query(BudgetGroup)
-        .filter(BudgetGroup.user_id == user_id, BudgetGroup.name == data.name)
+        db.query(BudgetPlanGroup)
+        .filter(BudgetPlanGroup.plan_id == plan.id, BudgetPlanGroup.name == data.name)
         .first()
     )
-    if existing:
+    if existing is not None:
         raise HTTPException(400, "Budget group already exists")
 
-    assert_single_group_currency(db, user_id, data.currency)
-    assert_group_matches_budget_currency(db, user_id, data.currency)
-
-    group = BudgetGroup(
-        user_id=user_id,
+    group = BudgetPlanGroup(
+        plan_id=plan.id,
         name=data.name,
         display_name=data.display_name,
-        percentage=data.percentage,
-        amount=data.amount,
-        currency=data.currency,
+        amount=float(data.amount),
+        is_active=True,
     )
     db.add(group)
     db.commit()
     db.refresh(group)
-    return BudgetGroupResponse(
-        id=group.id,
-        name=group.name,
-        display_name=group.display_name,
-        percentage=group.percentage,
-        amount=group.amount,
-        currency=group.currency,
-        spent=0,
-        committed=0,
-        available=group.amount,
-        alert_thresholds=levels_from_db(group.alert_thresholds, 0.80),
-        categories=[],
-        is_active=group.is_active,
+
+    uid_list = group_user_ids(user_id, db)
+    group_rows = budget_plan.plan_group_rows(db, plan)
+    states = budget_plan.build_category_snapshots(db, user_id, plan)
+    cutoff = budget_plan.get_cutoff_month(db, user_id)
+    savings = budget_plan.build_savings_summary(
+        db, user_id, budget_plan.current_month(), plan, cutoff
     )
+    return _group_response(
+        db,
+        user_id,
+        group,
+        plan,
+        budget_plan.current_month(),
+        uid_list,
+        group_rows,
+        states,
+        savings.assigned,
+    )
+
+
+def _validate_group_amount_change(
+    db: Session, plan: BudgetPlan, group: BudgetPlanGroup, amount: float
+) -> None:
+    if group.name not in budget_plan.EXPENSE_GROUPS:
+        return
+    committed = sum(
+        float(row.amount or 0)
+        for row in db.query(budget_plan.BudgetPlanCategory)
+        .filter(
+            budget_plan.BudgetPlanCategory.plan_id == plan.id,
+            budget_plan.BudgetPlanCategory.group_name == group.name,
+            budget_plan.BudgetPlanCategory.is_active == True,  # noqa: E712
+            budget_plan.BudgetPlanCategory.amount.isnot(None),
+        )
+        .all()
+    )
+    if committed > amount + ENVELOPE_TOLERANCE + 1e-9:
+        excess = round(committed - amount, 2)
+        display = budget_plan.DISPLAY_NAMES[group.name]
+        raise HTTPException(
+            400,
+            f"El sobre de {display} se excede en {excess:.2f}: "
+            f"asignado {committed:.2f} > sobre {amount:.2f}",
+        )
 
 
 def update_group(
     db: Session, group_id: int, user_id: int, data: BudgetGroupUpdate
 ) -> BudgetGroupResponse:
-    """Update a budget group."""
+    """Legacy update-group shim over the current month snapshot."""
     group = (
-        db.query(BudgetGroup)
-        .filter(BudgetGroup.id == group_id, BudgetGroup.user_id == user_id)
+        db.query(BudgetPlanGroup)
+        .join(BudgetPlan, BudgetPlan.id == BudgetPlanGroup.plan_id)
+        .filter(BudgetPlanGroup.id == group_id, BudgetPlan.user_id == user_id)
         .first()
     )
-    if not group:
+    if group is None:
         raise HTTPException(404, "Budget group not found")
+    plan = db.query(BudgetPlan).filter(BudgetPlan.id == group.plan_id).first()
+    if plan is None:
+        raise HTTPException(404, "Budget group not found")
+    if plan.month != budget_plan.current_month():
+        raise HTTPException(409, "Solo se puede editar el plan del mes actual")
+    if not budget_plan.is_editable(db, user_id, plan.month):
+        raise HTTPException(409, "El plan del mes actual no se puede editar")
+    if data.currency is not None and data.currency != plan.currency:
+        raise HTTPException(400, "Los presupuestos y los grupos deben usar la misma moneda")
 
-    if data.percentage is not None:
-        group.percentage = data.percentage
     if data.amount is not None:
-        group.amount = data.amount
-    if data.currency is not None and data.currency != group.currency:
-        assert_single_group_currency(db, user_id, data.currency, group.id)
-        assert_group_matches_budget_currency(db, user_id, data.currency)
-        group.currency = data.currency
-    group_levels = normalize_levels(data.alert_thresholds)
-    if group_levels is not None:
-        group.alert_thresholds = levels_to_db(group_levels)
-    if data.is_active is not None:
-        group.is_active = data.is_active
+        if not math.isfinite(data.amount) or data.amount < 0:
+            raise HTTPException(
+                400, "El monto del grupo debe ser un número finito mayor o igual a 0"
+            )
+        _validate_group_amount_change(db, plan, group, float(data.amount))
 
+    if data.display_name is not None:
+        group.display_name = data.display_name
+    if data.amount is not None:
+        group.amount = float(data.amount)
+    if data.is_active is not None:
+        group.is_active = bool(data.is_active)
     db.commit()
     db.refresh(group)
 
-    return group_response(db, user_id, group)
+    uid_list = group_user_ids(user_id, db)
+    group_rows = budget_plan.plan_group_rows(db, plan)
+    states = budget_plan.build_category_snapshots(db, user_id, plan)
+    cutoff = budget_plan.get_cutoff_month(db, user_id)
+    savings = budget_plan.build_savings_summary(db, user_id, plan.month, plan, cutoff)
+    return _group_response(
+        db,
+        user_id,
+        group,
+        plan,
+        plan.month,
+        uid_list,
+        group_rows,
+        states,
+        savings.assigned,
+    )
 
 
-def init_default_groups(db: Session, user_id: int, monthly_income: float) -> list[BudgetGroup]:
-    """Initialize default budget groups based on monthly income.
-
-    When BUDGET_AHORRO_ENABLED=false (default): creates 2 groups (60/40)
-    When BUDGET_AHORRO_ENABLED=true: creates 3 groups (50/30/20)
-    """
-    existing = db.query(BudgetGroup).filter(BudgetGroup.user_id == user_id).first()
-    if existing:
-        raise HTTPException(400, "Budget groups already initialized")
-
-    if BUDGET_AHORRO_ENABLED:
-        default_groups = [
-            {"name": "necesidades", "display_name": "Necesidades", "percentage": 50},
-            {"name": "gustos", "display_name": "Gustos", "percentage": 30},
-            {"name": "ahorro", "display_name": "Ahorro/Inversión", "percentage": 20},
-        ]
-    else:
-        default_groups = [
-            {"name": "necesidades", "display_name": "Necesidades", "percentage": 60},
-            {"name": "gustos", "display_name": "Gustos", "percentage": 40},
-        ]
-
-    groups = []
-    for g in default_groups:
-        group = BudgetGroup(
-            user_id=user_id,
-            name=g["name"],
-            display_name=g["display_name"],
-            percentage=g["percentage"],
-            amount=round(monthly_income * float(g["percentage"]) / 100, 2),
-        )
-        db.add(group)
-        groups.append(group)
-
+def init_default_groups(
+    db: Session, user_id: int, monthly_income: float | None = None
+) -> list[BudgetGroupResponse]:
+    """Ensure the current month plan exists (income is deprecated/ignored)."""
+    del monthly_income
+    plan = budget_plan.ensure_current_plan_for_edit(db, user_id)
     db.commit()
-    for g in groups:
-        db.refresh(g)
+    current = budget_plan.current_month()
+    uid_list = group_user_ids(user_id, db)
+    return _list_groups_for_plan(db, user_id, plan, current, uid_list)
 
-    return groups
+
+def group_response(
+    db: Session,
+    user_id: int,
+    group: BudgetPlanGroup,
+    plan: BudgetPlan,
+    month: str | None = None,
+    uid_list: list[int] | None = None,
+) -> BudgetGroupResponse:
+    """Public helper for one snapshot group response."""
+    month_norm = budget_plan.parse_month(month or plan.month)
+    uid = uid_list if uid_list is not None else group_user_ids(user_id, db)
+    group_rows = budget_plan.plan_group_rows(db, plan)
+    states = budget_plan.build_category_snapshots(db, user_id, plan)
+    cutoff = budget_plan.get_cutoff_month(db, user_id)
+    savings = budget_plan.build_savings_summary(db, user_id, month_norm, plan, cutoff)
+    return _group_response(
+        db, user_id, group, plan, month_norm, uid, group_rows, states, savings.assigned
+    )
