@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Loan, LoanPrepaymentCreate, LoanSchedule } from "../../types/loans";
+import type {
+  Loan,
+  LoanPrepaymentCreate,
+  LoanPrepaymentUpdate,
+  LoanSchedule,
+} from "../../types/loans";
 import { getLoanPrepayments } from "../../api/loans";
 import { ConfirmDialog } from "../ConfirmDialog";
 import Dialog from "../ui/Dialog";
@@ -49,6 +54,12 @@ interface LoanDetailProps {
   onDelete: () => Promise<unknown>;
   isDeletePending: boolean;
   deleteError?: string | null;
+  onUpdatePrepayment: (prepaymentId: number, data: LoanPrepaymentUpdate) => Promise<unknown>;
+  isUpdatePrepaymentPending: boolean;
+  updatePrepaymentError?: string | null;
+  onDeletePrepayment: (prepaymentId: number) => Promise<unknown>;
+  isDeletePrepaymentPending: boolean;
+  deletePrepaymentError?: string | null;
 }
 
 const FOCUS_RING =
@@ -75,6 +86,12 @@ export default function LoanDetail({
   onDelete,
   isDeletePending,
   deleteError = null,
+  onUpdatePrepayment,
+  isUpdatePrepaymentPending,
+  updatePrepaymentError = null,
+  onDeletePrepayment,
+  isDeletePrepaymentPending,
+  deletePrepaymentError = null,
 }: LoanDetailProps) {
   const [tab, setTab] = useState<TabKey>("schedule");
   const [payOpen, setPayOpen] = useState(false);
@@ -339,6 +356,12 @@ export default function LoanDetail({
             onRetry={() => void prepaymentsQuery.refetch()}
             onRegister={() => setPrepayOpen(true)}
             canRegister={active}
+            onEdit={onUpdatePrepayment}
+            isEditPending={isUpdatePrepaymentPending}
+            editError={updatePrepaymentError}
+            onDelete={onDeletePrepayment}
+            isDeletePending={isDeletePrepaymentPending}
+            deleteError={deletePrepaymentError}
           />
         )}
         {tab === "data" && (

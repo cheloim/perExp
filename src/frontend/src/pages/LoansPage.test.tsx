@@ -15,6 +15,8 @@ const h = vi.hoisted(() => ({
   payInstallment: vi.fn(),
   cancelLoan: vi.fn(),
   deleteLoan: vi.fn(),
+  updatePrepayment: vi.fn(),
+  deletePrepayment: vi.fn(),
 }));
 
 vi.mock("../api/loans", async (importOriginal) => {
@@ -39,6 +41,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   const loan = makeLoan();
   h.deleteLoan.mockResolvedValue({ ok: true });
+  h.updatePrepayment.mockResolvedValue({});
+  h.deletePrepayment.mockResolvedValue({ ok: true });
   h.getLoanSchedule.mockResolvedValue(makeSchedule(loan));
   h.getLoanPrepayments.mockResolvedValue([]);
   h.getLoanProjection.mockResolvedValue({
@@ -226,6 +230,60 @@ describe("LoansPage query states", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(h.getLoans.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("edits and deletes capital advances from the history", async () => {
+    const loan = makeLoan();
+    const prepayment = {
+      id: 10,
+      loan_id: loan.id,
+      date: "2026-11-05",
+      amount: 100_000,
+      amount_ars: 100_000,
+      fee: 3_630,
+      strategy: "reduce_installment",
+      notes: "",
+      created_at: "2026-11-05T12:00:00",
+    };
+    h.getLoans.mockResolvedValue([loan]);
+    h.getLoanPrepayments.mockResolvedValue([prepayment]);
+    h.updatePrepayment.mockResolvedValue({
+      loan,
+      prepayment: { ...prepayment, amount: 200_000 },
+      installments: [],
+    });
+    renderPage();
+
+    await screen.findByText("Deuda total");
+    fireEvent.click(screen.getByRole("tab", { name: "Adelantos de capital" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Editar adelanto del 05/11/2026" }));
+    const editDialog = await screen.findByRole("dialog", {
+      name: "Editar adelanto de capital",
+    });
+    fireEvent.change(within(editDialog).getByLabelText("Monto a adelantar"), {
+      target: { value: "200000" },
+    });
+    fireEvent.click(within(editDialog).getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() =>
+      expect(h.updatePrepayment).toHaveBeenCalledWith(
+        loan.id,
+        prepayment.id,
+        expect.objectContaining({ amount: 200_000, unit: "ARS", date: "2026-11-05" }),
+      ),
+    );
+    expect(
+      await screen.findByText("Adelanto actualizado. Se recalcularon el saldo y el cronograma."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar adelanto del 05/11/2026" }));
+    const deleteDialog = await screen.findByRole("dialog", {
+      name: "Eliminar adelanto de capital",
+    });
+    fireEvent.click(within(deleteDialog).getByRole("checkbox"));
+    fireEvent.click(within(deleteDialog).getByRole("button", { name: "Eliminar adelanto" }));
+
+    await waitFor(() => expect(h.deletePrepayment).toHaveBeenCalledWith(loan.id, prepayment.id));
   });
 
   it("deletes a loan only after the extra acknowledgement", async () => {

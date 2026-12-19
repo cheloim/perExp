@@ -1,8 +1,10 @@
 import { useState } from "react";
-import type { Loan, LoanPrepayment } from "../../types/loans";
+import type { Loan, LoanPrepayment, LoanPrepaymentUpdate } from "../../types/loans";
 import Dialog from "../ui/Dialog";
+import SymbolicIcon from "../SymbolicIcon";
 import QueryState from "../ui/QueryState";
 import { SkeletonCard } from "../ui/Skeleton";
+import LoanPrepaymentEditModal from "./LoanPrepaymentEditModal";
 import { formatDateNumeric, formatLoanAmount, formatMoneyArs } from "./loanMath";
 
 interface LoanPrepaymentsTabProps {
@@ -13,6 +15,12 @@ interface LoanPrepaymentsTabProps {
   onRetry: () => void;
   onRegister: () => void;
   canRegister?: boolean;
+  onEdit?: (prepaymentId: number, data: LoanPrepaymentUpdate) => Promise<unknown>;
+  isEditPending?: boolean;
+  editError?: string | null;
+  onDelete?: (prepaymentId: number) => Promise<unknown>;
+  isDeletePending?: boolean;
+  deleteError?: string | null;
 }
 
 const STRATEGY_LABEL: Record<string, string> = {
@@ -28,8 +36,17 @@ export default function LoanPrepaymentsTab({
   onRetry,
   onRegister,
   canRegister = true,
+  onEdit,
+  isEditPending = false,
+  editError = null,
+  onDelete,
+  isDeletePending = false,
+  deleteError = null,
 }: LoanPrepaymentsTabProps) {
   const [selected, setSelected] = useState<LoanPrepayment | null>(null);
+  const [editTarget, setEditTarget] = useState<LoanPrepayment | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LoanPrepayment | null>(null);
+  const [deleteAck, setDeleteAck] = useState(false);
   const isUva = loan.unit === "UVA";
 
   return (
@@ -86,7 +103,7 @@ export default function LoanPrepaymentsTab({
                   Estrategia
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">
-                  Detalle
+                  Acciones
                 </th>
               </tr>
             </thead>
@@ -111,16 +128,43 @@ export default function LoanPrepaymentsTab({
                     {STRATEGY_LABEL[prepayment.strategy] ?? prepayment.strategy}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelected(prepayment)}
-                      aria-label={`Ver detalle del adelanto del ${formatDateNumeric(
-                        prepayment.date,
-                      )}`}
-                      className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
-                    >
-                      Ver detalle
-                    </button>
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(prepayment)}
+                        aria-label={`Ver detalle del adelanto del ${formatDateNumeric(
+                          prepayment.date,
+                        )}`}
+                        className="text-xs font-medium text-[var(--color-primary-strong)] hover:underline"
+                      >
+                        Ver detalle
+                      </button>
+                      {onEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setEditTarget(prepayment)}
+                          aria-label={`Editar adelanto del ${formatDateNumeric(prepayment.date)}`}
+                          title="Editar adelanto"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors hover:bg-[var(--color-primary)]/10 hover:text-[var(--color-primary-strong)]"
+                        >
+                          <SymbolicIcon name="pencil" size={13} />
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteAck(false);
+                            setDeleteTarget(prepayment);
+                          }}
+                          aria-label={`Eliminar adelanto del ${formatDateNumeric(prepayment.date)}`}
+                          title="Eliminar adelanto"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger-text)]"
+                        >
+                          <SymbolicIcon name="trash" size={13} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -139,6 +183,93 @@ export default function LoanPrepaymentsTab({
         size="md"
       >
         {selected && <PrepaymentDetail loan={loan} prepayment={selected} />}
+      </Dialog>
+
+      <LoanPrepaymentEditModal
+        isOpen={editTarget != null}
+        onClose={() => setEditTarget(null)}
+        loan={loan}
+        prepayment={editTarget}
+        onSubmit={(data) => {
+          if (!editTarget || !onEdit) return Promise.resolve();
+          return onEdit(editTarget.id, data);
+        }}
+        isPending={isEditPending}
+        error={editError}
+      />
+
+      <Dialog
+        isOpen={deleteTarget != null}
+        onClose={() => {
+          if (!isDeletePending) setDeleteTarget(null);
+        }}
+        title="Eliminar adelanto de capital"
+        description={
+          deleteTarget
+            ? `Adelanto del ${formatDateNumeric(deleteTarget.date)} por ${formatLoanAmount(
+                loan,
+                deleteTarget.amount,
+              )}`
+            : undefined
+        }
+        size="md"
+        closeLabel="Cerrar confirmación de eliminación de adelanto"
+        footer={
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              disabled={isDeletePending}
+              className="gnome-btn-secondary text-sm disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!deleteTarget || !onDelete) return;
+                void onDelete(deleteTarget.id)
+                  .then(() => setDeleteTarget(null))
+                  .catch(() => {
+                    /* The parent renders the request error. */
+                  });
+              }}
+              disabled={!deleteAck || isDeletePending}
+              className="gnome-btn-danger text-sm disabled:opacity-50"
+            >
+              {isDeletePending ? "Eliminando…" : "Eliminar adelanto"}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {deleteError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-3 py-2 text-xs text-[var(--color-danger-text)]"
+            >
+              {deleteError}
+            </p>
+          )}
+          <p className="text-sm font-medium text-[var(--color-danger-text)]">
+            El saldo y el cronograma del crédito se recalculan. Esta acción no se puede deshacer.
+          </p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Si hay cuotas pagas u otros adelantos posteriores, se vuelven a aplicar sobre el nuevo
+            cronograma. Si este adelanto había cerrado el crédito, vuelve a quedar activo.
+          </p>
+          <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border border-[var(--border-color)] px-3 py-2.5">
+            <input
+              type="checkbox"
+              checked={deleteAck}
+              onChange={(event) => setDeleteAck(event.target.checked)}
+              className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-[var(--border-color)]"
+            />
+            <span className="text-xs text-[var(--text-secondary)]">
+              Entiendo que se recalcula el saldo, el cronograma y los adelantos posteriores.
+            </span>
+          </label>
+        </div>
       </Dialog>
     </div>
   );

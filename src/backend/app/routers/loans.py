@@ -21,6 +21,7 @@ from app.schemas.loans import (
     LoanPrepaymentItem,
     LoanPrepaymentPreviewResponse,
     LoanPrepaymentResponse,
+    LoanPrepaymentUpdate,
     LoanProjectionResponse,
     LoanResponse,
     LoanScheduleResponse,
@@ -263,6 +264,55 @@ def create_prepayment(
         "prepayment": loans_service.prepayment_response(prepayment),
         "installments": installments,
     }
+
+
+@router.put(
+    "/{loan_id}/prepayments/{prepayment_id}",
+    response_model=LoanPrepaymentResponse,
+    summary="Edit a capital advance",
+    description=(
+        "Updates the date, amount or notes of an owner's capital advance and "
+        "replays the loan history so later payments and advances stay consistent."
+    ),
+)
+def update_prepayment(
+    loan_id: int,
+    prepayment_id: int,
+    payload: LoanPrepaymentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    loan, prepayment, installments = loans_service.update_prepayment(
+        db, current_user, loan_id, prepayment_id, payload
+    )
+    uva = loans_service.get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return {
+        "loan": loans_service.loan_to_response(
+            db,
+            loan,
+            uva=uva,
+            user_name=current_user.full_name or current_user.email,
+        ),
+        "prepayment": loans_service.prepayment_response(prepayment),
+        "installments": installments,
+    }
+
+
+@router.delete(
+    "/{loan_id}/prepayments/{prepayment_id}",
+    summary="Delete a capital advance",
+    description=(
+        "Permanently deletes an owner's capital advance and replays the loan "
+        "history so later payments and advances stay consistent."
+    ),
+)
+def delete_prepayment(
+    loan_id: int,
+    prepayment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return loans_service.delete_prepayment(db, current_user, loan_id, prepayment_id)
 
 
 @router.post(

@@ -69,6 +69,8 @@ def test_endpoints_require_authentication(db):
     assert client.get("/loans").status_code == 401
     assert client.get("/loans/1/projection").status_code == 401
     assert client.patch("/loans/1/installments/next", json={"amount": "1000"}).status_code == 401
+    assert client.put("/loans/1/prepayments/1", json={"amount": "1000"}).status_code == 401
+    assert client.delete("/loans/1/prepayments/1").status_code == 401
     assert client.get("/uva/rate").status_code == 401
 
 
@@ -242,6 +244,43 @@ def test_pay_prepayment_and_cancel_flow(db, test_user):
     assert all(status == "canceled" for status in statuses[1:])
 
 
+def test_edit_and_delete_prepayment_endpoint_replays_and_restores_loan(db, test_user):
+    client = _client(db, test_user)
+    loan_id = _loan_id(client.post("/loans", json=_payload()))
+    created = client.post(
+        f"/loans/{loan_id}/prepayments",
+        json={"amount": "100000", "unit": "ARS", "date": "2026-01-15"},
+    )
+    assert created.status_code == 201, created.text
+    prepayment_id = created.json()["prepayment"]["id"]
+
+    edited = client.put(
+        f"/loans/{loan_id}/prepayments/{prepayment_id}",
+        json={"amount": "250000", "date": "2026-01-20", "notes": "Corregido"},
+    )
+    assert edited.status_code == 200, edited.text
+    edited_body = edited.json()
+    assert edited_body["prepayment"]["amount"] == pytest.approx(250000.0)
+    assert edited_body["prepayment"]["notes"] == "Corregido"
+    assert edited_body["loan"]["current_balance"] == pytest.approx(1000000.0 - 250000.0)
+    assert edited_body["prepayment"]["fee"] == pytest.approx(250000.0 * 0.0363)
+
+    rejected = client.put(
+        f"/loans/{loan_id}/prepayments/{prepayment_id}",
+        json={"amount": "999999999"},
+    )
+    assert rejected.status_code == 422
+
+    deleted = client.delete(f"/loans/{loan_id}/prepayments/{prepayment_id}")
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json() == {"ok": True}
+    assert client.get(f"/loans/{loan_id}/prepayments").json() == []
+    loan = client.get(f"/loans/{loan_id}").json()
+    assert loan["current_balance"] == pytest.approx(1000000.0)
+    assert loan["status"] == "active"
+    assert loan["remaining_installments"] == 12
+
+
 def test_list_and_preview_prepayments_without_persisting_the_preview(db, test_user):
     client = _client(db, test_user)
     loan_id = _loan_id(client.post("/loans", json=_payload()))
@@ -350,6 +389,12 @@ def test_foreign_loan_is_hidden_and_mutations_return_404(db):
     other = _user(db, "other-loans@example.com", "Other")
     owner_client = _client(db, owner)
     loan_id = _loan_id(owner_client.post("/loans", json=_payload()))
+    prepayment = owner_client.post(
+        f"/loans/{loan_id}/prepayments",
+        json={"amount": "1000", "unit": "ARS", "date": "2026-01-15"},
+    )
+    assert prepayment.status_code == 201, prepayment.text
+    prepayment_id = prepayment.json()["prepayment"]["id"]
 
     other_client = _client(db, other)
     assert loan_id not in [row["id"] for row in other_client.get("/loans").json()]
@@ -363,6 +408,14 @@ def test_foreign_loan_is_hidden_and_mutations_return_404(db):
         == 404
     )
     assert other_client.get(f"/loans/{loan_id}/prepayments").status_code == 404
+    assert (
+        other_client.put(
+            f"/loans/{loan_id}/prepayments/{prepayment_id}",
+            json={"amount": "2000"},
+        ).status_code
+        == 404
+    )
+    assert other_client.delete(f"/loans/{loan_id}/prepayments/{prepayment_id}").status_code == 404
     assert (
         other_client.post(
             f"/loans/{loan_id}/prepayments/preview",
@@ -407,6 +460,12 @@ def test_accepted_group_member_can_read_but_not_write(db):
 
     owner_client = _client(db, owner)
     loan_id = _loan_id(owner_client.post("/loans", json=_payload()))
+    prepayment = owner_client.post(
+        f"/loans/{loan_id}/prepayments",
+        json={"amount": "1000", "unit": "ARS", "date": "2026-01-15"},
+    )
+    assert prepayment.status_code == 201, prepayment.text
+    prepayment_id = prepayment.json()["prepayment"]["id"]
 
     member_client = _client(db, member)
     listed = member_client.get("/loans").json()
@@ -415,7 +474,17 @@ def test_accepted_group_member_can_read_but_not_write(db):
     assert member_client.get(f"/loans/{loan_id}").status_code == 200
     assert member_client.get(f"/loans/{loan_id}/schedule").status_code == 200
     assert member_client.get(f"/loans/{loan_id}/projection").status_code == 200
-    assert member_client.get(f"/loans/{loan_id}/prepayments").status_code == 200
+    prepayments = member_client.get(f"/loans/{loan_id}/prepayments")
+    assert prepayments.status_code == 200
+    assert [row["id"] for row in prepayments.json()] == [prepayment_id]
+    assert (
+        member_client.put(
+            f"/loans/{loan_id}/prepayments/{prepayment_id}",
+            json={"amount": "2000"},
+        ).status_code
+        == 404
+    )
+    assert member_client.delete(f"/loans/{loan_id}/prepayments/{prepayment_id}").status_code == 404
     assert (
         member_client.patch(
             f"/loans/{loan_id}/installments/next", json={"amount": "1000"}

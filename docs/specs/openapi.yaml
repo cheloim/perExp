@@ -5171,6 +5171,79 @@ paths:
         '422':
           description: Missing or invalid fields
 
+  /loans/{loan_id}/prepayments/{prepayment_id}:
+    parameters:
+      - name: loan_id
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: prepayment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags: [loans]
+      summary: Edit a capital advance and replay the loan history
+      description: |
+        Updates the amount, date or notes of any owner's capital advance. The
+        loan schedule is rebuilt from the contractual snapshot, replaying the
+        remaining advances and paid installments in order; later advances keep
+        their recorded amounts and dates and have their strategy/impact
+        recalculated when needed. Rejects changes that leave later advances or
+        paid installments inconsistent with the new schedule.
+      operationId: updateLoanPrepayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanPrepaymentUpdate'
+      responses:
+        '200':
+          description: Prepayment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanPrepaymentResponse'
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan or prepayment not found or not owned by the user
+        '409':
+          description: The loan has manual changes that prevent rebuilding the history
+        '422':
+          description: Invalid fields or the new amount does not fit the balance at that point
+    delete:
+      tags: [loans]
+      summary: Delete a capital advance and replay the loan history
+      description: |
+        Permanently deletes any owner's capital advance and rebuilds the loan
+        schedule from the contractual snapshot, replaying remaining advances
+        and paid installments. If the deleted advance had closed the loan, the
+        loan becomes active again unless it was manually canceled.
+      operationId: deleteLoanPrepayment
+      responses:
+        '200':
+          description: Prepayment deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+        '401':
+          description: Authentication required
+        '404':
+          description: Loan or prepayment not found or not owned by the user
+        '409':
+          description: The loan has manual changes that prevent rebuilding the history
+        '422':
+          description: The remaining history is inconsistent after removing the advance
+
   /loans/{loan_id}/prepayments/preview:
     parameters:
       - name: loan_id
@@ -7280,6 +7353,29 @@ components:
         notes:
           type: string
           default: ''
+
+    LoanPrepaymentUpdate:
+      type: object
+      properties:
+        amount:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: Optional new amount in the selected unit; omitted keeps the current amount.
+        unit:
+          type: string
+          enum: [ARS, UVA]
+          nullable: true
+          description: Unit for a new amount; defaults to the loan unit.
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: Optional new effective date.
+        notes:
+          type: string
+          nullable: true
+          description: Optional new free-text note.
 
     LoanPrepaymentImpact:
       type: object

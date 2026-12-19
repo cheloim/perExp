@@ -141,6 +141,13 @@ class LoanPrepaymentCreate(BaseModel):
     notes: str = ""
 
 
+class LoanPrepaymentUpdate(BaseModel):
+    amount: Decimal | None = Field(default=None, gt=0)
+    unit: LoanUnit | None = None
+    date: dt.date | None = None
+    notes: str | None = None
+
+
 class LoanCancelRequest(BaseModel):
     date: dt.date | None = None
     notes: str | None = None
