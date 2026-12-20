@@ -1176,6 +1176,105 @@ def test_edit_prepayment_rejects_an_amount_above_balance_at_that_time(db):
     assert loan.current_balance == Decimal("900000.00")
 
 
+def test_prepayment_edit_rejects_manual_tna_change_on_paid_off_loan(db):
+    user = _user(db)
+    first_due = add_months(date.today(), 1)
+    loan = _create_loan(db, user, tna="0", term=12, first_due=first_due)
+    _, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("1000000"), date=date.today()),
+    )
+    assert loan.status == "paid_off"
+    new_tna = Decimal("20")
+    loan = loans.update_loan(db, user, loan.id, LoanUpdate(tna=new_tna, tea=expected_tea(new_tna)))
+
+    with pytest.raises(HTTPException) as delete_exc:
+        loans.delete_prepayment(db, user, loan.id, prepayment.id)
+    assert delete_exc.value.status_code == 409
+
+    with pytest.raises(HTTPException) as edit_exc:
+        loans.update_prepayment(
+            db,
+            user,
+            loan.id,
+            prepayment.id,
+            LoanPrepaymentUpdate(amount=Decimal("900000")),
+        )
+    assert edit_exc.value.status_code == 409
+
+
+def test_prepayment_edit_returns_422_when_history_becomes_inconsistent(db):
+    user = _user(db)
+    first_due = add_months(date.today(), 1)
+    loan = _create_loan(db, user, tna="0", term=12, first_due=first_due)
+    pay_date = date.today()
+    loans.pay_installment(db, user, loan.id, 1, LoanPayRequest(paid_at=pay_date))
+    remaining = loan.current_balance
+    _, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=remaining, date=pay_date),
+    )
+    assert loan.status == "paid_off"
+
+    with pytest.raises(HTTPException) as exc:
+        loans.update_prepayment(
+            db,
+            user,
+            loan.id,
+            prepayment.id,
+            LoanPrepaymentUpdate(
+                amount=Decimal("1000000"),
+                date=pay_date - timedelta(days=1),
+            ),
+        )
+    assert exc.value.status_code == 422
+
+
+def test_canceled_loan_stays_canceled_after_prepayment_edit(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="0", term=12, first_due=add_months(date.today(), 1))
+    _, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("50000"), date=date.today()),
+    )
+    loans.cancel_loan(db, user, loan.id, None)
+    loan, _, _ = loans.update_prepayment(
+        db,
+        user,
+        loan.id,
+        prepayment.id,
+        LoanPrepaymentUpdate(amount=Decimal("20000")),
+    )
+
+    assert loan.status == "canceled"
+    assert all(item.status == "canceled" for item in loan.installments if item.status != "paid")
+
+
+def test_same_day_prepayment_before_payment_replays_in_operation_order(db):
+    user = _user(db)
+    first_due = add_months(date.today(), 1)
+    loan = _create_loan(db, user, tna="0", term=12, first_due=first_due)
+    _, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("500000"), date=date.today()),
+    )
+    loans.pay_installment(db, user, loan.id, 1, LoanPayRequest(paid_at=date.today()))
+
+    loans.delete_prepayment(db, user, loan.id, prepayment.id)
+
+    control = _create_loan(db, user, tna="0", term=12, first_due=first_due)
+    loans.pay_installment(db, user, control.id, 1, LoanPayRequest(paid_at=date.today()))
+    assert _loan_state(loan) == _loan_state(control)
+
+
 def test_edit_and_delete_uva_prepayment_replays_schedule(db):
     user = _user(db)
     _seed_uva_rate(db, "2000.000000")

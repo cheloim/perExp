@@ -984,14 +984,15 @@ def _replay_initial_state(db: Session, loan: Loan) -> Loan:
     return state
 
 
-def _apply_replay_payment(state: Loan, paid: LoanInstallment) -> None:
+def _apply_replay_payment(state: Loan, paid: LoanInstallment, status_code: int = 409) -> None:
     target = next(
         (item for item in state.installments if int(item.number) == int(paid.number)),
         None,
     )
     if target is None or target.status != "pending":
         raise PrepaymentReplayError(
-            "No pudimos reconstruir el cronograma: una cuota paga no coincide con el historial."
+            "No pudimos reconstruir el cronograma: una cuota paga no coincide con el historial.",
+            status_code=status_code,
         )
     target.status = "paid"
     target.paid_at = paid.paid_at
@@ -1009,10 +1010,13 @@ def _apply_replay_payment(state: Loan, paid: LoanInstallment) -> None:
         state.status = "paid_off"
 
 
-def _apply_replay_prepayment(state: Loan, event: _ReplayPrepaymentEvent) -> _ReplayPrepaymentResult:
+def _apply_replay_prepayment(
+    state: Loan, event: _ReplayPrepaymentEvent, status_code: int = 409
+) -> _ReplayPrepaymentResult:
     if state.status != "active":
         raise PrepaymentReplayError(
-            "Un adelanto posterior quedó registrado cuando el crédito ya no estaba activo."
+            "Un adelanto posterior quedó registrado cuando el crédito ya no estaba activo.",
+            status_code=status_code,
         )
     pending = _pending(state)
     before = _capture_schedule(state)
@@ -1097,6 +1101,7 @@ def _replay_loan_history(
     events: list[_ReplayPrepaymentEvent],
     *,
     prepayments_first: bool = False,
+    error_status: int = 409,
 ) -> tuple[Loan, dict[int, _ReplayPrepaymentResult]]:
     state = _replay_initial_state(db, loan)
     timeline: list[tuple[date, int, int, str, object]] = []
@@ -1117,10 +1122,10 @@ def _replay_loan_history(
     for _event_date, _order, _tie, kind, payload in timeline:
         if kind == "payment":
             assert isinstance(payload, LoanInstallment)
-            _apply_replay_payment(state, payload)
+            _apply_replay_payment(state, payload, error_status)
         else:
             assert isinstance(payload, _ReplayPrepaymentEvent)
-            results[payload.prepayment_id] = _apply_replay_prepayment(state, payload)
+            results[payload.prepayment_id] = _apply_replay_prepayment(state, payload, error_status)
     return state, results
 
 
@@ -1128,23 +1133,41 @@ def _replay_matching_baseline(
     db: Session, loan: Loan, baseline_events: list[_ReplayPrepaymentEvent]
 ) -> bool:
     """Find the same-day tie order that reproduces the current loan state."""
-    last_error: PrepaymentReplayError | None = None
+    manual_changes = PrepaymentReplayError(
+        "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+    )
     for prepayments_first in (False, True):
         try:
             state, _ = _replay_loan_history(
-                db, loan, baseline_events, prepayments_first=prepayments_first
+                db,
+                loan,
+                baseline_events,
+                prepayments_first=prepayments_first,
+                error_status=409,
             )
             _assert_replay_matches_current(loan, state)
+            contract_term_total = loan_schedules.contract_term_total(loan, db)
+            for event in baseline_events:
+                if event.amount_ars is None:
+                    continue
+                exempt = is_fee_exempt(loan.start_date, contract_term_total, event.date)
+                expected_fee = (
+                    _money(0) if exempt else _money(event.amount_ars * _dec(loan.fee_rate))
+                )
+                if abs(event.fee - expected_fee) > Decimal("0.01"):
+                    raise manual_changes
             return prepayments_first
-        except PrepaymentReplayError as exc:
-            last_error = exc
-    raise last_error or PrepaymentReplayError(
-        "No pudimos reconstruir el historial de adelantos del crédito."
-    )
+        except PrepaymentReplayError:
+            continue
+    raise manual_changes
 
 
 def _assert_replay_matches_current(loan: Loan, state: Loan) -> None:
     tolerance = Decimal("0.01")
+    if abs(_dec(loan.tna) - _dec(state.tna)) > Decimal("0.0001"):
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
     if abs(_dec(loan.current_balance) - _dec(state.current_balance)) > tolerance:
         raise PrepaymentReplayError(
             "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
@@ -1366,7 +1389,13 @@ def update_prepayment(
         baseline_events = _build_replay_events(loan)
         prepayments_first = _replay_matching_baseline(db, loan, baseline_events)
         events = _build_replay_events(loan, target_id=prepayment_id, override=edited_values)
-        state, results = _replay_loan_history(db, loan, events, prepayments_first=prepayments_first)
+        state, results = _replay_loan_history(
+            db,
+            loan,
+            events,
+            prepayments_first=prepayments_first,
+            error_status=422,
+        )
         _persist_replayed_state(
             db,
             loan,
@@ -1405,7 +1434,13 @@ def delete_prepayment(
         baseline_events = _build_replay_events(loan)
         prepayments_first = _replay_matching_baseline(db, loan, baseline_events)
         events = _build_replay_events(loan, skip_id=prepayment_id)
-        state, results = _replay_loan_history(db, loan, events, prepayments_first=prepayments_first)
+        state, results = _replay_loan_history(
+            db,
+            loan,
+            events,
+            prepayments_first=prepayments_first,
+            error_status=422,
+        )
         _persist_replayed_state(
             db,
             loan,
