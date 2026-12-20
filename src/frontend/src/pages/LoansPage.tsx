@@ -5,13 +5,15 @@ import {
   createLoan,
   createPrepayment,
   deleteLoan,
+  deletePrepayment,
   getLoanSchedule,
   getLoans,
   loanErrorMessage,
   payInstallment,
   updateNextInstallment,
+  updatePrepayment,
 } from "../api/loans";
-import type { LoanCreate, LoanPrepaymentCreate } from "../types/loans";
+import type { LoanCreate, LoanPrepaymentCreate, LoanPrepaymentUpdate } from "../types/loans";
 import LoanDetail from "../components/loans/LoanDetail";
 import LoanFormModal from "../components/loans/LoanFormModal";
 import LoanListPanel from "../components/loans/LoanListPanel";
@@ -42,6 +44,8 @@ export default function LoansPage() {
   const [editNextError, setEditNextError] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [prepaymentEditError, setPrepaymentEditError] = useState<string | null>(null);
+  const [prepaymentDeleteError, setPrepaymentDeleteError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const loansQuery = useQuery({
@@ -69,6 +73,8 @@ export default function LoansPage() {
     setEditNextError(null);
     setCancelError(null);
     setDeleteError(null);
+    setPrepaymentEditError(null);
+    setPrepaymentDeleteError(null);
   }, [selectedLoanId]);
 
   useEffect(() => {
@@ -163,6 +169,37 @@ export default function LoansPage() {
       setSuccessMessage("El crédito quedó marcado como cancelado.");
     },
     onError: (error) => setCancelError(loanErrorMessage(error, "No pudimos cancelar el crédito.")),
+  });
+
+  const updatePrepaymentMutation = useMutation({
+    mutationFn: ({
+      loanId,
+      prepaymentId,
+      data,
+    }: {
+      loanId: number;
+      prepaymentId: number;
+      data: LoanPrepaymentUpdate;
+    }) => updatePrepayment(loanId, prepaymentId, data),
+    onMutate: () => setPrepaymentEditError(null),
+    onSuccess: () => {
+      invalidateLoans();
+      setSuccessMessage("Adelanto actualizado. Se recalcularon el saldo y el cronograma.");
+    },
+    onError: (error) =>
+      setPrepaymentEditError(loanErrorMessage(error, "No pudimos actualizar el adelanto.")),
+  });
+
+  const deletePrepaymentMutation = useMutation({
+    mutationFn: ({ loanId, prepaymentId }: { loanId: number; prepaymentId: number }) =>
+      deletePrepayment(loanId, prepaymentId),
+    onMutate: () => setPrepaymentDeleteError(null),
+    onSuccess: () => {
+      invalidateLoans();
+      setSuccessMessage("Adelanto eliminado. Se recalcularon el saldo y el cronograma.");
+    },
+    onError: (error) =>
+      setPrepaymentDeleteError(loanErrorMessage(error, "No pudimos eliminar el adelanto.")),
   });
 
   const deleteMutation = useMutation({
@@ -368,6 +405,23 @@ export default function LoansPage() {
                   onDelete={() => deleteMutation.mutateAsync(selectedLoan.id)}
                   isDeletePending={deleteMutation.isPending}
                   deleteError={deleteError}
+                  onUpdatePrepayment={(prepaymentId, data) =>
+                    updatePrepaymentMutation.mutateAsync({
+                      loanId: selectedLoan.id,
+                      prepaymentId,
+                      data,
+                    })
+                  }
+                  isUpdatePrepaymentPending={updatePrepaymentMutation.isPending}
+                  updatePrepaymentError={prepaymentEditError}
+                  onDeletePrepayment={(prepaymentId) =>
+                    deletePrepaymentMutation.mutateAsync({
+                      loanId: selectedLoan.id,
+                      prepaymentId,
+                    })
+                  }
+                  isDeletePrepaymentPending={deletePrepaymentMutation.isPending}
+                  deletePrepaymentError={prepaymentDeleteError}
                 />
               </div>
             ) : (

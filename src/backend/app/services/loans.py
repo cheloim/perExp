@@ -30,6 +30,7 @@ from app.schemas.loans import (
     LoanCreate,
     LoanPayRequest,
     LoanPrepaymentCreate,
+    LoanPrepaymentUpdate,
     LoanUpdate,
     validate_tna_tea,
 )
@@ -863,11 +864,11 @@ def _choose_prepayment_strategy(
     return "reduce_installment"
 
 
-def _store_prepayment_impact(
+def _store_prepayment_impact_values(
     prepayment: LoanPrepayment,
     before: dict[str, Decimal | int],
     after: dict[str, Decimal | int],
-    uva: UvaRate | None,
+    uva_value: Decimal | None,
 ) -> None:
     prepayment.balance_before = _money(before["balance"])
     prepayment.balance_after = _money(after["balance"])
@@ -883,7 +884,18 @@ def _store_prepayment_impact(
     prepayment.total_interest_saved = max(
         Decimal(0), _money(before["total_interest"] - after["total_interest"])
     )
-    prepayment.uva_value = uva.value if uva is not None else None
+    prepayment.uva_value = uva_value
+
+
+def _store_prepayment_impact(
+    prepayment: LoanPrepayment,
+    before: dict[str, Decimal | int],
+    after: dict[str, Decimal | int],
+    uva: UvaRate | None,
+) -> None:
+    _store_prepayment_impact_values(
+        prepayment, before, after, uva.value if uva is not None else None
+    )
 
 
 def _prepayment_impact(item: LoanPrepayment) -> dict | None:
@@ -902,6 +914,544 @@ def _prepayment_impact(item: LoanPrepayment) -> dict | None:
         "total_interest_saved": float(item.total_interest_saved or 0),
         "uva_value": _float(item.uva_value),
     }
+
+
+class PrepaymentReplayError(Exception):
+    """Raised when a prepayment edit/delete cannot rebuild a consistent schedule."""
+
+    def __init__(self, detail: str, status_code: int = 409) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.status_code = status_code
+
+
+@dataclass
+class _ReplayPrepaymentEvent:
+    prepayment_id: int
+    date: date
+    amount: Decimal
+    amount_ars: Decimal | None
+    fee: Decimal
+    uva_value: Decimal | None
+    notes: str
+
+
+@dataclass
+class _ReplayPrepaymentResult:
+    strategy: str
+    before: dict[str, Decimal | int]
+    after: dict[str, Decimal | int]
+    uva_value: Decimal | None
+
+
+def _replay_initial_state(db: Session, loan: Loan) -> Loan:
+    """Build the detached initial loan state from its contractual snapshot."""
+    snapshot = loan_schedules.get_snapshot(loan, db)
+    if snapshot is None:
+        snapshot = loan_schedules.ensure_snapshot(db, loan)
+    payload = snapshot.payload
+    state = Loan(
+        id=loan.id,
+        user_id=loan.user_id,
+        type=loan.type,
+        entity=loan.entity,
+        unit=loan.unit,
+        principal=loan.principal,
+        current_balance=_dec(payload["balance"]),
+        tna=_dec(payload.get("tna", loan.tna)),
+        tea=loan.tea,
+        term_total=int(payload["term_total"]),
+        paid_installments=int(payload["paid_installments"]),
+        start_date=loan.start_date,
+        next_due_date=loan_schedules.payload_next_due(payload),
+        status="active",
+        fee_rate=loan.fee_rate,
+        notes="",
+    )
+    state.installments = [
+        LoanInstallment(
+            loan_id=loan.id,
+            number=int(row["number"]),
+            due_date=row["due_date"],
+            amount=_money(_dec(row["amount"])),
+            capital=_money(_dec(row["capital"])),
+            interest=_money(_dec(row["interest"])),
+            balance=_money(_dec(row["balance"])),
+            status="pending",
+        )
+        for row in loan_schedules.payload_rows(payload)
+    ]
+    return state
+
+
+def _apply_replay_payment(state: Loan, paid: LoanInstallment, status_code: int = 409) -> None:
+    target = next(
+        (item for item in state.installments if int(item.number) == int(paid.number)),
+        None,
+    )
+    if target is None or target.status != "pending":
+        raise PrepaymentReplayError(
+            "No pudimos reconstruir el cronograma: una cuota paga no coincide con el historial.",
+            status_code=status_code,
+        )
+    target.status = "paid"
+    target.paid_at = paid.paid_at
+    target.paid_amount = paid.paid_amount
+    target.paid_amount_ars = paid.paid_amount_ars
+    state.current_balance = max(
+        _money(_dec(state.current_balance) - _dec(target.capital)),
+        _money(0),
+    )
+    state.paid_installments = int(state.paid_installments or 0) + 1
+    pending = _pending(state)
+    if pending:
+        state.next_due_date = min(item.due_date for item in pending)
+    else:
+        state.status = "paid_off"
+
+
+def _apply_replay_prepayment(
+    state: Loan, event: _ReplayPrepaymentEvent, status_code: int = 409
+) -> _ReplayPrepaymentResult:
+    if state.status != "active":
+        raise PrepaymentReplayError(
+            "Un adelanto posterior quedó registrado cuando el crédito ya no estaba activo.",
+            status_code=status_code,
+        )
+    pending = _pending(state)
+    before = _capture_schedule(state)
+    old_balance = _dec(state.current_balance)
+    amount = _money(event.amount)
+    if amount <= 0:
+        raise PrepaymentReplayError("El monto del adelanto debe ser mayor a cero.", status_code=422)
+    if amount > old_balance + TWO_PLACES:
+        raise PrepaymentReplayError(
+            "El monto del adelanto supera el saldo pendiente en ese momento del historial.",
+            status_code=422,
+        )
+    if amount > old_balance:
+        amount = _money(old_balance)
+    new_balance = _money(old_balance - amount)
+    strategy = _choose_prepayment_strategy(state, pending, old_balance, new_balance, event.date)
+    state.current_balance = new_balance
+
+    if new_balance == 0:
+        for item in _pending(state):
+            item.status = "canceled"
+        state.status = "paid_off"
+    elif strategy == "reduce_term":
+        result = _reduce_term_rows(pending, state.tna, old_balance, new_balance, event.date)
+        eliminated = {id(item) for item in result.eliminated}
+        state.installments = [item for item in state.installments if id(item) not in eliminated]
+        if result.active:
+            state.term_total = result.active[-1].number
+            state.next_due_date = result.active[0].due_date
+    else:
+        _recalculate_after_prepayment(pending, state.tna, old_balance, new_balance, event.date)
+
+    after = _capture_schedule(state)
+    return _ReplayPrepaymentResult(
+        strategy=strategy,
+        before=before,
+        after=after,
+        uva_value=event.uva_value,
+    )
+
+
+def _build_replay_events(
+    loan: Loan,
+    *,
+    target_id: int | None = None,
+    override: dict[str, object] | None = None,
+    skip_id: int | None = None,
+) -> list[_ReplayPrepaymentEvent]:
+    events: list[_ReplayPrepaymentEvent] = []
+    for item in loan.prepayments:
+        if item.id is None or (skip_id is not None and int(item.id) == int(skip_id)):
+            continue
+        values: dict[str, object] = {
+            "date": item.date,
+            "amount": _dec(item.amount),
+            "amount_ars": _dec(item.amount_ars) if item.amount_ars is not None else None,
+            "fee": _dec(item.fee),
+            "uva_value": _dec(item.uva_value) if item.uva_value is not None else None,
+            "notes": item.notes or "",
+        }
+        if target_id is not None and int(item.id) == int(target_id) and override is not None:
+            values.update(override)
+        events.append(
+            _ReplayPrepaymentEvent(
+                prepayment_id=int(item.id),
+                date=values["date"],  # type: ignore[arg-type]
+                amount=_dec(values["amount"]),  # type: ignore[arg-type]
+                amount_ars=(
+                    _dec(values["amount_ars"]) if values["amount_ars"] is not None else None
+                ),
+                fee=_dec(values["fee"]),  # type: ignore[arg-type]
+                uva_value=(_dec(values["uva_value"]) if values["uva_value"] is not None else None),
+                notes=str(values["notes"] or ""),
+            )
+        )
+    return events
+
+
+def _replay_loan_history(
+    db: Session,
+    loan: Loan,
+    events: list[_ReplayPrepaymentEvent],
+    *,
+    prepayments_first: bool = False,
+    error_status: int = 409,
+) -> tuple[Loan, dict[int, _ReplayPrepaymentResult]]:
+    state = _replay_initial_state(db, loan)
+    timeline: list[tuple[date, int, int, str, object]] = []
+    payment_order = 1 if prepayments_first else 0
+    prepayment_order = 0 if prepayments_first else 1
+    for item in loan.installments:
+        if item.status != "paid":
+            continue
+        event_date = item.paid_at.date() if item.paid_at is not None else item.due_date
+        timeline.append((event_date, payment_order, int(item.number), "payment", item))
+    for event in events:
+        timeline.append(
+            (event.date, prepayment_order, int(event.prepayment_id), "prepayment", event)
+        )
+    timeline.sort(key=lambda row: (row[0], row[1], row[2]))
+
+    results: dict[int, _ReplayPrepaymentResult] = {}
+    for _event_date, _order, _tie, kind, payload in timeline:
+        if kind == "payment":
+            assert isinstance(payload, LoanInstallment)
+            _apply_replay_payment(state, payload, error_status)
+        else:
+            assert isinstance(payload, _ReplayPrepaymentEvent)
+            results[payload.prepayment_id] = _apply_replay_prepayment(state, payload, error_status)
+    return state, results
+
+
+def _replay_matching_baseline(
+    db: Session, loan: Loan, baseline_events: list[_ReplayPrepaymentEvent]
+) -> bool:
+    """Find the same-day tie order that reproduces the current loan state."""
+    manual_changes = PrepaymentReplayError(
+        "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+    )
+    for prepayments_first in (False, True):
+        try:
+            state, _ = _replay_loan_history(
+                db,
+                loan,
+                baseline_events,
+                prepayments_first=prepayments_first,
+                error_status=409,
+            )
+            _assert_replay_matches_current(loan, state)
+            contract_term_total = loan_schedules.contract_term_total(loan, db)
+            for event in baseline_events:
+                if event.amount_ars is None:
+                    continue
+                exempt = is_fee_exempt(loan.start_date, contract_term_total, event.date)
+                expected_fee = (
+                    _money(0) if exempt else _money(event.amount_ars * _dec(loan.fee_rate))
+                )
+                if abs(event.fee - expected_fee) > Decimal("0.01"):
+                    raise manual_changes
+            return prepayments_first
+        except PrepaymentReplayError:
+            continue
+    raise manual_changes
+
+
+def _assert_replay_matches_current(loan: Loan, state: Loan) -> None:
+    tolerance = Decimal("0.01")
+    if abs(_dec(loan.tna) - _dec(state.tna)) > Decimal("0.0001"):
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
+    if abs(_dec(loan.current_balance) - _dec(state.current_balance)) > tolerance:
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
+    if int(loan.term_total) != int(state.term_total):
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
+    if int(loan.paid_installments) != int(state.paid_installments):
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
+    if loan.next_due_date != state.next_due_date:
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
+    if loan.status != "canceled" and loan.status != state.status:
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
+
+    db_rows = sorted(loan.installments, key=lambda item: int(item.number))
+    replay_rows = sorted(state.installments, key=lambda item: int(item.number))
+    if [int(row.number) for row in db_rows] != [int(row.number) for row in replay_rows]:
+        raise PrepaymentReplayError(
+            "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+        )
+    for db_row, replay_row in zip(db_rows, replay_rows, strict=True):
+        if db_row.due_date != replay_row.due_date:
+            raise PrepaymentReplayError(
+                "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+            )
+        for db_value, replay_value in (
+            (db_row.amount, replay_row.amount),
+            (db_row.capital, replay_row.capital),
+            (db_row.interest, replay_row.interest),
+            (db_row.balance, replay_row.balance),
+        ):
+            if abs(_dec(db_value) - _dec(replay_value)) > tolerance:
+                raise PrepaymentReplayError(
+                    "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+                )
+        if db_row.status == "paid":
+            if replay_row.status != "paid":
+                raise PrepaymentReplayError(
+                    "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+                )
+        elif loan.status == "canceled":
+            if replay_row.status == "paid":
+                raise PrepaymentReplayError(
+                    "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+                )
+        elif db_row.status != replay_row.status:
+            raise PrepaymentReplayError(
+                "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
+            )
+
+
+def _persist_replayed_state(
+    db: Session,
+    loan: Loan,
+    state: Loan,
+    original_status: str,
+    results: dict[int, _ReplayPrepaymentResult],
+    *,
+    edited_prepayment: LoanPrepayment | None = None,
+    edited_values: dict[str, object] | None = None,
+    delete_prepayment: LoanPrepayment | None = None,
+) -> None:
+    preserved_cancel = original_status == "canceled"
+    if preserved_cancel:
+        for item in state.installments:
+            if item.status == "pending":
+                item.status = "canceled"
+        state.status = "canceled"
+
+    existing_paid = {int(item.number): item for item in loan.installments if item.status == "paid"}
+    replay_paid = {int(item.number): item for item in state.installments if item.status == "paid"}
+    if set(existing_paid) != set(replay_paid):
+        raise PrepaymentReplayError(
+            "El cambio deja cuotas pagas fuera del cronograma del crédito.", status_code=422
+        )
+    if replay_paid and int(state.term_total) < max(replay_paid):
+        raise PrepaymentReplayError(
+            "El cambio deja cuotas pagas fuera del cronograma del crédito.", status_code=422
+        )
+
+    for item in list(loan.installments):
+        if item.status != "paid":
+            loan.installments.remove(item)
+    db.flush()
+
+    for number, paid_row in existing_paid.items():
+        replay_row = replay_paid[number]
+        paid_row.due_date = replay_row.due_date
+        paid_row.amount = _money(_dec(replay_row.amount))
+        paid_row.capital = _money(_dec(replay_row.capital))
+        paid_row.interest = _money(_dec(replay_row.interest))
+        paid_row.balance = _money(_dec(replay_row.balance))
+
+    for row in sorted(state.installments, key=lambda item: int(item.number)):
+        if row.status == "paid":
+            continue
+        loan.installments.append(
+            LoanInstallment(
+                loan_id=loan.id,
+                number=int(row.number),
+                due_date=row.due_date,
+                amount=_money(_dec(row.amount)),
+                capital=_money(_dec(row.capital)),
+                interest=_money(_dec(row.interest)),
+                balance=_money(_dec(row.balance)),
+                status=row.status,
+            )
+        )
+
+    loan.current_balance = _money(_dec(state.current_balance))
+    loan.term_total = int(state.term_total)
+    loan.paid_installments = int(state.paid_installments)
+    loan.next_due_date = state.next_due_date
+    loan.status = "canceled" if preserved_cancel else state.status
+
+    if edited_prepayment is not None and edited_values is not None:
+        edited_prepayment.date = edited_values["date"]  # type: ignore[assignment]
+        edited_prepayment.amount = _money(_dec(edited_values["amount"]))  # type: ignore[arg-type]
+        edited_prepayment.amount_ars = (
+            _money(_dec(edited_values["amount_ars"]))
+            if edited_values.get("amount_ars") is not None
+            else None
+        )
+        edited_prepayment.fee = _money(_dec(edited_values["fee"]))  # type: ignore[arg-type]
+        edited_prepayment.notes = str(edited_values.get("notes") or "")
+        edited_prepayment.uva_value = (
+            _dec(edited_values["uva_value"]) if edited_values.get("uva_value") is not None else None
+        )
+
+    prepayments_by_id = {int(item.id): item for item in loan.prepayments if item.id is not None}
+    for prepayment_id, replay_result in results.items():
+        prepayment = prepayments_by_id.get(prepayment_id)
+        if prepayment is None:
+            continue
+        prepayment.strategy = replay_result.strategy
+        _store_prepayment_impact_values(
+            prepayment,
+            replay_result.before,
+            replay_result.after,
+            replay_result.uva_value,
+        )
+
+    if delete_prepayment is not None:
+        loan.prepayments.remove(delete_prepayment)
+
+    db.commit()
+    db.refresh(loan)
+
+
+def _edited_prepayment_values(
+    db: Session,
+    loan: Loan,
+    prepayment: LoanPrepayment,
+    data: LoanPrepaymentUpdate,
+) -> dict[str, object]:
+    new_date = data.date if data.date is not None else prepayment.date
+    notes = data.notes if data.notes is not None else (prepayment.notes or "")
+    amount = _dec(prepayment.amount)
+    amount_ars = _dec(prepayment.amount_ars) if prepayment.amount_ars is not None else None
+    uva_value = _dec(prepayment.uva_value) if prepayment.uva_value is not None else None
+    amount_changed = data.amount is not None
+    date_changed = data.date is not None and data.date != prepayment.date
+    if amount_changed:
+        unit = data.unit or ("ARS" if loan.unit == "ARS" else "UVA")
+        if loan.unit == "ARS" and unit == "UVA":
+            raise HTTPException(
+                status_code=422,
+                detail="Un crédito en ARS sólo acepta adelantos de capital en ARS",
+            )
+        if loan.unit == "UVA":
+            if uva_value is None:
+                uva_value = get_uva_rate(db).value
+            if unit == "UVA":
+                amount = _money(_dec(data.amount))
+                amount_ars = _money(amount * uva_value)
+            else:
+                amount_ars = _money(_dec(data.amount))
+                amount = _money(amount_ars / uva_value)
+        else:
+            amount = _money(_dec(data.amount))
+            amount_ars = amount
+
+    fee = _dec(prepayment.fee)
+    if amount_changed or date_changed:
+        contract_term_total = loan_schedules.contract_term_total(loan, db)
+        exempt = is_fee_exempt(loan.start_date, contract_term_total, new_date)
+        fee = _money(0) if exempt else _money((amount_ars or Decimal(0)) * _dec(loan.fee_rate))
+
+    return {
+        "date": new_date,
+        "amount": amount,
+        "amount_ars": amount_ars,
+        "fee": fee,
+        "uva_value": uva_value,
+        "notes": notes,
+    }
+
+
+def update_prepayment(
+    db: Session,
+    user: User,
+    loan_id: int,
+    prepayment_id: int,
+    data: LoanPrepaymentUpdate,
+) -> tuple[Loan, LoanPrepayment, list[dict]]:
+    loan = _owned_loan(db, user, loan_id)
+    prepayment = next((item for item in loan.prepayments if item.id == prepayment_id), None)
+    if prepayment is None:
+        raise HTTPException(status_code=404, detail="Adelanto no encontrado")
+    edited_values = _edited_prepayment_values(db, loan, prepayment, data)
+    try:
+        baseline_events = _build_replay_events(loan)
+        prepayments_first = _replay_matching_baseline(db, loan, baseline_events)
+        events = _build_replay_events(loan, target_id=prepayment_id, override=edited_values)
+        state, results = _replay_loan_history(
+            db,
+            loan,
+            events,
+            prepayments_first=prepayments_first,
+            error_status=422,
+        )
+        _persist_replayed_state(
+            db,
+            loan,
+            state,
+            loan.status,
+            results,
+            edited_prepayment=prepayment,
+            edited_values=edited_values,
+        )
+    except PrepaymentReplayError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    db.refresh(prepayment)
+    uva = get_cached_uva_rate(db) if loan.unit == "UVA" else None
+    return (
+        loan,
+        prepayment,
+        [
+            _installment_response(item, loan.unit, uva)
+            for item in sorted(loan.installments, key=lambda row: row.number)
+        ],
+    )
+
+
+def delete_prepayment(
+    db: Session,
+    user: User,
+    loan_id: int,
+    prepayment_id: int,
+) -> dict:
+    loan = _owned_loan(db, user, loan_id)
+    prepayment = next((item for item in loan.prepayments if item.id == prepayment_id), None)
+    if prepayment is None:
+        raise HTTPException(status_code=404, detail="Adelanto no encontrado")
+    try:
+        baseline_events = _build_replay_events(loan)
+        prepayments_first = _replay_matching_baseline(db, loan, baseline_events)
+        events = _build_replay_events(loan, skip_id=prepayment_id)
+        state, results = _replay_loan_history(
+            db,
+            loan,
+            events,
+            prepayments_first=prepayments_first,
+            error_status=422,
+        )
+        _persist_replayed_state(
+            db,
+            loan,
+            state,
+            loan.status,
+            results,
+            delete_prepayment=prepayment,
+        )
+    except PrepaymentReplayError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return {"ok": True}
 
 
 def list_prepayments(db: Session, user: User, loan_id: int) -> list[dict]:

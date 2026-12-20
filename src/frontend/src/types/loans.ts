@@ -105,6 +105,13 @@ export interface LoanPrepaymentCreate {
   notes?: string;
 }
 
+export interface LoanPrepaymentUpdate {
+  amount?: number;
+  unit?: LoanUnit;
+  date?: string;
+  notes?: string;
+}
+
 export interface LoanPrepaymentImpact {
   balance_before: number;
   balance_after: number;

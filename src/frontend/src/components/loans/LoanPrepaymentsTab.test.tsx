@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { LoanPrepayment } from "../../types/loans";
 import LoanPrepaymentsTab from "./LoanPrepaymentsTab";
 import { makeLoan } from "./loanFixtures";
@@ -108,5 +108,64 @@ describe("LoanPrepaymentsTab", () => {
     const dialog = screen.getByRole("dialog", { name: "Adelanto del 05/01/2026" });
     expect(within(dialog).getByText("Equivalente en ARS")).toBeInTheDocument();
     expect(within(dialog).getAllByText("$ 7.000.000,00").length).toBeGreaterThan(0);
+  });
+
+  it("edits any advance amount and date", async () => {
+    const onEdit = vi.fn().mockResolvedValue({});
+    render(
+      <LoanPrepaymentsTab
+        loan={makeLoan()}
+        prepayments={[makePrepayment()]}
+        isLoading={false}
+        isError={false}
+        onRetry={vi.fn()}
+        onRegister={vi.fn()}
+        onEdit={onEdit}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Editar adelanto del 05/01/2026" }));
+    const dialog = screen.getByRole("dialog", { name: "Editar adelanto de capital" });
+    expect(within(dialog).getByLabelText("Monto a adelantar")).toHaveValue(500000);
+    fireEvent.change(within(dialog).getByLabelText("Monto a adelantar"), {
+      target: { value: "250000" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() =>
+      expect(onEdit).toHaveBeenCalledWith(1, {
+        amount: 250_000,
+        unit: "ARS",
+        date: "2026-01-05",
+        notes: "",
+      }),
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it("deletes any advance after the extra acknowledgement", async () => {
+    const onDelete = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <LoanPrepaymentsTab
+        loan={makeLoan()}
+        prepayments={[makePrepayment()]}
+        isLoading={false}
+        isError={false}
+        onRetry={vi.fn()}
+        onRegister={vi.fn()}
+        onDelete={onDelete}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar adelanto del 05/01/2026" }));
+    const dialog = screen.getByRole("dialog", { name: "Eliminar adelanto de capital" });
+    const confirm = within(dialog).getByRole("button", { name: "Eliminar adelanto" });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    expect(confirm).not.toBeDisabled();
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 });

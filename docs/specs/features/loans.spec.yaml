@@ -1,11 +1,11 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.5.0"
+version: "1.6.0"
 status: implemented
 owner: full-stack
 created: 2026-12-07
-updated: 2026-12-18
+updated: 2026-12-19
 github_issue: 700
 
 # === WHAT ===
@@ -93,6 +93,9 @@ requirements:
       priority: must
     - id: FR-16
       requirement: Allow the owner to permanently delete any of their loans (including loans with paid installments, prepayments or closed status) after an extra confirmation; the delete cascades to installments, capital advances and schedule snapshots.
+      priority: must
+    - id: FR-17
+      requirement: Allow the owner to edit or delete any capital advance (including advances with later payments or advances) by rebuilding the loan schedule from its contractual snapshot, replaying the remaining advances and paid installments, and recalculating later advances' strategy and impact.
       priority: must
 
   non_functional:
@@ -198,13 +201,15 @@ pre_evaluation:
     - "GET /loans/{loan_id}/prepayments - list capital advances visible to the family group."
     - "POST /loans/{loan_id}/prepayments - partial prepayment; the backend auto-selects reduce_term or reduce_installment."
     - "POST /loans/{loan_id}/prepayments/preview - calculate a capital-advance scenario without persisting it, with the same automatic strategy."
+    - "PUT /loans/{loan_id}/prepayments/{prepayment_id} - edit any capital advance and replay the loan history."
+    - "DELETE /loans/{loan_id}/prepayments/{prepayment_id} - delete any capital advance and replay the loan history."
     - "POST /loans/{loan_id}/cancel - cancel loan and pending installments."
     - "DELETE /loans/{loan_id} - owner-only permanent delete with cascade to installments, prepayments and snapshots."
     - "GET /uva/rate - latest cached BCRA UVA value."
   ui_changes:
     - "New LoansPage at /loans with KPI strip, loan sidebar and master-detail."
     - "LoanFormModal with type/unit cards, searchable entity combobox and started-loan mode."
-    - "LoanScheduleTab (edit next coupon), LoanProjectionTab (contractual and real fixed, optional plan third line), LoanPrepaymentsTab (history + minimal modal) and LoanDataTab. The separate prepayment tab is removed."
+    - "LoanScheduleTab (edit next coupon), LoanProjectionTab (contractual and real fixed, optional plan third line), LoanPrepaymentsTab (history + minimal modal + per-row edit/delete with extra delete confirmation), LoanPrepaymentEditModal and LoanDataTab. The separate prepayment tab is removed."
     - "Dashboard loans KPI card."
   migration_needed: true
   rebuild_required:
@@ -821,6 +826,64 @@ endpoints:
       - status: 422
         condition: Missing or invalid fields.
 
+  - method: PUT
+    path: /loans/{loan_id}/prepayments/{prepayment_id}
+    summary: Edit any capital advance; rebuilds the loan schedule by replaying remaining events.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+      - name: prepayment_id
+        type: integer
+        required: true
+    request: LoanPrepaymentUpdate
+    response: LoanPrepaymentResponse
+    validation:
+      - "Only the owner can edit; foreign users and accepted group members receive 404."
+      - "Any advance can be edited even when later payments or advances exist; the schedule is rebuilt from the contractual snapshot and later paid installments and advances are replayed in order."
+      - "Later advances keep their amount/date/fee and have strategy and before/after impact recalculated."
+      - "Rejects edits where the new amount exceeds the balance at that point (422) or where the loan has manual schedule changes that cannot be replayed (409)."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan or advance not found or not owned by the user.
+      - status: 409
+        condition: The loan has manual changes that prevent automatic replay.
+      - status: 422
+        condition: Invalid fields or inconsistent history after the edit.
+
+  - method: DELETE
+    path: /loans/{loan_id}/prepayments/{prepayment_id}
+    summary: Delete any capital advance; rebuilds the loan schedule by replaying remaining events.
+    auth: required
+    path_params:
+      - name: loan_id
+        type: integer
+        required: true
+      - name: prepayment_id
+        type: integer
+        required: true
+    response:
+      type: object
+      properties:
+        ok:
+          type: boolean
+    validation:
+      - "Only the owner can delete; foreign users and accepted group members receive 404."
+      - "Any advance can be deleted; removed rows from reduce_term advances are restored from the contractual snapshot and remaining payments/advances are replayed."
+      - "If the deleted advance had closed the loan (paid_off), the loan becomes active again unless it was manually canceled."
+    errors:
+      - status: 401
+        condition: Missing or invalid token.
+      - status: 404
+        condition: Loan or advance not found or not owned by the user.
+      - status: 409
+        condition: The loan has manual changes that prevent automatic replay.
+      - status: 422
+        condition: Remaining history is inconsistent after removing the advance.
+
   - method: POST
     path: /loans/{loan_id}/cancel
     summary: Cancel a loan and all pending installments.
@@ -1002,7 +1065,9 @@ frontend:
     - name: LoanPrepaymentModal
       description: "Minimal capital-advance modal opened from the unified Adelantos de capital tab or the header shortcut. It asks only amount, date and, for UVA, the unit; keeps the fee/exemption tooltip, shows the next affected coupon interest, total to disburse and the auto-selected strategy (reduce_term when it annuls a coupon, otherwise reduce_installment)."
     - name: LoanPrepaymentsTab
-      description: "Unified history of capital advances with the Nuevo adelanto action, effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy and a detail dialog."
+      description: "Unified history of capital advances with the Nuevo adelanto action, effective date, amount in the loan unit, ARS equivalent for UVA, fee, strategy, detail dialog, and per-row Editar/Eliminar actions. Delete uses an extra acknowledgement checkbox and explains that the balance, schedule and later advances are recalculated."
+    - name: LoanPrepaymentEditModal
+      description: "Edit dialog for any capital advance with amount/unit (ARS or UVA when applicable), date and optional notes; explains that saving replays later payments and advances."
     - name: LoanDataTab
       description: "Read-only loan data plus owner edit, cancel and permanent delete actions; delete requires an extra acknowledgement checkbox in a destructive dialog."
     - name: LoansKpiCard
@@ -1023,7 +1088,11 @@ frontend:
     - action: "User opens the schedule of a UVA loan."
       result: "Amounts are shown in UVAs; the UVA reference is visible; ARS estimates appear only for the next 5 pending installments and a missing UVA shows an explicit empty state."
     - action: "User opens the Adelantos de capital tab."
-      result: "The tab lists the registered capital advances or shows an empty state with a register action. Nuevo adelanto opens a minimal modal; selecting an existing advance opens its date, amount, ARS equivalent, fee, total and notes."
+      result: "The tab lists the registered capital advances or shows an empty state with a register action. Nuevo adelanto opens a minimal modal; selecting an existing advance opens its date, amount, ARS equivalent, fee, total and notes. Each row also exposes Editar and Eliminar actions for any advance."
+    - action: "User edits an advance from the history."
+      result: "The edit modal opens prefilled with amount, unit, date and notes; saving calls PUT, recalculates the schedule and later advances, and refreshes loans, schedule, prepayments, projection, dashboard and budget queries."
+    - action: "User deletes an advance from the history."
+      result: "A destructive dialog explains the recalculation and requires checking the acknowledgement checkbox before enabling Eliminar adelanto; confirming calls DELETE and refreshes all loan and budget queries."
     - action: "User opens the Proyección tab."
       result: "The chart shows contractual and real as the two fixed lines from the loan load date. With no advances, both lines overlap. The monthly plan is collapsed by default."
     - action: "User expands the monthly plan and sets the extra equal to the coupon."
@@ -1402,6 +1471,20 @@ tests:
     when: "DELETE /loans/{loan_id}."
     then: "Returns 200 {ok: true}; loan, installments, prepayments and snapshots are gone; further reads/deletes return 404. Foreign users and accepted group members get 404 and the loan remains."
     priority: high
+  - id: T-47
+    scenario: Owner edits or deletes any prepayment with later history.
+    type: integration
+    given: A loan with a payment and two advances where the first is edited or deleted.
+    when: "PUT or DELETE /loans/{loan_id}/prepayments/{prepayment_id}."
+    then: "The schedule is rebuilt from the contractual snapshot, later payments and advances are replayed, later advance strategy/impact is recalculated, and the final state matches a freshly created loan with the remaining events. Foreign users and accepted group members receive 404."
+    priority: high
+  - id: T-48
+    scenario: Deleting a full prepayment reactivates the loan.
+    type: integration
+    given: A loan closed by a full prepayment (paid_off, balance 0, pending canceled).
+    when: "DELETE /loans/{loan_id}/prepayments/{prepayment_id}."
+    then: "Balance, term, pending schedule and active status are restored to the pre-advance state."
+    priority: high
   - id: T-46
     scenario: Delete action asks for extra confirmation in the UI.
     type: unit
@@ -1460,3 +1543,6 @@ changelog:
   - date: 2026-12-18
     version: "1.5.0"
     change: "Add owner-only DELETE /loans/{loan_id} with cascade to installments, capital advances and schedule snapshots; allow deleting any loan (including paid/canceled or with history) with an extra destructive confirmation in the UI."
+  - date: 2026-12-19
+    version: "1.6.0"
+    change: "Allow the owner to edit or delete any capital advance (including those before later payments or advances) by replaying the loan history from the contractual snapshot, recalculating later advances and restoring paid_off loans when the closing advance is removed; add the edit modal and destructive confirmation UI."
