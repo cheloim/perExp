@@ -65,16 +65,15 @@ los pisos suben con tests nuevos y no bajan. No borres tests para destrabar un P
 
 ## 5. Contrato OpenAPI
 
-`docs/specs/openapi.yaml` es el contrato **curado** (a mano, entrada de orval).
+`docs/specs/openapi.yaml` es el contrato **curado** (a mano). La capa de API del
+frontend es manual (`src/frontend/src/api/client.ts`), escrita contra ese contrato.
 `python src/backend/scripts/export_openapi.py` exporta el **crudo** que FastAPI infiere
 del código a `docs/specs/openapi.generated.yaml` (gitignored) para comparar. El gate
 `src/backend/tests/test_openapi_contract.py` falla si el curado queda atrás de los
 routers, o si un gap documentado se arregla sin achicar el baseline.
 
-- **Agregaste un query param o endpoint**: declaralo en `docs/specs/openapi.yaml` y
-  regenerá el cliente:
-  `cd src/frontend && npm run generate:api && npx prettier --write src/types/generated/ src/api/client-generated.ts`
-  (sin el paso de prettier el diff trae churn de estilo de orval).
+- **Agregaste un query param o endpoint**: declaralo en `docs/specs/openapi.yaml` y,
+  si lo usa el frontend, actualizá `src/frontend/src/api/client.ts` a mano.
 - **Gap a propósito**: registralo en `src/backend/tests/openapi_contract_baseline.yaml`.
   Esa lista **sólo achica**: al resolver un gap, sacarlo de ahí.
 

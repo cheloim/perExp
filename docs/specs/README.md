@@ -8,13 +8,14 @@
 
 | File | What it is | Committed | Used by |
 |------|------------|-----------|---------|
-| `openapi.yaml` | **Curated** contract. Hand-maintained 3.0.3 spec with stable `operationId`s. | yes | orval (`src/frontend/orval.config.ts`), humans |
+| `openapi.yaml` | **Curated** contract. Hand-maintained 3.0.3 spec with stable `operationId`s. | yes | humans, `test_openapi_contract.py` |
 | `openapi.generated.yaml` | **Raw** export: everything FastAPI infers from the code, 3.1.0, ~179 paths. | no (gitignored) | nobody — a diagnostic |
 
-The curated file is the source of truth for the client. It is a curated subset:
-it documents the endpoints the frontend client is written against, with
-hand-chosen `operationId`s and response shapes that stay stable while the
-backend evolves. `export_openapi.py` cannot produce it and must never overwrite
+The curated file is the source of truth for the API contract. It is a curated subset:
+it documents the endpoints the frontend consumes, with hand-chosen `operationId`s and
+response shapes that stay stable while the backend evolves. The frontend's hand-written
+API layer (`src/frontend/src/api/client.ts`) is written against it; there is no codegen
+step (#534). `export_openapi.py` cannot produce the curated file and must never overwrite
 it — the script refuses to write to it without `--force`.
 
 The code and `features/*.spec.yaml` are the truth for behavior. Where the
@@ -60,14 +61,7 @@ against the real routes (`POST /analysis/stream`, `GET /analysis/history`,
 curated file is unreviewed, and `POST /analysis/summarize` is still
 undocumented there.
 
-When you touch an endpoint the frontend uses, update the curated file and
-regenerate the orval client:
-
-```bash
-cd src/frontend && npx orval && npx prettier --write src/api/client-generated.ts src/types/generated/
-```
-
-CI regenerates the client from the curated file and diffs the generated types
-against the committed ones, so changing `openapi.yaml` without regenerating
-fails the `specs` job. It does not check the curated file against the code —
-that comparison is manual, using the raw export.
+When you touch an endpoint the frontend uses, update the curated file and the
+hand-written client in `src/frontend/src/api/client.ts`. The gate
+`src/backend/tests/test_openapi_contract.py` checks the curated file against
+FastAPI's raw export; it does not require a codegen step.

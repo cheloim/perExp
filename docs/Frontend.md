@@ -64,14 +64,12 @@ endpoint `PUT /auth/me/preference` que **no existe**; está pendiente de correcc
 
 ## Capa de API
 
-| Archivo                                     | Estado                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------ |
-| `api/client.ts` (1.086 líneas, 188 exports) | **En uso** por 41 archivos. Es la capa real.                       |
-| `api/client-generated.ts` (22.563 líneas)   | **Muerto:** cero importadores. Se sigue generando con orval en CI. |
-| `types/index.ts`                            | Tipos manuales en uso                                              |
-| `types/generated/`                          | Tipos de orval, sin consumidores                                   |
+| Archivo | Estado |
+| --- | --- |
+| `api/client.ts` | **En uso** por 41 archivos. Es la única capa de API del frontend, escrita a mano contra `docs/specs/openapi.yaml`. |
+| `types/index.ts` | Tipos manuales en uso. |
 
-Hay que elegir uno. Trackeado en [#534](https://github.com/cheloim/perExp/issues/534).
+La generación automática de cliente y tipos se eliminó (#534): la capa de API es sólo la manual.
 
 ## Componentes clave
 
@@ -126,7 +124,6 @@ npm run typecheck    # tsc --noEmit
 npm run format       # Prettier
 npm test             # Vitest
 npm run test:e2e     # Playwright
-npm run generate:api # orval desde docs/specs/openapi.yaml
 ```
 
 ## Deuda conocida

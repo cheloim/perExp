@@ -182,39 +182,6 @@ jobs:
             src/frontend/playwright-report/
           retention-days: 7
 
-  specs:
-    name: Spec Validation & Codegen
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: src/frontend
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22.16.0"
-          cache: "npm"
-          cache-dependency-path: src/frontend/package-lock.json
-
-      - run: npm ci
-
-      - name: Generate API client from OpenAPI spec
-        run: npx orval
-
-      - name: Format generated code
-        run: npx prettier --write src/api/client-generated.ts src/types/generated/
-
-      - name: Check generated types are up to date
-        run: |
-          git diff --exit-code src/types/generated/ || {
-            echo "::error::Generated types are out of date. Run 'npx orval && npx prettier --write src/' locally."
-            exit 1
-          }
-
-      - name: Typecheck with generated types
-        run: npm run typecheck
-
   roadmap:
     name: Roadmap Validation
     runs-on: ubuntu-latest
@@ -259,7 +226,7 @@ jobs:
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [frontend, backend, test, frontend-test, frontend-e2e, specs, roadmap, docs-gate]
+    needs: [frontend, backend, test, frontend-test, frontend-e2e, roadmap, docs-gate]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs

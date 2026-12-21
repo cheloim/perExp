@@ -25,8 +25,6 @@ export default tseslint.config(
       "dist/",
       "node_modules/",
       "*.config.js",
-      "src/api/client-generated.ts",
-      "src/types/generated/**",
     ],
   },
 );
