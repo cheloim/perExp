@@ -8,13 +8,13 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.domain.money import format_money
 from app.models import Expense, User
 from app.services.access import scoped_user_ids
 from app.services.aggregation import fallback_rate, to_ars
 from app.services.dashboard_shared import category_map
 from app.services.date_utils import add_months
 from app.services.llm import LLMMessage, get_client, is_configured
-from app.services.money import format_money
 
 # Simple in-memory cache for LLM calls (avoid redundant calls on page reload)
 _llm_cache: dict[str, tuple[float, object]] = {}

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+__all__ = ["format_money", "format_totals"]
+
 NumberRow = tuple[float, str | None]
 
 

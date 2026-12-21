@@ -29,7 +29,7 @@ from app.services.expense_helpers import (
 from app.services.expense_update import ExpenseEditError, update_expense_checked
 from app.services.import_utils import _is_duplicate, _normalize_text
 from app.services.installments import create_future_installments, split_installments
-from app.services.money import format_money
+from app.domain.money import format_money
 from app.services.notify import notification_excerpt
 from app.services.tag_sync import sync_category_tag
 

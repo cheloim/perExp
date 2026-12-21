@@ -6,8 +6,8 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.domain.money import format_money
 from app.services.access import scoped_user_ids_for
-from app.services.money import format_money
 
 DEFAULT_ALERT_LEVELS = [0.75, 0.90, 1.0]
 

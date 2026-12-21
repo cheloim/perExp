@@ -8,8 +8,8 @@ import emoji
 from jinja2 import Environment, FileSystemLoader
 from playwright.sync_api import sync_playwright
 
+from app.domain.money import format_money
 from app.services.date_utils import MONTHS_ES
-from app.services.money import format_money
 
 
 def _strip_emojis(text: str) -> str:

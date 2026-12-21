@@ -8,12 +8,12 @@ from typing import TypedDict
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
+from app.domain.money import format_money
 from app.models import Category, Expense, MonthlyReport, Notification, Tag, User
 from app.services.access import scoped_user_ids_for
 from app.services.aggregation import ars_amount_expression, to_ars
 from app.services.aggregation import fallback_rate as resolve_fallback_rate
 from app.services.date_utils import MONTHS_ES
-from app.services.money import format_money
 from app.services.notify import notification_excerpt
 from app.services.report_signals import build_signals
 from app.services.seasonal_calendar import seasonal_events

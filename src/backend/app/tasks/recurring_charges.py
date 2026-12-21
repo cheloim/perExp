@@ -16,9 +16,9 @@ from zoneinfo import ZoneInfo
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
+from app.domain.money import format_money, format_totals
 from app.models import Expense, ExpenseTag, RecurringExpense, Tag
 from app.services.encryption import compute_hmac
-from app.services.money import format_money, format_totals
 from app.services.recurring_schedule import (
     add_charge_period,
     advance_charge_date,

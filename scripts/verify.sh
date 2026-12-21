@@ -58,6 +58,7 @@ run_check "MyPy" "mypy app/" "$PROJECT_ROOT/src/backend"
 run_check "Unit Tests + Coverage" \
     "SECRET_KEY='test-secret-key-that-is-at-least-32-chars-long-for-testing' python -m pytest tests/ -x -q --cov=app --cov-report=json:coverage.json --cov-report=term:skip-covered && python scripts/coverage_gate.py coverage.json" \
     "$PROJECT_ROOT/src/backend"
+run_check "Domain Spec Gate" "python scripts/spec_gate.py" "$PROJECT_ROOT/src/backend"
 
 if [ "$failed" -eq 0 ]; then
     echo -e "${GREEN}All checks passed${NC}"
