@@ -266,11 +266,12 @@ async def handle_report_callback(update: Update, context: ContextTypes.DEFAULT_T
     if period not in ("week", "month"):
         return
 
-    from app.services.bot_reports import build_period_summary, get_group_user_ids
+    from app.services.access import scoped_user_ids_for
+    from app.services.bot_reports import build_period_summary
 
     db = bot_module().SessionLocal()
     try:
-        uid_list = get_group_user_ids(user.id, db)
+        uid_list = scoped_user_ids_for(user.id, db)
         report = build_period_summary(user.id, uid_list, period, db)
         text = _format_period_report(report)
         for chunk in _chunk_message(text):
@@ -299,11 +300,12 @@ async def cmd_cuotas(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
     context.user_data["user_id"] = user.id
 
-    from app.services.bot_reports import build_upcoming_scheduled, get_group_user_ids
+    from app.services.access import scoped_user_ids_for
+    from app.services.bot_reports import build_upcoming_scheduled
 
     db = bot_module().SessionLocal()
     try:
-        uid_list = get_group_user_ids(user.id, db)
+        uid_list = scoped_user_ids_for(user.id, db)
         report = build_upcoming_scheduled(uid_list, 30, db)
         text = _format_scheduled_report(report)
         keyboard = InlineKeyboardMarkup(
@@ -331,11 +333,12 @@ async def cmd_suscripciones(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
     context.user_data["user_id"] = user.id
 
-    from app.services.bot_reports import build_upcoming_recurring, get_group_user_ids
+    from app.services.access import scoped_user_ids_for
+    from app.services.bot_reports import build_upcoming_recurring
 
     db = bot_module().SessionLocal()
     try:
-        uid_list = get_group_user_ids(user.id, db)
+        uid_list = scoped_user_ids_for(user.id, db)
         report = build_upcoming_recurring(uid_list, 30, db)
         text = _format_recurring_report(report)
         keyboard = InlineKeyboardMarkup(
@@ -381,18 +384,18 @@ async def handle_reportimg_callback(update: Update, context: ContextTypes.DEFAUL
 
     report_type = data.split(":", 1)[1]
 
+    from app.services.access import scoped_user_ids_for
     from app.services.bot_reports import (
         build_budget_status,
         build_period_summary,
         build_upcoming_recurring,
         build_upcoming_scheduled,
-        get_group_user_ids,
     )
     from app.services.report_renderer import render_report_image
 
     db = bot_module().SessionLocal()
     try:
-        uid_list = get_group_user_ids(user.id, db)
+        uid_list = scoped_user_ids_for(user.id, db)
 
         if report_type == "budget":
             report = build_budget_status(user.id, db)

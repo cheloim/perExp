@@ -21,7 +21,7 @@ from app.routers.suggestions import (
     approve_suggestion,
     get_pending_suggestions,
 )
-from app.services import budget_helpers
+from app.services.access import scoped_user_ids_for
 from app.services.auth import get_current_user, get_password_hash
 from app.services.encryption import compute_hmac
 from main import app
@@ -83,7 +83,7 @@ def test_budget_scope_excludes_pending_members(db):
     pending = _user(db, "enforce-pending@example.com")
     _group(db, owner, [(owner, "accepted"), (accepted, "accepted"), (pending, "pending")])
 
-    assert budget_helpers.get_group_user_ids(owner.id, db) == sorted([owner.id, accepted.id])
+    assert scoped_user_ids_for(owner.id, db) == sorted([owner.id, accepted.id])
 
 
 def test_import_confirm_does_not_assign_a_foreign_category(db):

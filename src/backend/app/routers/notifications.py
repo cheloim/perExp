@@ -198,7 +198,7 @@ def accept_invitation(
         raise HTTPException(404, "Notificación no encontrada")
 
     if notif.type == "group_invitation":
-        from app.routers.groups import _get_user_group
+        from app.services.group_helpers import get_user_group
 
         data = json.loads(notif.data or "{}")
         member_id = data.get("member_id")
@@ -216,7 +216,7 @@ def accept_invitation(
             raise HTTPException(400, "La invitación ya fue procesada")
 
         # Check user hasn't joined another group since invitation
-        existing = _get_user_group(current_user.id, db)
+        existing = get_user_group(current_user.id, db)
         if existing and existing.group_id != member.group_id:
             raise HTTPException(400, "Ya perteneces a otro grupo familiar")
 

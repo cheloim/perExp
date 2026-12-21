@@ -14,13 +14,11 @@ from app.celery_app import celery_app
 from app.database import SessionLocal
 from app.models import BudgetPlanCategory, Category, Setting, User
 from app.services import budget_plan
+from app.services.access import scoped_user_ids_for
 from app.services.budget_helpers import (
     existing_alert_levels,
     get_alert_levels,
     highest_new_alert_level,
-)
-from app.services.budget_helpers import (
-    get_group_user_ids as _get_group_user_ids,
 )
 from app.services.budget_spending import spending_for_category
 from app.services.money import format_money
@@ -54,7 +52,7 @@ def check_budget_alerts():
             if _alerts_disabled(db, user.id):
                 continue
 
-            uid_list = _get_group_user_ids(user.id, db)
+            uid_list = scoped_user_ids_for(user.id, db)
             plan = budget_plan.get_reference_plan(db, user.id, month_key)
             if plan is None:
                 continue
