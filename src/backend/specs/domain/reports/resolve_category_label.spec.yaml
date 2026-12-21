@@ -1,0 +1,36 @@
+version: 1
+target: app.domain.reports.categories:resolve_category_label
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "falls back when the category id is missing"
+    args: [null, {}]
+    expect: {name: "Sin categoría", color: "#6b7280"}
+  - name: "falls back when the category is not in the map"
+    args: [99, {1: {name: "Comida", color: "#ff0000", parent_id: null, user_id: 10}}]
+    expect: {name: "Sin categoría", color: "#6b7280"}
+  - name: "falls back for category id zero"
+    args: [0, {0: {name: "Cero", color: "#111111", parent_id: null, user_id: 10}}]
+    expect: {name: "Sin categoría", color: "#6b7280"}
+  - name: "returns the category name and color"
+    args: [1, {1: {name: "Comida", color: "#ff0000", parent_id: null, user_id: 10}}]
+    expect: {name: "Comida", color: "#ff0000"}
+  - name: "uses the fallback color when color is null"
+    args: [1, {1: {name: "Comida", color: null, parent_id: null, user_id: 10}}]
+    expect: {name: "Comida", color: "#6b7280"}
+  - name: "prefixes an owned parent name"
+    args:
+      - 2
+      - 1: {name: "Bebidas", color: "#111111", parent_id: null, user_id: 10}
+        2: {name: "Cerveza", color: "#abcdef", parent_id: 1, user_id: 10}
+    expect: {name: "Bebidas > Cerveza", color: "#abcdef"}
+  - name: "hides a parent owned by another user"
+    args:
+      - 2
+      - 1: {name: "SECRETO AJENO", color: "#111111", parent_id: null, user_id: 99}
+        2: {name: "Hijo", color: "#123456", parent_id: 1, user_id: 10}
+    expect: {name: "Hijo", color: "#123456"}
+  - name: "ignores a parent id missing from the map"
+    args: [2, {2: {name: "Hijo", color: "#123456", parent_id: 1, user_id: 10}}]
+    expect: {name: "Hijo", color: "#123456"}

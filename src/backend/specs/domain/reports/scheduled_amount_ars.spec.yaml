@@ -1,0 +1,24 @@
+version: 1
+target: app.domain.reports.formatting:scheduled_amount_ars
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "keeps ARS amounts as absolute value"
+    args: [1000.0, "ARS"]
+    expect: 1000.0
+  - name: "treats a null currency as ARS"
+    args: [-500.0, null]
+    expect: 500.0
+  - name: "treats an empty currency as ARS"
+    args: [200.0, "", 10.0]
+    expect: 200.0
+  - name: "converts foreign currency with the fallback rate"
+    args: [100.0, "USD", 1000.0]
+    expect: 100000.0
+  - name: "returns zero for foreign currency without a rate"
+    args: [100.0, "USD", null]
+    expect: 0.0
+  - name: "returns zero for foreign currency with a zero rate"
+    args: [100.0, "USD", 0]
+    expect: 0.0

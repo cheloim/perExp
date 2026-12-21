@@ -1,0 +1,63 @@
+version: 1
+target: app.domain.reports.summaries:build_future_installments
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "formats and aggregates one pending ARS expense"
+    args:
+      - [{date: 2026-12-10, description: "Notebook", amount: 50000.0, currency: "ARS"}]
+    expect:
+      all:
+        - {date: "10/12/2026", description: "Notebook", amount: 50000.0, currency: "ARS"}
+      upcoming:
+        - {date: "10/12/2026", description: "Notebook", amount: 50000.0, currency: "ARS"}
+      by_month:
+        - {month: "2026-12", total: 50000.0, count: 1}
+      count: 1
+      total: 50000.0
+  - name: "converts foreign currency with the fallback rate"
+    args:
+      - - {date: 2026-12-10, description: "Servicio", amount: 100.0, currency: "USD"}
+        - {date: 2026-12-11, description: "Reintegro", amount: -200.0, currency: "ARS"}
+      - 1000.0
+    expect:
+      all:
+        - {date: "10/12/2026", description: "Servicio", amount: 100000.0, currency: "ARS"}
+        - {date: "11/12/2026", description: "Reintegro", amount: 200.0, currency: "ARS"}
+      upcoming:
+        - {date: "10/12/2026", description: "Servicio", amount: 100000.0, currency: "ARS"}
+        - {date: "11/12/2026", description: "Reintegro", amount: 200.0, currency: "ARS"}
+      by_month:
+        - {month: "2026-12", total: 100200.0, count: 2}
+      count: 2
+      total: 100200.0
+  - name: "keeps foreign rows at zero without a fallback rate"
+    args:
+      - [{date: 2026-12-10, description: "Servicio", amount: 100.0, currency: "USD"}]
+      - null
+    expect:
+      all:
+        - {date: "10/12/2026", description: "Servicio", amount: 0.0, currency: "ARS"}
+      upcoming:
+        - {date: "10/12/2026", description: "Servicio", amount: 0.0, currency: "ARS"}
+      by_month:
+        - {month: "2026-12", total: 0.0, count: 1}
+      count: 1
+      total: 0.0
+  - name: "sorts months ascending and handles missing description or currency"
+    args:
+      - - {date: 2027-01-05, description: "Vencimiento", amount: 300.0, currency: "ARS"}
+        - {date: 2026-12-10, description: null, amount: 200.0, currency: null}
+    expect:
+      all:
+        - {date: "05/01/2027", description: "Vencimiento", amount: 300.0, currency: "ARS"}
+        - {date: "10/12/2026", description: "", amount: 200.0, currency: "ARS"}
+      upcoming:
+        - {date: "05/01/2027", description: "Vencimiento", amount: 300.0, currency: "ARS"}
+        - {date: "10/12/2026", description: "", amount: 200.0, currency: "ARS"}
+      by_month:
+        - {month: "2026-12", total: 200.0, count: 1}
+        - {month: "2027-01", total: 300.0, count: 1}
+      count: 2
+      total: 500.0
