@@ -16,8 +16,8 @@ baseline entry (same ratchet as ``validate_excepts.py``).
 
 Run from the repository root:
 
-    python config/scripts/validate_css_classes.py
-    python config/scripts/validate_css_classes.py --write-baseline
+    python scripts/validate_css_classes.py
+    python scripts/validate_css_classes.py --write-baseline
 """
 
 from __future__ import annotations
