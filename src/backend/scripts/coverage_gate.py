@@ -41,6 +41,7 @@ AREAS: tuple[tuple[str, tuple[str, ...], float, float], ...] = (
         "whatsapp",
         (
             "app/whatsapp_bot.py",
+            "app/whatsapp/",
             "app/routers/whatsapp_webhook.py",
         ),
         89.0,
