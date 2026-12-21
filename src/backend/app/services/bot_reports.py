@@ -22,9 +22,7 @@ from app.models import (
     RecurringExpense,
     ScheduledExpense,
 )
-from app.services.budget_helpers import (
-    get_group_user_ids,
-)
+from app.services.access import scoped_user_ids_for
 from app.services.budget_plan import build_overview
 from app.services.category_tree import ancestors_of, parent_of
 
@@ -577,7 +575,7 @@ def build_weekly_report_data(user_id: int, start: date, end: date, db) -> dict:
 
     Extracted from tasks/weekly_summary.py to be reusable.
     """
-    uid_list = get_group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
 
     # 1. Weekly expenses
     expenses = (

@@ -6,6 +6,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.services.access import scoped_user_ids_for
 from app.services.money import format_money
 
 DEFAULT_ALERT_LEVELS = [0.75, 0.90, 1.0]
@@ -90,13 +91,6 @@ def highest_new_alert_level(
     already_notified = max(existing_levels, default=0.0)
     new_levels = [level for level in levels_crossed(pct, levels) if level > already_notified]
     return max(new_levels) if new_levels else None
-
-
-def get_group_user_ids(user_id: int, db: Session) -> list[int]:
-    """Canonical scope: self + accepted members of the accepted group."""
-    from app.services.access import scoped_user_ids_for
-
-    return scoped_user_ids_for(user_id, db)
 
 
 def get_spending_for_category(
@@ -269,7 +263,7 @@ def _check_budget_threshold(db: Session, user_id: int, category_id: int) -> None
     today = date.today()
     year, month = today.year, today.month
     month_key = f"{year}-{month:02d}"
-    uid_list = get_group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
 
     cat = db.query(Category).filter(Category.id == category_id).first()
     if not cat:

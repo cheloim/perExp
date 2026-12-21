@@ -7,12 +7,12 @@ from zoneinfo import ZoneInfo
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-at-least-32-chars-long-for-testing"
 
 
+from app.services.access import scoped_user_ids_for
 from app.services.bot_reports import (
     build_budget_status,
     build_period_summary,
     build_upcoming_recurring,
     build_upcoming_scheduled,
-    get_group_user_ids,
 )
 from app.telegram_bot import (
     _chunk_message,
@@ -204,12 +204,12 @@ def _create_recurring_expense(db, user, amount, description, next_date, frequenc
     return rec
 
 
-# ── Tests: get_group_user_ids ────────────────────────────────────────
+# ── Tests: scoped_user_ids_for ───────────────────────────────────────
 
 
-def test_get_group_user_ids_no_group(db):
+def test_scoped_user_ids_for_no_group(db):
     user = _create_user(db, "nogroup@test.com")
-    assert get_group_user_ids(user.id, db) == [user.id]
+    assert scoped_user_ids_for(user.id, db) == [user.id]
 
 
 # ── Tests: build_budget_status ───────────────────────────────────────

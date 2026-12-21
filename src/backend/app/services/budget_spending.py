@@ -13,14 +13,8 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.models import Category, Expense
-from app.services.access import scoped_user_ids_for
 from app.services.aggregation import fallback_rate as resolve_fallback_rate
 from app.services.aggregation import spending_breakdown_from_rows
-
-
-def group_user_ids(user_id: int, db: Session) -> list[int]:
-    """Canonical tenant scope."""
-    return scoped_user_ids_for(user_id, db)
 
 
 def converted_spending(rows, db: Session, target: str = "ARS") -> float:

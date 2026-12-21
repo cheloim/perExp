@@ -47,6 +47,7 @@ from app.schemas import (
 from app.schemas import (
     BudgetSavingsAssignment as BudgetSavingsAssignmentSchema,
 )
+from app.services.access import scoped_user_ids_for
 from app.services.aggregation import fallback_rate as resolve_fallback_rate
 from app.services.budget_levels import (
     DEFAULT_ALERT_LEVELS,
@@ -58,7 +59,6 @@ from app.services.budget_spending import (
     CategorySpendingCache,
     build_category_spending_cache,
     converted_spending,
-    group_user_ids,
 )
 
 GROUP_NAMES = ("necesidades", "gustos", "ahorro")
@@ -561,7 +561,7 @@ def build_savings_summary(
                 manual_month_sum += converted
 
     # Loan prepayments: family-visible scope, read-only.
-    scope_ids = group_user_ids(user_id, db)
+    scope_ids = scoped_user_ids_for(user_id, db)
     prepayment_rows: list[tuple[LoanPrepayment, Loan]] = []
     if end >= cutoff_start:
         prepayment_rows = (
@@ -672,7 +672,7 @@ def build_overview(db: Session, user_id: int, month: str | None = None) -> Budge
     plan = get_reference_plan(db, user_id, month_norm)
     has_plan = plan is not None
     currency = plan.currency if plan else "ARS"
-    uid_list = group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
 
     states = build_category_snapshots(db, user_id, plan)
     all_categories = [state.category for state in states.values()]

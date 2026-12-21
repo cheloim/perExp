@@ -9,7 +9,7 @@ from typing import TypedDict
 from app.celery_app import celery_app
 from app.database import SessionLocal
 from app.models import Category, Expense, MonthlyReport, Notification, Tag, User
-from app.routers.groups import get_group_user_ids
+from app.services.access import scoped_user_ids_for
 from app.services.aggregation import ars_amount_expression, to_ars
 from app.services.aggregation import fallback_rate as resolve_fallback_rate
 from app.services.date_utils import MONTHS_ES
@@ -97,7 +97,7 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
     target_start = date(y, m, 1)
     target_end = date(y, m, monthrange(y, m)[1])
 
-    uid_list = get_group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
 
     from sqlalchemy import func
 
@@ -746,7 +746,7 @@ def _generate_report_data(user_id: int, month_str: str, db) -> dict:
     from app.services.budget_helpers import get_spending_for_event
     from app.services.budget_plan import build_overview
 
-    uid_list = get_group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
     year_int = int(month_str[:4])
     month_int = int(month_str[5:7])
 

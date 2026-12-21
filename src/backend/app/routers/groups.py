@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Group, GroupMember, Notification, User
 from app.services.auth import get_current_user
+from app.services.group_helpers import get_user_group
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 
@@ -43,20 +44,6 @@ class FamilyGroupResponse(BaseModel):
     members: list[GroupMemberResponse]
 
 
-def _get_user_group(user_id: int, db: Session) -> GroupMember | None:
-    """Backward-compatible alias. Use app.services.group_helpers.get_user_group directly."""
-    from app.services.group_helpers import get_user_group
-
-    return get_user_group(user_id, db)
-
-
-def get_group_user_ids(user_id: int, db: Session) -> list[int]:
-    """Backward-compatible alias of the canonical tenant scope."""
-    from app.services.access import scoped_user_ids_for
-
-    return scoped_user_ids_for(user_id, db)
-
-
 @router.get(
     "/me",
     response_model=FamilyGroupResponse | None,
@@ -64,7 +51,7 @@ def get_group_user_ids(user_id: int, db: Session) -> list[int]:
     description="Retrieve the family group the current user belongs to, including all members and their statuses.",
 )
 def get_my_group(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    membership = _get_user_group(current_user.id, db)
+    membership = get_user_group(current_user.id, db)
     if not membership:
         return None
     group = db.query(Group).filter(Group.id == membership.group_id).first()
@@ -128,7 +115,7 @@ def invite_user(
         raise HTTPException(400, "El usuario ya tiene una invitación pendiente")
 
     # Check inviter has no existing group
-    inviter_membership = _get_user_group(current_user.id, db)
+    inviter_membership = get_user_group(current_user.id, db)
     if inviter_membership:
         group = db.query(Group).filter(Group.id == inviter_membership.group_id).first()
         accepted_count = (
@@ -187,7 +174,7 @@ def invite_user(
     description="Remove the current user from their family group. Deletes the group if no members remain.",
 )
 def leave_group(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    membership = _get_user_group(current_user.id, db)
+    membership = get_user_group(current_user.id, db)
     if not membership:
         raise HTTPException(400, "No perteneces a ningún grupo")
 

@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.models import Category, Expense
 from app.services import budget_plan
-from app.services.budget_spending import converted_spending, group_user_ids
+from app.services.access import scoped_user_ids_for
+from app.services.budget_spending import converted_spending
 
 
 def build_suggestions(db: Session, user_id: int, month: str | None = None) -> dict:
@@ -18,7 +19,7 @@ def build_suggestions(db: Session, user_id: int, month: str | None = None) -> di
     states = budget_plan.build_category_snapshots(db, user_id, plan)
 
     today = date.today()
-    uid_list = group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
     categories = db.query(Category).filter(Category.user_id == user_id).all()
     suggestions = []
 
