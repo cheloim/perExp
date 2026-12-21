@@ -3,7 +3,7 @@ services:
     image: docker.io/prom/prometheus:latest
     network_mode: host
     volumes:
-      - ../config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/prometheus.local.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -30,8 +30,8 @@ services:
       - grafana_data:/var/lib/grafana
       # Single source of truth: docker/grafana. config/grafana was a stale copy
       # whose provisioning files sat in the wrong directory and never loaded.
-      - ../grafana/provisioning:/etc/grafana/provisioning:ro
-      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     deploy:
       resources:
         limits:
@@ -44,7 +44,7 @@ services:
     network_mode: host
     volumes:
       - loki_data:/loki
-      - ../config/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - ./loki/loki-config.yml:/etc/loki/local-config.yaml:ro
     command: -config.file=/etc/loki/local-config.yaml
     deploy:
       resources:
