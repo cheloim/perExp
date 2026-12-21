@@ -1,5 +1,5 @@
 import { AxiosError } from "axios";
-import { api } from "./client";
+import { api } from "./http";
 import type {
   Loan,
   LoanCancel,

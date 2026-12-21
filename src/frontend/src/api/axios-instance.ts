@@ -1,13 +1,13 @@
 /**
- * Re-exports the shared Axios instance from client.ts.
+ * Re-exports the shared Axios instance from http.ts.
  *
  * Previously this file created a separate Axios instance with its own
  * in-memory token, causing auth inconsistencies. Now it delegates to the
- * single source of truth in client.ts.
+ * single source of truth in http.ts.
  */
 import type { AxiosRequestConfig, AxiosError } from "axios";
 
-import { api, getStoredToken, storeToken, clearToken } from "./client";
+import { api, getStoredToken, storeToken, clearToken } from "./http";
 
 // Re-export auth helpers so generated client imports still work
 export { getStoredToken, storeToken, clearToken };
