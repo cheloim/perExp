@@ -21,7 +21,7 @@ export const storeToken = (token: string) => {
   // Accepted tradeoff (same behavior as the legacy client.ts): the short-lived
   // access JWT survives reloads here; the refresh token stays in an httpOnly
   // cookie the JS never reads.
-  localStorage.setItem(TOKEN_KEY, token); // codeql[js/clear-text-storage-of-sensitive-data]
+  localStorage.setItem(TOKEN_KEY, token);
 };
 export const clearToken = () => {
   inMemoryAuthToken = null;
