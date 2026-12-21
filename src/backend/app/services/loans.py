@@ -935,6 +935,7 @@ class _ReplayPrepaymentEvent:
     uva_value: Decimal | None
     notes: str
     strategy: str | None = None
+    recompute_strategy: bool = False
 
 
 @dataclass
@@ -1033,12 +1034,15 @@ def _apply_replay_prepayment(
     if amount > old_balance:
         amount = _money(old_balance)
     new_balance = _money(old_balance - amount)
-    stored_strategy = (
-        event.strategy if event.strategy in ("reduce_installment", "reduce_term") else None
-    )
-    strategy = stored_strategy or _choose_prepayment_strategy(
-        state, pending, old_balance, new_balance, event.date
-    )
+    if new_balance == 0:
+        strategy = "reduce_term"
+    elif event.recompute_strategy or event.strategy not in (
+        "reduce_installment",
+        "reduce_term",
+    ):
+        strategy = _choose_prepayment_strategy(state, pending, old_balance, new_balance, event.date)
+    else:
+        strategy = event.strategy
     state.current_balance = new_balance
 
     if new_balance == 0:
@@ -1070,6 +1074,7 @@ def _build_replay_events(
     target_id: int | None = None,
     override: dict[str, object] | None = None,
     skip_id: int | None = None,
+    recompute_ids: set[int] | None = None,
 ) -> list[_ReplayPrepaymentEvent]:
     events: list[_ReplayPrepaymentEvent] = []
     for item in loan.prepayments:
@@ -1097,6 +1102,7 @@ def _build_replay_events(
                 uva_value=(_dec(values["uva_value"]) if values["uva_value"] is not None else None),
                 notes=str(values["notes"] or ""),
                 strategy=item.strategy,
+                recompute_strategy=(recompute_ids is not None and int(item.id) in recompute_ids),
             )
         )
     return events
@@ -1107,6 +1113,8 @@ REPLAY_ORDER_MODES = (
     "date_prepayments_first",
     "payments_then_prepayments",
     "prepayments_then_payments",
+    "payments_then_prepayments_created",
+    "prepayments_created_then_payments",
 )
 
 
@@ -1132,6 +1140,7 @@ def _replay_loan_history(
         key=lambda row: (row[0], row[1]),
     )
     prepayments = sorted(events, key=lambda event: (event.date, event.prepayment_id))
+    prepayments_created = sorted(events, key=lambda event: event.prepayment_id)
 
     if order_mode in ("date_payments_first", "date_prepayments_first"):
         timeline: list[tuple[date, int, int, str, object]] = []
@@ -1148,8 +1157,14 @@ def _replay_loan_history(
     elif order_mode == "payments_then_prepayments":
         steps = [("payment", item) for _date, _number, item in payments]
         steps.extend(("prepayment", event) for event in prepayments)
-    else:
+    elif order_mode == "prepayments_then_payments":
         steps = [("prepayment", event) for event in prepayments]
+        steps.extend(("payment", item) for _date, _number, item in payments)
+    elif order_mode == "payments_then_prepayments_created":
+        steps = [("payment", item) for _date, _number, item in payments]
+        steps.extend(("prepayment", event) for event in prepayments_created)
+    else:
+        steps = [("prepayment", event) for event in prepayments_created]
         steps.extend(("payment", item) for _date, _number, item in payments)
 
     results: dict[int, _ReplayPrepaymentResult] = {}
@@ -1415,7 +1430,25 @@ def update_prepayment(
     try:
         baseline_events = _build_replay_events(loan)
         order_mode = _replay_matching_baseline(db, loan, baseline_events)
-        events = _build_replay_events(loan, target_id=prepayment_id, override=edited_values)
+        schedule_changed = data.amount is not None or (
+            data.date is not None and data.date != prepayment.date
+        )
+        recompute_ids = (
+            {prepayment_id}
+            | {
+                int(item.id)
+                for item in loan.prepayments
+                if item.id is not None and int(item.id) > prepayment_id
+            }
+            if schedule_changed
+            else set()
+        )
+        events = _build_replay_events(
+            loan,
+            target_id=prepayment_id,
+            override=edited_values,
+            recompute_ids=recompute_ids,
+        )
         state, results = _replay_loan_history(
             db,
             loan,
@@ -1460,7 +1493,16 @@ def delete_prepayment(
     try:
         baseline_events = _build_replay_events(loan)
         order_mode = _replay_matching_baseline(db, loan, baseline_events)
-        events = _build_replay_events(loan, skip_id=prepayment_id)
+        recompute_ids = {
+            int(item.id)
+            for item in loan.prepayments
+            if item.id is not None and int(item.id) > prepayment_id
+        }
+        events = _build_replay_events(
+            loan,
+            skip_id=prepayment_id,
+            recompute_ids=recompute_ids,
+        )
         state, results = _replay_loan_history(
             db,
             loan,
