@@ -1,0 +1,18 @@
+version: 1
+target: src/utils/pagination.ts:paginationLabel
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "says how many of the filtered total are shown"
+    args: [100, 480]
+    expect: "Mostrando 100 de 480 gastos"
+  - name: "falls back to the loaded count when the total is unknown"
+    args: [3]
+    expect: "3 gastos"
+  - name: "uses the singular noun for one expense"
+    args: [1]
+    expect: "1 gasto"
+  - name: "does not say 'de' when everything fits"
+    args: [3, 3]
+    expect: "3 gastos"

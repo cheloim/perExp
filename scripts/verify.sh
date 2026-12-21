@@ -50,6 +50,7 @@ run_check "ESLint" "npm run lint" "$PROJECT_ROOT/src/frontend"
 run_check "Prettier" "npx prettier --check src/ e2e/ playwright.config.ts" "$PROJECT_ROOT/src/frontend"
 run_check "TypeScript" "npm run typecheck" "$PROJECT_ROOT/src/frontend"
 run_check "Unit Tests" "npm test" "$PROJECT_ROOT/src/frontend"
+run_check "Domain Spec Gate (frontend)" "node ../../scripts/spec_gate_frontend.mjs" "$PROJECT_ROOT/src/frontend"
 
 echo "=== Backend ==="
 run_check "Ruff Lint" "ruff check app/ tests/" "$PROJECT_ROOT/src/backend"

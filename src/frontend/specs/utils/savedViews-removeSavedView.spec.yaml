@@ -1,0 +1,17 @@
+version: 1
+target: src/utils/savedViews.ts:removeSavedView
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "removes the view with the matching id"
+    args:
+      - [{ id: "1000-trimestre", name: "Trimestre", params: "range=3m", createdAt: 1000 }]
+      - "1000-trimestre"
+    expect: []
+  - name: "keeps views with a different id"
+    args:
+      - [{ id: "1000-trimestre", name: "Trimestre", params: "range=3m", createdAt: 1000 }]
+      - "other"
+    expect:
+      - { id: "1000-trimestre", name: "Trimestre", params: "range=3m", createdAt: 1000 }

@@ -1,0 +1,36 @@
+version: 1
+target: src/utils/paymentMethod.ts:matchPaymentTag
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "matches a unique cuenta tag from the card hint"
+    args:
+      - "Visa Galicia"
+      - [{ id: 1, name: "Galicia Visa Crédito", color: "#000", group_name: "cuenta" }, { id: 2, name: "Santander Mastercard", color: "#000", group_name: "cuenta" }]
+    expect: { id: 1, name: "Galicia Visa Crédito", color: "#000", group_name: "cuenta" }
+  - name: "prefers an exact name over a partial match"
+    args:
+      - "Visa"
+      - [{ id: 1, name: "Visa", color: "#000", group_name: "cuenta" }, { id: 2, name: "Visa Galicia", color: "#000", group_name: "cuenta" }]
+    expect: { id: 1, name: "Visa", color: "#000", group_name: "cuenta" }
+  - name: "does not guess when two cuenta tags tie"
+    args:
+      - "Visa"
+      - [{ id: 1, name: "Galicia Visa", color: "#000", group_name: "cuenta" }, { id: 2, name: "Santander Visa", color: "#000", group_name: "cuenta" }]
+    expect: null
+  - name: "ignores tags outside the cuenta group"
+    args:
+      - "Visa Galicia"
+      - [{ id: 1, name: "Visa Galicia", color: "#000", group_name: "otros" }]
+    expect: null
+  - name: "drops masked card digits before matching"
+    args:
+      - "Visa ****4521"
+      - [{ id: 1, name: "Visa Galicia Crédito", color: "#000", group_name: "cuenta" }]
+    expect: { id: 1, name: "Visa Galicia Crédito", color: "#000", group_name: "cuenta" }
+  - name: "returns null when the hint and tags do not overlap"
+    args:
+      - "Visa Galicia"
+      - [{ id: 1, name: "Santander Mastercard", color: "#000", group_name: "cuenta" }]
+    expect: null
