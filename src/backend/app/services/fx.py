@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta
 import requests
 from sqlalchemy.orm import Session
 
+from app.domain.fx.rates import adr_implied_rate, parse_bcra_payload, parse_bna_payload
 from app.models import FxRate
 from app.services import cache
 
@@ -49,19 +50,11 @@ def _today() -> str:
     return date.today().isoformat()
 
 
-def _parse_bna(payload: dict) -> dict | None:
-    rate = payload.get("venta") or payload.get("compra")
-    if not rate:
-        return None
-    updated = str(payload.get("fechaActualizacion") or "")[:10]
-    return {"rate": float(rate), "date": updated or _today(), "source": "BNA"}
-
-
 def _fetch_bna() -> dict | None:
     try:
         response = requests.get(BNA_URL, timeout=8)
         response.raise_for_status()
-        return _parse_bna(response.json())
+        return parse_bna_payload(response.json(), _today())
     except Exception as exc:
         logger.warning("BNA USD rate unavailable: %s", exc)
         return None
@@ -91,12 +84,9 @@ def _fetch_adr() -> dict | None:
                 continue
             bcba_price = bcba_data[0]["meta"].get("regularMarketPrice")
             adr_price = adr_data[0]["meta"].get("regularMarketPrice")
-            if bcba_price and adr_price and adr_price > 0:
-                return {
-                    "rate": round(float(bcba_price) / float(adr_price), 2),
-                    "date": _today(),
-                    "source": "ADR-implied",
-                }
+            rate = adr_implied_rate(bcba_price, adr_price, _today())
+            if rate:
+                return rate
         except Exception as exc:
             logger.debug("ADR-implied rate failed for %s/%s: %s", bcba_ticker, adr_ticker, exc)
     return None
@@ -115,11 +105,7 @@ def _fetch_bcra() -> dict | None:
         )
         if response.status_code != 200:
             return None
-        results = response.json().get("results", [])
-        if not results:
-            return None
-        latest = results[-1]
-        return {"rate": float(latest["v"]), "date": str(latest["d"]), "source": "BCRA"}
+        return parse_bcra_payload(response.json())
     except Exception as exc:
         logger.warning("BCRA USD rate unavailable: %s", exc)
         return None

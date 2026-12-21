@@ -12,6 +12,7 @@ import pandas as pd
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.domain.money import format_money
 from app.metrics import EXPENSES_CREATED
 from app.models import Account, Card, Category, Expense, ExpenseTag, Notification, Tag
 from app.schemas import ExpenseCreate, ExpenseUpdate
@@ -29,7 +30,6 @@ from app.services.expense_helpers import (
 from app.services.expense_update import ExpenseEditError, update_expense_checked
 from app.services.import_utils import _is_duplicate, _normalize_text
 from app.services.installments import create_future_installments, split_installments
-from app.domain.money import format_money
 from app.services.notify import notification_excerpt
 from app.services.tag_sync import sync_category_tag
 

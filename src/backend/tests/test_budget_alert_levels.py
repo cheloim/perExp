@@ -115,26 +115,6 @@ class TestAlertLevelsHelper:
         budget = Budget(user_id=user.id, category_id=cat.id, amount=50000, alert_threshold=0.8)
         assert get_alert_levels(budget) == [0.8]
 
-    def test_levels_crossed(self):
-        from app.services.budget_helpers import levels_crossed
-
-        assert levels_crossed(0.5, [0.75, 0.9, 1.0]) == []
-        assert levels_crossed(0.8, [0.75, 0.9, 1.0]) == [0.75]
-        assert levels_crossed(0.95, [0.75, 0.9, 1.0]) == [0.75, 0.9]
-        assert levels_crossed(1.2, [0.75, 0.9, 1.0]) == [0.75, 0.9, 1.0]
-
-    def test_highest_new_alert_level_collapses_a_jump_into_one_alert(self):
-        from app.services.budget_helpers import highest_new_alert_level
-
-        levels = [0.75, 0.9, 1.0]
-        assert highest_new_alert_level(1.46, levels, set()) == 1.0
-        assert highest_new_alert_level(1.46, levels, {0.75}) == 1.0
-        assert highest_new_alert_level(1.46, levels, {0.75, 0.9}) == 1.0
-        assert highest_new_alert_level(1.46, levels, {0.75, 1.0}) is None
-        assert highest_new_alert_level(0.8, levels, set()) == 0.75
-        assert highest_new_alert_level(0.95, levels, {0.75}) == 0.9
-        assert highest_new_alert_level(0.8, levels, {0.75}) is None
-
 
 class TestEscalatedNotifications:
     def test_first_cross_creates_one_notification_per_level(self, db):

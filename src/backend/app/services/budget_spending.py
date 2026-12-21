@@ -12,36 +12,22 @@ from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.domain.budgets.spending import converted_spending_from_rows
 from app.models import Category, Expense
 from app.services.aggregation import fallback_rate as resolve_fallback_rate
-from app.services.aggregation import spending_breakdown_from_rows
 
 
 def converted_spending(rows, db: Session, target: str = "ARS") -> float:
     """Convert budget rows to the budget's currency, never summing nominally."""
     if target == "USD":
         fallback = resolve_fallback_rate(db)
-        rate = float(fallback["rate"]) if fallback and fallback.get("rate") else None
-        total = 0.0
-        for amount, currency, _fx_rate, _fx_date, _fx_source in rows:
-            if (currency or "ARS") == "USD":
-                total += abs(float(amount))
-            elif (currency or "ARS") == "ARS" and rate:
-                total += abs(float(amount)) / rate
-        return round(total, 2)
-
-    needs_fallback = any(
-        (currency or "ARS") != "ARS" and fx_rate is None
-        for _amount, currency, fx_rate, _fx_date, _fx_source in rows
-    )
-    fallback = resolve_fallback_rate(db) if needs_fallback else None
-    return spending_breakdown_from_rows(
-        (
-            (abs(float(amount)), currency, fx_rate, fx_date, fx_source)
-            for amount, currency, fx_rate, fx_date, fx_source in rows
-        ),
-        fallback=fallback,
-    ).converted_total
+    else:
+        needs_fallback = any(
+            (currency or "ARS") != "ARS" and fx_rate is None
+            for _amount, currency, fx_rate, _fx_date, _fx_source in rows
+        )
+        fallback = resolve_fallback_rate(db) if needs_fallback else None
+    return converted_spending_from_rows(rows, target=target, fallback=fallback)
 
 
 @dataclass

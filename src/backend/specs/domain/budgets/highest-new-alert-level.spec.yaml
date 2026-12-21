@@ -1,0 +1,33 @@
+version: 1
+target: app.domain.budgets.alerts:highest_new_alert_level
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "collapses a jump into the highest crossed level"
+    args: [1.46, [0.75, 0.9, 1.0], []]
+    expect: 1.0
+  - name: "keeps the highest level when a lower one was already sent"
+    args: [1.46, [0.75, 0.9, 1.0], [0.75]]
+    expect: 1.0
+  - name: "keeps the highest level when middle and lower were sent"
+    args: [1.46, [0.75, 0.9, 1.0], [0.75, 0.9]]
+    expect: 1.0
+  - name: "returns nothing when the highest level was already notified"
+    args: [1.46, [0.75, 0.9, 1.0], [0.75, 1.0]]
+    expect: null
+  - name: "returns the first level when only it was crossed"
+    args: [0.8, [0.75, 0.9, 1.0], []]
+    expect: 0.75
+  - name: "advances to the next level after the lower one was sent"
+    args: [0.95, [0.75, 0.9, 1.0], [0.75]]
+    expect: 0.9
+  - name: "returns nothing when the crossed level was already notified"
+    args: [0.8, [0.75, 0.9, 1.0], [0.75]]
+    expect: null
+  - name: "returns nothing below every threshold"
+    args: [0.5, [0.75, 0.9, 1.0], []]
+    expect: null
+  - name: "returns nothing when a higher level was already notified"
+    args: [1.0, [0.75, 0.9, 1.0], [2.0]]
+    expect: null
