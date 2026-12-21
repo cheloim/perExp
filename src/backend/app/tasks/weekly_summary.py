@@ -6,9 +6,9 @@ from zoneinfo import ZoneInfo
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
+from app.domain.money import format_money, format_totals
 from app.models import Setting, User
 from app.services.bot_reports import _current_week_range, build_weekly_report_data
-from app.services.money import format_money, format_totals
 from app.services.task_tracker import record_task_run
 
 logger = logging.getLogger(__name__)

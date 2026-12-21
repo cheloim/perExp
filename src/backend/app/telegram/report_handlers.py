@@ -5,7 +5,7 @@ import asyncio
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
-from app.services.money import format_totals
+from app.domain.money import format_totals
 from app.telegram.auth import _HELP_TEXT
 from app.telegram.formatting import _escape_html, _format_amount
 from app.telegram.runtime import bot_module, logger

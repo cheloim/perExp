@@ -74,6 +74,11 @@ jobs:
       - name: Silent Excepts
         run: python ../../scripts/validate_excepts.py
 
+      - name: Domain Spec Gate
+        run: |
+          pip install pyyaml
+          python scripts/spec_gate.py
+
   test:
     name: Backend Tests
     runs-on: ubuntu-latest

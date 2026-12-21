@@ -10,6 +10,7 @@ from sqlalchemy import desc, func
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
+from app.domain.money import format_money
 from app.metrics import EXPENSES_CREATED
 from app.models import Card, Category, Expense, ExpenseTag, Notification, Tag, User
 from app.schemas import ExpenseCreate, ExpenseResponse, ExpenseUpdate
@@ -23,7 +24,6 @@ from app.services.encryption import compute_hmac
 from app.services.expense_filters import apply_expense_filters
 from app.services.import_utils import _is_duplicate, _normalize_text
 from app.services.installments import create_future_installments, split_installments
-from app.services.money import format_money
 from app.services.notify import notification_excerpt
 from app.services.tag_sync import assign_tags_validated, sync_category_tag
 

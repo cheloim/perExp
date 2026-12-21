@@ -12,6 +12,7 @@ from datetime import date
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
+from app.domain.money import format_money
 from app.models import BudgetPlanCategory, Category, Setting, User
 from app.services import budget_plan
 from app.services.access import scoped_user_ids_for
@@ -21,7 +22,6 @@ from app.services.budget_helpers import (
     highest_new_alert_level,
 )
 from app.services.budget_spending import spending_for_category
-from app.services.money import format_money
 from app.services.notify import notify_user
 from app.services.task_tracker import record_task_run
 

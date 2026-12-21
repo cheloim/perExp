@@ -1,0 +1,36 @@
+version: 1
+target: app.domain.money:format_money
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "formats pesos with local symbol and separators"
+    args: [30000, "ARS"]
+    expect: "$ 30.000,00"
+  - name: "formats decimals with Argentine separators"
+    args: [1234.5, "ARS"]
+    expect: "$ 1.234,50"
+  - name: "formats dollars with U$S so they cannot be read as pesos"
+    args: [7, "USD"]
+    expect: "U$S 7,00"
+  - name: "formats dollar decimals with U$S"
+    args: [1234.5, "USD"]
+    expect: "U$S 1.234,50"
+  - name: "keeps the negative sign in front of the peso prefix"
+    args: [-500, "ARS"]
+    expect: "-$ 500,00"
+  - name: "keeps the negative sign in front of the dollar prefix"
+    args: [-7, "USD"]
+    expect: "-U$S 7,00"
+  - name: "formats zero"
+    args: [0, "ARS"]
+    expect: "$ 0,00"
+  - name: "treats a null currency as pesos"
+    args: [1500, null]
+    expect: "$ 1.500,00"
+  - name: "treats an empty currency as pesos"
+    args: [1500, ""]
+    expect: "$ 1.500,00"
+  - name: "normalizes a lowercase currency code"
+    args: [7, "usd"]
+    expect: "U$S 7,00"

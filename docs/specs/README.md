@@ -2,7 +2,16 @@
 
 - `architecture/` — System overview, data model, tech stack, API rules
 - `features/` — One feature spec per domain
+- `domain-specs.md` — Declarative domain specs: format, invariants, harness and gate
 - `openapi.yaml` — The API contract (curated)
+
+## Domain specs
+
+Pure domain rules under `src/backend/app/domain/` are covered by executable YAML specs
+in `src/backend/specs/domain/` (cases + invariants) and enforced by
+`src/backend/scripts/spec_gate.py`. See [`domain-specs.md`](domain-specs.md) for the
+schema, examples, invariant catalog and how to run the harness/gate. These are
+separate from the product-level `features/*.spec.yaml` files.
 
 ## Two OpenAPI files, two jobs
 

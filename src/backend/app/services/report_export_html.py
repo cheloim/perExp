@@ -9,8 +9,8 @@ from __future__ import annotations
 import re
 from html import escape
 
+from app.domain.money import format_money
 from app.services.date_utils import MONTHS_ES
-from app.services.money import format_money
 
 
 def _e(value: object) -> str:

@@ -23,6 +23,7 @@
 - [ ] Spec status is correct (`implemented` or `in-progress`)
 - [ ] `github_issue` field links to originating issue (if applicable)
 - [ ] Requirements match implementation
+- [ ] Domain declared + spec added/updated (if pure domain logic changed: `src/backend/app/domain/` + `src/backend/specs/domain/`)
 
 ## Documentation
 - [ ] `docs/<feature>.md` created/updated (if applicable)

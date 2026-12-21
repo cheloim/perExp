@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.domain.money import format_money
 from app.models import CategorizationReview, Category, Expense, User
 from app.services.categorization import (
     _fuzzy_preference_key,
@@ -35,7 +36,6 @@ from app.services.categorization import (
     match_keyword_tier,
 )
 from app.services.llm import LLMMessage, get_client
-from app.services.money import format_money
 
 logger = logging.getLogger(__name__)
 
