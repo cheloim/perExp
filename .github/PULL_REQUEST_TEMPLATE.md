@@ -28,7 +28,7 @@
 - [ ] `docs/<feature>.md` created/updated (if applicable)
 - [ ] `docs/Roadmap.md` updated OR `python scripts/generate_roadmap.py` run
 - [ ] `docs/Data-Model.md` updated (if entities/relations changed)
-- [ ] `docs/specs/openapi.yaml` updated + `npm run generate:api` run (if endpoints changed)
+- [ ] `docs/specs/openapi.yaml` updated + `src/api/client.ts` updated by hand (if endpoints changed)
 - [ ] `docs/_Sidebar.md` updated (if new page added)
 - [ ] `docs/Features.md` updated (if new feature)
 
