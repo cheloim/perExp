@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.loans.prepayments:prepayment_fee
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "charges the configured fee before the exemption date"
+    args: [10000, "0.0363", 2025-01-10, 240, 2025-02-01]
+    expect: 363
+  - name: "waives the fee on the exemption threshold"
+    args: [10000, "0.0363", 2025-01-10, 240, 2030-01-10]
+    expect: 0
+  - name: "charges a short-term prepayment before 180 days"
+    args: [10000, "0.0363", 2025-01-10, 12, 2025-07-08]
+    expect: 363
+  - name: "waives a short-term prepayment at the 180-day threshold"
+    args: [10000, "0.0363", 2025-01-10, 12, 2025-07-09]
+    expect: 0

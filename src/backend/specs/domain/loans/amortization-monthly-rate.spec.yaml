@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.loans.amortization:monthly_rate
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "zero TNA has no monthly rate"
+    args: [0]
+    expect: 0
+  - name: "1200 percent nominal annual becomes one percent monthly"
+    args: [1200]
+    expect: 1
+  - name: "2400 percent nominal annual becomes two percent monthly"
+    args: [2400]
+    expect: 2
+  - name: "accepts a decimal string"
+    args: ["12000"]
+    expect: 10
