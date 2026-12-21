@@ -66,7 +66,9 @@ endpoint `PUT /auth/me/preference` que **no existe**; está pendiente de correcc
 
 | Archivo | Estado |
 | --- | --- |
-| `api/client.ts` | **En uso** por 41 archivos. Es la única capa de API del frontend, escrita a mano contra `docs/specs/openapi.yaml`. |
+| `api/http.ts` | Infraestructura compartida: instancia Axios (`api`), almacenamiento y refresh de tokens, interceptores y step-up admin. |
+| `api/<dominio>.ts` | Módulos por dominio (`auth`, `taxonomy`, `expenses`, `budgets`, `recurring`, `dashboard`, `reports`, `analysis`, `investments`, `settings`, `notifications`, `groups`, `accounts`, `imports`, `capture`, `admin`), escritos a mano contra `docs/specs/openapi.yaml`. |
+| `api/client.ts` | Barrel de compatibilidad: re-exporta todos los símbolos de `http.ts` y los módulos por dominio; los consumidores existentes siguen importando de acá. |
 | `types/index.ts` | Tipos manuales en uso. |
 
 La generación automática de cliente y tipos se eliminó (#534): la capa de API es sólo la manual.
