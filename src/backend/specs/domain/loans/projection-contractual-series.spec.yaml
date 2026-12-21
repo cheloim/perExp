@@ -1,0 +1,80 @@
+version: 1
+target: app.domain.loans.projection:contractual_series
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "builds contractual points and counts only future interest as remaining"
+    args:
+      - as_of: "2026-01-10"
+        balance: "100000"
+        paid_installments: 0
+        installments:
+          - {number: 1, due_date: "2026-02-10", amount: "60000", capital: "59900", interest: "100", balance: "40000"}
+          - {number: 2, due_date: "2026-03-10", amount: "40150", capital: "40000", interest: "150", balance: "0"}
+      - 2026-02-15
+    expect:
+      points:
+        - {date: 2026-01-10, balance: 100000, installment: 0}
+        - {date: 2026-02-10, balance: 40000, installment: 1}
+        - {date: 2026-03-10, balance: 0, installment: 2}
+      end_date: 2026-03-10
+      payment: 60000
+      total_interest: 250
+      remaining_interest: 150
+      remaining_installments: 1
+      final_installment_amount: 40150
+  - name: "before the first due date all installments remain"
+    args:
+      - as_of: "2026-01-10"
+        balance: "100000"
+        paid_installments: 0
+        installments:
+          - {number: 1, due_date: "2026-02-10", amount: "60000", capital: "59900", interest: "100", balance: "40000"}
+          - {number: 2, due_date: "2026-03-10", amount: "40150", capital: "40000", interest: "150", balance: "0"}
+      - 2026-01-15
+    expect:
+      points:
+        - {date: 2026-01-10, balance: 100000, installment: 0}
+        - {date: 2026-02-10, balance: 40000, installment: 1}
+        - {date: 2026-03-10, balance: 0, installment: 2}
+      end_date: 2026-03-10
+      payment: 60000
+      total_interest: 250
+      remaining_interest: 250
+      remaining_installments: 2
+      final_installment_amount: 40150
+  - name: "never starts a future snapshot line in the future"
+    args:
+      - as_of: "2026-04-01"
+        balance: "100000"
+        paid_installments: 0
+        installments:
+          - {number: 1, due_date: "2026-02-10", amount: "60000", capital: "59900", interest: "100", balance: "40000"}
+          - {number: 2, due_date: "2026-03-10", amount: "40150", capital: "40000", interest: "150", balance: "0"}
+      - 2026-03-15
+    expect:
+      points:
+        - {date: 2026-03-15, balance: 100000, installment: 0}
+      end_date: 2026-03-10
+      payment: 60000
+      total_interest: 250
+      remaining_interest: 0
+      remaining_installments: 0
+      final_installment_amount: 40150
+  - name: "empty schedule ends at the clamped as-of date"
+    args:
+      - as_of: "2026-01-10"
+        balance: "100000"
+        paid_installments: 3
+        installments: []
+      - 2026-01-15
+    expect:
+      points:
+        - {date: 2026-01-10, balance: 100000, installment: 3}
+      end_date: 2026-01-10
+      payment: 0
+      total_interest: 0
+      remaining_interest: 0
+      remaining_installments: 0
+      final_installment_amount: null

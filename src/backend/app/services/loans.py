@@ -8,9 +8,8 @@ contract.
 from __future__ import annotations
 
 import logging
-import math
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 from decimal import Decimal
 
 import requests
@@ -18,6 +17,15 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import SessionLocal
+from app.domain.loans._decimal import TWO_PLACES, _dec, _float, _money, _rate, _uva_value
+from app.domain.loans.amortization import amortization_rows
+from app.domain.loans.prepayments import (
+    choose_prepayment_strategy,
+    prepayment_fee,
+    recalculate_after_prepayment,
+    reduce_term_rows,
+)
+from app.domain.loans.uva import parse_bcra_uva as _domain_parse_bcra_uva
 from app.models import (
     Loan,
     LoanInstallment,
@@ -38,35 +46,12 @@ from app.services import loan_schedules
 from app.services.access import scoped_user_ids_for
 from app.services.date_utils import add_months
 from app.services.encryption import compute_hmac
-from app.services.loan_math import (
-    TWO_PLACES,
-    _dec,
-    _float,
-    _money,
-    _rate,
-    _uva_value,
-    amortization_rows,
-    french_payment,
-    monthly_rate,
-)
 
 logger = logging.getLogger(__name__)
 
 # BCRA variable 31 = UVA (serie 7913), served by the v4 monetary series API.
 BCRA_UVA_URL = "https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/31?limit=1"
 UVA_FETCH_TIMEOUT = 10
-
-
-def fee_exemption_threshold(start_date: date, term_total: int) -> date:
-    """The greater of 25% of the term (rounded up) and 180 days from start."""
-    term_months = math.ceil(term_total * 0.25)
-    by_term = add_months(start_date, term_months)
-    by_days = start_date + timedelta(days=180)
-    return max(by_term, by_days)
-
-
-def is_fee_exempt(start_date: date, term_total: int, prepayment_date: date) -> bool:
-    return prepayment_date >= fee_exemption_threshold(start_date, term_total)
 
 
 def _entity_hmac(entity: str) -> str:
@@ -243,6 +228,25 @@ def _recalculate_pending(loan: Loan, new_balance: Decimal) -> None:
     _apply_rows(pending, amortization_rows(new_balance, loan.tna, len(pending)))
 
 
+def _row_dict(item: LoanInstallment) -> dict:
+    return {
+        "number": item.number,
+        "due_date": item.due_date,
+        "amount": item.amount,
+        "capital": item.capital,
+        "interest": item.interest,
+        "balance": item.balance,
+        "status": item.status,
+    }
+
+
+def _apply_domain_row(item: LoanInstallment, row: dict) -> None:
+    item.amount = row["amount"]
+    item.capital = row["capital"]
+    item.interest = row["interest"]
+    item.balance = row["balance"]
+
+
 def _recalculate_after_prepayment(
     pending: list[LoanInstallment],
     tna: Decimal,
@@ -250,72 +254,21 @@ def _recalculate_after_prepayment(
     new_balance: Decimal,
     prepayment_date: date,
 ) -> None:
-    """Recalculate rule B, prorating the first coupon by the advance date.
-
-    The next coupon accrues interest on the old balance until the advance and
-    on the reduced balance after it. A coupon that is already due is left
-    untouched; the reduced balance then impacts the following coupons.
-    """
+    """Apply the domain rule-B recalculation to pending ORM rows."""
     if not pending or new_balance <= 0:
         return
-
-    first = pending[0]
-    period_end = first.due_date
-    period_start = add_months(period_end, -1)
-
-    if prepayment_date >= period_end:
-        first_balance = _money(new_balance - _dec(first.capital))
-        if first_balance < 0:
-            first.capital = new_balance
-            first.amount = _money(_dec(first.capital) + _dec(first.interest))
-            first.balance = _money(0)
-            for item in pending[1:]:
-                item.status = "canceled"
-            return
-        first.balance = _money(first_balance)
-        remaining = pending[1:]
-        if remaining and first_balance > 0:
-            _apply_rows(remaining, amortization_rows(first_balance, tna, len(remaining)))
-        else:
-            for item in remaining:
-                item.status = "canceled"
-        return
-
-    if prepayment_date <= period_start:
-        _apply_rows(pending, amortization_rows(new_balance, tna, len(pending)))
-        return
-
-    period_days = (period_end - period_start).days
-    if period_days <= 0:
-        _apply_rows(pending, amortization_rows(new_balance, tna, len(pending)))
-        return
-
-    days_after = (period_end - prepayment_date).days
-    days_before = period_days - days_after
-    rate = monthly_rate(tna)
-    interest = _money(
-        rate
-        * (_dec(old_balance) * days_before + _dec(new_balance) * days_after)
-        / Decimal(period_days)
+    result = recalculate_after_prepayment(
+        [_row_dict(item) for item in pending],
+        tna,
+        old_balance,
+        new_balance,
+        prepayment_date,
     )
-    new_payment = french_payment(new_balance, tna, len(pending))
-    amount = max(new_payment, interest)
-    capital = _money(amount - interest)
-    if capital > new_balance:
-        capital = new_balance
-        amount = _money(capital + interest)
-
-    first.amount = _money(amount)
-    first.capital = capital
-    first.interest = interest
-    first.balance = _money(new_balance - capital)
-
-    remaining = pending[1:]
-    if remaining and first.balance > 0:
-        _apply_rows(remaining, amortization_rows(first.balance, tna, len(remaining)))
-    else:
-        for item in remaining:
-            item.status = "canceled"
+    by_number = {int(item.number): item for item in pending}
+    for row in result["updated"]:
+        _apply_domain_row(by_number[int(row["number"])], row)
+    for row in result["canceled"]:
+        by_number[int(row["number"])].status = "canceled"
 
 
 @dataclass
@@ -326,30 +279,6 @@ class ReduceTermResult:
     eliminated: list[LoanInstallment]
 
 
-def _prorated_first_interest(
-    first: LoanInstallment,
-    tna: Decimal,
-    old_balance: Decimal,
-    new_balance: Decimal,
-    prepayment_date: date,
-) -> Decimal:
-    period_end = first.due_date
-    period_start = add_months(period_end, -1)
-    rate = monthly_rate(tna)
-    if prepayment_date <= period_start:
-        return _money(new_balance * rate)
-    period_days = (period_end - period_start).days
-    if period_days <= 0:
-        return _money(new_balance * rate)
-    days_after = (period_end - prepayment_date).days
-    days_before = period_days - days_after
-    return _money(
-        rate
-        * (_dec(old_balance) * days_before + _dec(new_balance) * days_after)
-        / Decimal(period_days)
-    )
-
-
 def _reduce_term_rows(
     pending: list[LoanInstallment],
     tna: Decimal,
@@ -357,91 +286,22 @@ def _reduce_term_rows(
     new_balance: Decimal,
     prepayment_date: date,
 ) -> ReduceTermResult:
-    """Apply a reduce-term advance to a pending schedule.
-
-    The installment amount is the anchor: the first coupon is prorated when
-    the advance happens inside its period, then the same payment is applied to
-    the lower balance until the debt is cleared. Coupons that are no longer
-    needed are returned as ``eliminated`` so the caller can delete or cancel
-    them. The last active coupon absorbs the final adjustment.
-    """
-    if not pending or new_balance <= 0:
-        return ReduceTermResult([], list(pending))
-
-    first = pending[0]
-    payment = _dec(first.amount)
-    rate = monthly_rate(tna)
+    """Apply the domain reduce-term rule to pending ORM rows."""
+    result = reduce_term_rows(
+        [_row_dict(item) for item in pending],
+        tna,
+        old_balance,
+        new_balance,
+        prepayment_date,
+    )
+    by_number = {int(item.number): item for item in pending}
     active: list[LoanInstallment] = []
-    start_index = 1
-
-    if prepayment_date >= first.due_date:
-        # The coupon is already due: keep its amount and interest untouched.
-        if new_balance <= _dec(first.capital):
-            first.capital = _money(new_balance)
-            first.amount = _money(_dec(first.capital) + _dec(first.interest))
-            first.balance = _money(0)
-            return ReduceTermResult([first], pending[1:])
-        first.balance = _money(new_balance - _dec(first.capital))
-        active.append(first)
-        balance = _dec(first.balance)
-    else:
-        interest = _prorated_first_interest(first, tna, old_balance, new_balance, prepayment_date)
-        if new_balance + interest <= payment:
-            first.interest = interest
-            first.capital = _money(new_balance)
-            first.amount = _money(_dec(first.capital) + interest)
-            first.balance = _money(0)
-            return ReduceTermResult([first], pending[1:])
-        capital = _money(payment - interest)
-        if capital <= 0:
-            capital = _money(new_balance / Decimal(len(pending)))
-        capital = min(capital, new_balance)
-        first.interest = interest
-        first.capital = capital
-        first.amount = _money(_dec(first.capital) + interest)
-        first.balance = _money(new_balance - capital)
-        active.append(first)
-        balance = _dec(first.balance)
-
-    remaining = pending[start_index:]
-    for index, item in enumerate(remaining):
-        if balance <= 0:
-            return ReduceTermResult(active, remaining[index:])
-        interest = _money(balance * rate)
-        if balance + interest <= payment:
-            if balance <= TWO_PLACES * 5 and active:
-                # Absorb residual cents into the previous coupon instead of
-                # leaving a tiny extra installment.
-                last = active[-1]
-                last.amount = _money(_dec(last.amount) + balance)
-                last.capital = _money(_dec(last.capital) + balance)
-                last.balance = _money(0)
-                return ReduceTermResult(active, remaining[index:])
-            item.interest = interest
-            item.capital = _money(balance)
-            item.amount = _money(_dec(item.capital) + interest)
-            item.balance = _money(0)
-            active.append(item)
-            return ReduceTermResult(active, remaining[index + 1 :])
-        capital = _money(payment - interest)
-        if capital <= 0:
-            capital = _money(balance / Decimal(len(remaining) - index))
-        capital = min(capital, balance)
-        item.interest = interest
-        item.capital = capital
-        item.amount = _money(_dec(item.capital) + interest)
-        balance = _money(balance - capital)
-        item.balance = balance
+    for row in result["active"]:
+        item = by_number[int(row["number"])]
+        _apply_domain_row(item, row)
         active.append(item)
-
-    if balance > 0 and active:
-        # Reducing the balance at the same payment cannot need more coupons
-        # than the original schedule. This is a rounding safety net.
-        last = active[-1]
-        last.capital = _money(_dec(last.capital) + balance)
-        last.amount = _money(_dec(last.amount) + balance)
-        last.balance = _money(0)
-    return ReduceTermResult(active, [])
+    eliminated = [by_number[int(row["number"])] for row in result["eliminated"]]
+    return ReduceTermResult(active, eliminated)
 
 
 def create_loan(db: Session, user: User, data: LoanCreate) -> Loan:
@@ -794,8 +654,7 @@ def _prepayment_amounts(
                 )
             amount_ars = _money(amount * uva.value)
 
-    exempt = is_fee_exempt(loan.start_date, contract_term_total, data.date)
-    fee = _money(0) if exempt else _money(amount_ars * _dec(loan.fee_rate))
+    fee = prepayment_fee(amount_ars, loan.fee_rate, loan.start_date, contract_term_total, data.date)
     new_balance = _money(old_balance - amount)
     if new_balance < 0:
         new_balance = _money(0)
@@ -849,19 +708,14 @@ def _choose_prepayment_strategy(
     new_balance: Decimal,
     prepayment_date: date,
 ) -> str:
-    """Choose reduce_term when it annuls at least one full installment."""
-    if new_balance <= 0 or not pending:
-        return "reduce_term"
-    result = _reduce_term_rows(
-        _clone_installments(pending),
+    """Delegate the strategy choice to the pure domain rule."""
+    return choose_prepayment_strategy(
+        [_row_dict(item) for item in pending],
         loan.tna,
         old_balance,
         new_balance,
         prepayment_date,
     )
-    if result.active and len(result.active) < len(pending):
-        return "reduce_term"
-    return "reduce_installment"
 
 
 def _store_prepayment_impact_values(
@@ -1150,9 +1004,12 @@ def _replay_matching_baseline(
             for event in baseline_events:
                 if event.amount_ars is None:
                     continue
-                exempt = is_fee_exempt(loan.start_date, contract_term_total, event.date)
-                expected_fee = (
-                    _money(0) if exempt else _money(event.amount_ars * _dec(loan.fee_rate))
+                expected_fee = prepayment_fee(
+                    event.amount_ars,
+                    loan.fee_rate,
+                    loan.start_date,
+                    contract_term_total,
+                    event.date,
                 )
                 if abs(event.fee - expected_fee) > Decimal("0.01"):
                     raise manual_changes
@@ -1360,8 +1217,13 @@ def _edited_prepayment_values(
     fee = _dec(prepayment.fee)
     if amount_changed or date_changed:
         contract_term_total = loan_schedules.contract_term_total(loan, db)
-        exempt = is_fee_exempt(loan.start_date, contract_term_total, new_date)
-        fee = _money(0) if exempt else _money((amount_ars or Decimal(0)) * _dec(loan.fee_rate))
+        fee = prepayment_fee(
+            amount_ars or Decimal(0),
+            loan.fee_rate,
+            loan.start_date,
+            contract_term_total,
+            new_date,
+        )
 
     return {
         "date": new_date,
@@ -1619,29 +1481,14 @@ def delete_loan(db: Session, user: User, loan_id: int) -> dict:
 
 def parse_bcra_uva(payload: dict) -> dict | None:
     """Read the latest UVA value from the BCRA v4 (or legacy v3) response."""
-    candidates: list[tuple[date, Decimal]] = []
-    for item in payload.get("results") or []:
-        rows = item.get("detalle") if isinstance(item, dict) else None
-        if not rows:
-            rows = [item] if isinstance(item, dict) else []
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            raw_date = row.get("fecha")
-            raw_value = row.get("valor")
-            if raw_date is None or raw_value is None:
-                continue
-            try:
-                parsed_date = date.fromisoformat(str(raw_date)[:10])
-                parsed_value = _uva_value(raw_value)
-            except (TypeError, ValueError):
-                continue
-            if parsed_value > 0:
-                candidates.append((parsed_date, parsed_value))
-    if not candidates:
+    parsed = _domain_parse_bcra_uva(payload)
+    if parsed is None:
         return None
-    latest_date, latest_value = max(candidates, key=lambda row: row[0])
-    return {"date": latest_date, "value": latest_value, "source": "BCRA"}
+    return {
+        "date": parsed["date"],
+        "value": _uva_value(parsed["value"]),
+        "source": parsed["source"],
+    }
 
 
 def fetch_bcra_uva() -> dict | None:

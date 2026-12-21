@@ -1,0 +1,21 @@
+version: 1
+target: app.domain.loans.amortization:french_payment
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "zero rate splits the principal evenly"
+    args: [120000, 0, 12]
+    expect: 10000
+  - name: "one installment adds the monthly interest to the principal"
+    args: [100000, 12, 1]
+    expect: 101000
+  - name: "two installments at one percent monthly match the French payment"
+    args: [20100, 12, 2]
+    expect: 10201
+  - name: "non-positive installments return zero"
+    args: [120000, 36, 0]
+    expect: 0
+  - name: "non-positive principal returns zero"
+    args: [0, 36, 12]
+    expect: 0

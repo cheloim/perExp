@@ -47,29 +47,6 @@ def _client(db, user) -> TestClient:
     return TestClient(app)
 
 
-def test_parse_v4_and_legacy_bcra_payloads():
-    v4 = {
-        "results": [
-            {
-                "idVariable": 31,
-                "detalle": [
-                    {"fecha": "2026-12-15", "valor": 2245.53},
-                    {"fecha": "2026-12-14", "valor": 2240.65},
-                ],
-            }
-        ]
-    }
-    legacy = {"results": [{"fecha": "2026-12-14", "valor": "2240.65"}]}
-
-    assert loans.parse_bcra_uva(v4) == {
-        "date": date(2026, 12, 15),
-        "value": Decimal("2245.530000"),
-        "source": "BCRA",
-    }
-    assert loans.parse_bcra_uva(legacy)["value"] == Decimal("2240.650000")
-    assert loans.parse_bcra_uva({"results": []}) is None
-
-
 def test_fetch_bcra_uva_reads_variable_31(monkeypatch):
     seen = {}
 

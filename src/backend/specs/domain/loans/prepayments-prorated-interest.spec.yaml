@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.loans.prepayments:prorated_interest
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "splits the period interest between old and new balance"
+    args: [2026-02-10, 12, 62000, 31000, 2026-01-25]
+    expect: 460
+  - name: "uses the new balance when the advance happens at period start"
+    args: [2026-02-10, 12, 62000, 31000, 2026-01-10]
+    expect: 310
+  - name: "uses the old balance when the advance happens on the due date"
+    args: [2026-02-10, 12, 62000, 31000, 2026-02-10]
+    expect: 620
+  - name: "zero TNA produces no interest"
+    args: [2026-02-10, 0, 62000, 31000, 2026-01-25]
+    expect: 0
