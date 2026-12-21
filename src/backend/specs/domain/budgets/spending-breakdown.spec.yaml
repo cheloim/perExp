@@ -1,0 +1,40 @@
+version: 1
+target: app.domain.budgets.spending:SpendingBreakdown
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "exposes every breakdown field"
+    kwargs:
+      totals: {ARS: 100.0, USD: 20.0}
+      converted_total: 20100.0
+      rate: 1000.0
+      rate_date: 2026-11-15
+      rate_source: "BNA"
+      missing_fx: 0
+      fallback_used: false
+    expect:
+      totals: {ARS: 100.0, USD: 20.0}
+      converted_total: 20100.0
+      rate: 1000.0
+      rate_date: 2026-11-15
+      rate_source: "BNA"
+      missing_fx: 0
+      fallback_used: false
+  - name: "allows a breakdown with no FX rate"
+    kwargs:
+      totals: {USD: 20.0}
+      converted_total: 0.0
+      rate: null
+      rate_date: null
+      rate_source: null
+      missing_fx: 1
+      fallback_used: false
+    expect:
+      totals: {USD: 20.0}
+      converted_total: 0.0
+      rate: null
+      rate_date: null
+      rate_source: null
+      missing_fx: 1
+      fallback_used: false

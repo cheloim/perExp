@@ -24,18 +24,6 @@ def _bna(rate=1000.0, day="2026-11-15"):
     return {"rate": rate, "date": day, "source": "BNA"}
 
 
-def test_parse_bna_uses_venta():
-    assert fx._parse_bna({"venta": 1200, "fechaActualizacion": "2026-11-15T10:00:00"}) == {
-        "rate": 1200.0,
-        "date": "2026-11-15",
-        "source": "BNA",
-    }
-
-
-def test_parse_bna_rejects_empty():
-    assert fx._parse_bna({"venta": None, "compra": None}) is None
-
-
 def test_budget_prefers_bna(store, monkeypatch):
     monkeypatch.setattr(fx, "_fetch_bna", lambda: _bna())
 

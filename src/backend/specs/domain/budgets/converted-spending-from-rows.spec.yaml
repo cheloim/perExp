@@ -1,0 +1,51 @@
+version: 1
+target: app.domain.budgets.spending:converted_spending_from_rows
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "converts USD to ARS with the snapshot and compares absolute amounts"
+    args:
+      - - [-100, "ARS", null, null, null]
+        - [10, "USD", 1000.0, "2026-11-15", "BNA"]
+    expect: 10100.0
+  - name: "uses the fallback snapshot for a missing USD rate in ARS mode"
+    args:
+      - - [10, "USD", null, null, null]
+    kwargs:
+      fallback: {rate: 1200.0, date: "2026-11-16", source: "BNA"}
+    expect: 12000.0
+  - name: "never counts nominal USD without a usable rate in ARS mode"
+    args:
+      - - [100, "ARS", null, null, null]
+        - [10, "USD", null, null, null]
+    expect: 100.0
+  - name: "adds USD and converts ARS with the current rate for a USD budget"
+    args:
+      - - [-10, "USD", null, null, null]
+        - [-5000, "ARS", null, null, null]
+    kwargs:
+      target: "USD"
+      fallback: {rate: 1000.0, date: "2026-11-16", source: "BNA"}
+    expect: 15.0
+  - name: "uses the fallback rate for ARS rows in USD mode instead of row snapshots"
+    args:
+      - - [1000, "ARS", 500.0, "2026-11-15", "BNA"]
+    kwargs:
+      target: "USD"
+      fallback: {rate: 1000.0, date: "2026-11-16", source: "BNA"}
+    expect: 1.0
+  - name: "keeps only USD when there is no rate for a USD budget"
+    args:
+      - - [10, "USD", null, null, null]
+        - [5000, "ARS", null, null, null]
+    kwargs:
+      target: "USD"
+    expect: 10.0
+  - name: "rounds a USD budget total to two decimals"
+    args:
+      - - [1000, "ARS", null, null, null]
+    kwargs:
+      target: "USD"
+      fallback: {rate: 3.0, date: "2026-11-16", source: "BNA"}
+    expect: 333.33
