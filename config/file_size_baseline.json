@@ -1,0 +1,30 @@
+{
+  "threshold": 650,
+  "files": {
+    "src/backend/app/routers/analysis.py": 743,
+    "src/backend/app/services/bot_reports.py": 823,
+    "src/backend/app/services/budget_plan.py": 1218,
+    "src/backend/app/services/categorization_review.py": 858,
+    "src/backend/app/services/loans.py": 1593,
+    "src/backend/app/services/monthly_report_data.py": 1062,
+    "src/backend/app/telegram/parsing.py": 823,
+    "src/backend/app/telegram/payment_handlers.py": 697,
+    "src/frontend/src/App.tsx": 841,
+    "src/frontend/src/components/ExpenseModals.tsx": 1154,
+    "src/frontend/src/components/UserPanel.tsx": 1332,
+    "src/frontend/src/components/assistant/AssistantShell.tsx": 999,
+    "src/frontend/src/pages/AdminPage.tsx": 1819,
+    "src/frontend/src/pages/CategoryDashboard.tsx": 949,
+    "src/frontend/src/pages/ClasificacionPage.tsx": 730,
+    "src/frontend/src/pages/Dashboard.tsx": 1618,
+    "src/frontend/src/pages/GuidePage.tsx": 1387,
+    "src/frontend/src/pages/InstallmentsPage.tsx": 814,
+    "src/frontend/src/pages/InvestmentsPage.tsx": 1924,
+    "src/frontend/src/pages/LandingPage.tsx": 1489,
+    "src/frontend/src/pages/LoginPage.tsx": 928,
+    "src/frontend/src/pages/ReportDetailPage.tsx": 985,
+    "src/frontend/src/pages/admin/CategorizationReviewTab.tsx": 727,
+    "src/frontend/src/pages/changes/FeatureMockups.tsx": 2129,
+    "src/frontend/src/types/index.ts": 907
+  }
+}

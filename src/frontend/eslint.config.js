@@ -21,6 +21,30 @@ export default tseslint.config(
     },
   },
   {
+    files: ["src/components/**/*.{ts,tsx}", "src/hooks/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "../pages",
+                "../pages/*",
+                "../../pages",
+                "../../pages/*",
+                "**/pages",
+                "**/pages/*",
+              ],
+              message:
+                "components y hooks no pueden importar pages; extraé la lógica compartida a components, hooks o utils.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     ignores: [
       "dist/",
       "node_modules/",

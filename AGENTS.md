@@ -35,7 +35,7 @@ React, deploy con Podman Compose.
 |---|---|---|
 | Loop interno | mientras editás | `npx vitest run <archivo>` / `pytest tests/<archivo>` |
 | Loop interno (dominio) | al tocar `app/domain/` o specs | `cd src/backend && pytest tests/test_domain_specs.py` |
-| Antes de commit | cada commit | `./scripts/lint.sh` (sólo estático) |
+| Antes de commit | cada commit | `./scripts/lint.sh` (sólo estático; incluye Architecture y File Size) |
 | Antes del PR | una vez, al terminar | `./scripts/verify.sh` |
 | Funcional | sólo si tocás routers, imports o deploy | `./scripts/smoke.sh`, una vez |
 
@@ -59,6 +59,10 @@ los pisos suben con tests nuevos y no bajan. No borres tests para destrabar un P
 `verify.sh` también corre `src/backend/scripts/spec_gate.py` (y el job `backend` de CI
 hace lo mismo): falla si una función o clase declarada en `__all__` bajo
 `app/domain/` no tiene un `target` en `src/backend/specs/domain/`.
+
+`verify.sh` (bloque Arquitectura), `lint.sh` y el job `backend` de CI también corren
+`scripts/validate_architecture.py` (límites de capas) y `scripts/validate_file_size.py`
+(ratchet de tamaño, baseline en `config/file_size_baseline.json`).
 
 ## 4. Paths
 
@@ -129,6 +133,23 @@ routers, o si un gap documentado se arregla sin achicar el baseline.
   `scripts/spec_gate_frontend.mjs` en `verify.sh`. Helpers con Date, storage, DOM o
   QueryClient siguen en tests imperativos.
 - Formato completo, catálogo y ejemplos backend/frontend en `docs/specs/domain-specs.md`.
+
+### Límites del monolito modular y ratchet de tamaño
+
+- **Capas del backend**: `app/services`, `app/tasks`, `app/telegram`, `app/whatsapp`,
+  `app/models`, `app/schemas` y `app/admin` no importan `app.routers`
+  (`app/domain` ya lo cubre `spec_gate.py`). `app/models` no importa
+  `routers`/`services`/`tasks`/`telegram`/`whatsapp`; `app/schemas` y `app/domain`
+  tampoco importan `app.database`. Los modelos sí pueden importar `app.database` para
+  `Base`. `app/database.py` no importa capas de la app. El gate es
+  `scripts/validate_architecture.py`.
+- **Borde del frontend**: `src/components/**` y `src/hooks/**` no importan `pages/**`
+  (regla ESLint `no-restricted-imports`).
+- **Tamaño de archivos**: `scripts/validate_file_size.py` falla con un archivo nuevo de
+  más de 650 líneas o con un legado que crece sobre su valor congelado en
+  `config/file_size_baseline.json`. El baseline se regenera con
+  `python scripts/validate_file_size.py --write-baseline` sólo al achicar legados, nunca
+  para permitir que crezcan.
 
 ## 7. Agentes en paralelo
 

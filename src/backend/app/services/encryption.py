@@ -1,11 +1,14 @@
 import base64
 import hashlib
-import hmac
 import logging
 import os
-import unicodedata
 
 from cryptography.fernet import Fernet
+
+from app.text_search import (  # noqa: F401 — re-exported for existing callers
+    compute_hmac,
+    tokenize_description,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,36 +52,6 @@ def decrypt_value(value: str) -> str:
     except Exception as e:
         logger.warning(f"Decryption failed for value starting with '{value[:30]}...': {e}")
         return "[encrypted]"
-
-
-def compute_hmac(value: str) -> str:
-    """Compute HMAC-SHA256 for lookup columns.
-
-    Uses ENCRYPTION_KEY if set, falls back to SECRET_KEY.
-    """
-    if not value:
-        return value
-    secret = os.getenv("ENCRYPTION_KEY", "") or os.getenv("SECRET_KEY", "")
-    return hmac.new(secret.encode(), value.encode(), hashlib.sha256).hexdigest()
-
-
-def tokenize_description(text: str) -> str:
-    """Tokenize description for search.
-
-    Converts 'Farmacía $1500 medicamentos' → 'farmacia 1500 medicamentos'
-
-    - Lowercase
-    - Remove accents (NFD decomposition)
-    - Keep only alphanumeric + spaces
-    - Collapse multiple spaces
-    """
-    if not text:
-        return text
-    text = text.lower()
-    text = unicodedata.normalize("NFD", text)
-    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
-    text = "".join(c if c.isalnum() or c.isspace() else " " for c in text)
-    return " ".join(text.split())
 
 
 def is_encrypted(value: str) -> bool:

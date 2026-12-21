@@ -74,6 +74,14 @@ jobs:
       - name: Silent Excepts
         run: python ../../scripts/validate_excepts.py
 
+      - name: Architecture
+        working-directory: .
+        run: python scripts/validate_architecture.py
+
+      - name: File Size
+        working-directory: .
+        run: python scripts/validate_file_size.py
+
       - name: Domain Spec Gate
         run: |
           pip install pyyaml
