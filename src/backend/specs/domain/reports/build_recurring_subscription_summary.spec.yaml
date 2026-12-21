@@ -1,0 +1,33 @@
+version: 1
+target: app.domain.reports.summaries:build_recurring_subscription_summary
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "groups descriptions with trimming and sorts by amount"
+    args:
+      - - {description: "Netflix", amount: 1000.0}
+        - {description: " Netflix ", amount: 500.0}
+        - {description: "Spotify", amount: 2000.0}
+        - {description: null, amount: 300.0}
+    expect:
+      items:
+        - {description: "Spotify", amount: 2000.0}
+        - {description: "Netflix", amount: 1500.0}
+        - {description: "", amount: 300.0}
+      count: 3
+      total: 3800.0
+  - name: "uses absolute amounts"
+    args:
+      - [{description: "Ajuste", amount: -500.0}]
+    expect:
+      items:
+        - {description: "Ajuste", amount: 500.0}
+      count: 1
+      total: 500.0
+  - name: "returns empty items and zero total without entries"
+    args: [[]]
+    expect:
+      items: []
+      count: 0
+      total: 0

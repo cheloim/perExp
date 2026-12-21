@@ -1,0 +1,23 @@
+version: 1
+target: app.domain.reports.summaries:build_budget_section
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "classifies budget rows by percentage and totals them"
+    args:
+      - - {category_name: "Ocio", has_budget: true, budget_amount: 1000.0, spent_amount: 850.0, avg_monthly: 500.0}
+        - {category_name: "Ignorada", has_budget: false, budget_amount: 999.0, spent_amount: 999.0, avg_monthly: 1.0}
+        - {category_name: "Comida", has_budget: true, budget_amount: 500.0, spent_amount: 500.0, avg_monthly: null}
+        - {category_name: "Cero", has_budget: true, budget_amount: 0, spent_amount: 50.0, avg_monthly: 0}
+    expect:
+      budgets:
+        - {category_name: "Ocio", budget_amount: 1000.0, spent: 850.0, percentage: 85.0, status: "warning", avg_monthly: 500.0}
+        - {category_name: "Comida", budget_amount: 500.0, spent: 500.0, percentage: 100.0, status: "exceeded", avg_monthly: null}
+        - {category_name: "Cero", budget_amount: 0.0, spent: 50.0, percentage: 0, status: "ok", avg_monthly: 0}
+      budget_summary: {total_budget: 1500.0, total_spent: 1400.0, total_percentage: 93.3}
+  - name: "returns empty budgets and zero summary without budgeted rows"
+    args: [[]]
+    expect:
+      budgets: []
+      budget_summary: {total_budget: 0.0, total_spent: 0.0, total_percentage: 0}

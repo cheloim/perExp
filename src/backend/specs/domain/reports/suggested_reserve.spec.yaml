@@ -1,0 +1,31 @@
+version: 1
+target: app.domain.reports.formatting:suggested_reserve
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "suggests a reserve from a single discretionary category average"
+    args:
+      - [{name: "Ocio", average: 200000.0}]
+    expect: 230000
+  - name: "uses the largest matching discretionary category"
+    args:
+      - - {name: "Supermercado", average: 500000.0}
+        - {name: "Salidas", average: 200000.0}
+        - {name: "Turismo", average: 100000.0}
+    expect: 230000
+  - name: "matches discretionary tokens case-insensitively"
+    args:
+      - [{name: "ENTRETENIMIENTO", average: 50000.0}]
+    expect: 60000
+  - name: "returns null when no category is discretionary"
+    args:
+      - [{name: "Supermercado", average: 200000.0}]
+    expect: null
+  - name: "returns null when the best average is not positive"
+    args:
+      - [{name: "Ocio", average: 0.0}]
+    expect: null
+  - name: "returns null for an empty comparison"
+    args: [[]]
+    expect: null

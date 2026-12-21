@@ -1,0 +1,15 @@
+version: 1
+target: app.domain.reports.metrics:build_weekend_data
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "splits weekend and weekday totals"
+    args: [1000.0, 300.0]
+    expect: {weekend: 300.0, weekday: 700.0}
+  - name: "returns all spending as weekday when weekend is zero"
+    args: [500.0, 0.0]
+    expect: {weekend: 0.0, weekday: 500.0}
+  - name: "returns zero weekday when all spending happened on the weekend"
+    args: [1000.0, 1000.0]
+    expect: {weekend: 1000.0, weekday: 0.0}

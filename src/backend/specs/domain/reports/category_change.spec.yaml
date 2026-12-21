@@ -1,0 +1,21 @@
+version: 1
+target: app.domain.reports.metrics:category_change
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "computes a change against a positive previous value"
+    args: [120.0, 100.0]
+    expect: 20.0
+  - name: "computes a negative change against a positive previous value"
+    args: [90.0, 100.0]
+    expect: -10.0
+  - name: "treats a new positive category as plus one hundred percent"
+    args: [50.0, 0.0]
+    expect: 100.0
+  - name: "returns zero when both values are zero"
+    args: [0.0, 0.0]
+    expect: 0.0
+  - name: "reports a full drop against a positive previous value"
+    args: [0.0, 100.0]
+    expect: -100.0
