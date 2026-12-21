@@ -1,0 +1,15 @@
+version: 1
+target: src/utils/dateRange.ts:parseDateRangePreset
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "accepts a known preset"
+    args: ["3m"]
+    expect: "3m"
+  - name: "rejects an unknown preset"
+    args: ["4m"]
+    expect: !undefined
+  - name: "rejects null"
+    args: [null]
+    expect: !undefined

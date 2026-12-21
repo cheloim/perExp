@@ -122,11 +122,13 @@ routers, o si un gap documentado se arregla sin achicar el baseline.
   `src/backend/tests/test_domain_specs.py` + `src/backend/tests/spec_support/`.
 - **Sin equipo central**: harness, specs y gate viven en el repo; cualquier persona
   agrega casos o specs en su PR.
-- **Integración/UI siguen imperativas**: routers, DB, auth, bots y frontend se testean
-  con tests de comportamiento normales (pytest/Vitest/Playwright).
-- **Frontend puro (cuando se agregue)**: usará el mismo formato YAML bajo
-  `src/frontend/specs/` con un runner Vitest.
-- Formato completo, catálogo y ejemplo frontend en `docs/specs/domain-specs.md`.
+- **Integración/UI siguen imperativas**: routers, DB, auth, bots y componentes React se
+  testean con tests de comportamiento normales (pytest/Vitest/Playwright).
+- **Frontend puro**: mismas domain specs YAML bajo `src/frontend/specs/` con el runner
+  Vitest `src/frontend/src/specs/domainSpecs.test.ts` y el gate
+  `scripts/spec_gate_frontend.mjs` en `verify.sh`. Helpers con Date, storage, DOM o
+  QueryClient siguen en tests imperativos.
+- Formato completo, catálogo y ejemplos backend/frontend en `docs/specs/domain-specs.md`.
 
 ## 7. Agentes en paralelo
 

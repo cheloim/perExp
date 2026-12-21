@@ -1,0 +1,30 @@
+version: 1
+target: src/utils/csv.ts:toCsv
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "incluye el encabezado una sola vez"
+    args:
+      - ["fecha", "monto"]
+      - [["2026-10-13", 100]]
+    expect: |-
+      fecha,monto
+      2026-10-13,100
+  - name: "escapa comas, comillas y saltos de línea"
+    args:
+      - ["a"]
+      - [["comas, adentro"], ['con "comillas"'], ["dos\nlineas"]]
+    expect: |-
+      a
+      "comas, adentro"
+      "con ""comillas"""
+      "dos
+      lineas"
+  - name: "deja vacíos los null y undefined, pero conserva el 0"
+    args:
+      - ["a", "b", "c"]
+      - [[null, !undefined, 0]]
+    expect: |-
+      a,b,c
+      ,,0

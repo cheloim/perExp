@@ -1,0 +1,55 @@
+version: 1
+target: src/utils/whatsNew.ts:shouldShowWhatsNew
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "shows on the home page when neither the user nor the device dismissed it"
+    args:
+      - pathname: "/"
+        latestVersion: "v1.6"
+        localDismissedVersion: null
+        user: { onboarding_completed: true, whats_new_dismissed_version: null }
+    expect: true
+  - name: "never schedules the modal while /auth/me is still loading"
+    args:
+      - pathname: "/"
+        latestVersion: "v1.6"
+        localDismissedVersion: null
+        user: !undefined
+    expect: false
+  - name: "waits for onboarding to finish"
+    args:
+      - pathname: "/"
+        latestVersion: "v1.6"
+        localDismissedVersion: null
+        user: { onboarding_completed: false, whats_new_dismissed_version: null }
+    expect: false
+  - name: "respects the dismissal recorded on another device"
+    args:
+      - pathname: "/"
+        latestVersion: "v1.6"
+        localDismissedVersion: null
+        user: { onboarding_completed: true, whats_new_dismissed_version: "v1.6" }
+    expect: false
+  - name: "respects a dismissal already stored on this device"
+    args:
+      - pathname: "/"
+        latestVersion: "v1.6"
+        localDismissedVersion: "v1.6"
+        user: { onboarding_completed: true, whats_new_dismissed_version: null }
+    expect: false
+  - name: "ignores a dismissal for an older release"
+    args:
+      - pathname: "/"
+        latestVersion: "v1.6"
+        localDismissedVersion: "v1.5"
+        user: { onboarding_completed: true, whats_new_dismissed_version: "v1.5" }
+    expect: true
+  - name: "does not open outside the home page"
+    args:
+      - pathname: "/expenses"
+        latestVersion: "v1.6"
+        localDismissedVersion: null
+        user: { onboarding_completed: true, whats_new_dismissed_version: null }
+    expect: false

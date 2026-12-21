@@ -1,0 +1,54 @@
+version: 1
+target: src/utils/notifications.ts:resolveNotificationTarget
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "sends budget warnings to /budget — #455 sent them to /budgets, a route that does not exist"
+    args:
+      - { type: "budget_warning", data: { status: "exceeded" } }
+    expect: { kind: "navigate", path: "/budget" }
+  - name: "sends uncategorized expenses to the expenses list"
+    args:
+      - { type: "uncategorized_expenses", data: {} }
+    expect: { kind: "navigate", path: "/expenses?uncategorized=1" }
+  - name: "sends category suggestions to the expenses list"
+    args:
+      - { type: "category_suggestions", data: {} }
+    expect: { kind: "navigate", path: "/expenses?category_suggestions=1" }
+  - name: "sends detected recurring expenses to the scheduled list"
+    args:
+      - { type: "auto_recurring_detected", data: {} }
+    expect: { kind: "navigate", path: "/installments?filter=recurring" }
+  - name: "sends an executed recurring charge to the scheduled list"
+    args:
+      - { type: "recurring_executed", data: {} }
+    expect: { kind: "navigate", path: "/installments?filter=recurring" }
+  - name: "sends an import notification to its job"
+    args:
+      - { type: "import_ready", data: { job_id: 42 } }
+    expect: { kind: "navigate", path: "/import-jobs/42" }
+  - name: "has nowhere to send an import notification without a job id"
+    args:
+      - { type: "import_ready", data: {} }
+    expect: null
+  - name: "downloads a ready monthly report instead of navigating"
+    args:
+      - { type: "monthly_report_ready", data: { month: "2026-09" } }
+    expect: { kind: "download", month: "2026-09" }
+  - name: "has nowhere to send a queued monthly report"
+    args:
+      - { type: "monthly_report_queued", data: {} }
+    expect: null
+  - name: "leaves a group invitation to its own accept/reject buttons"
+    args:
+      - { type: "group_invitation", data: { member_id: 3 } }
+    expect: null
+  - name: "sends a release announcement to its version page"
+    args:
+      - { type: "whats_new", data: { version: "v1.6" } }
+    expect: { kind: "navigate", path: "/changes/v1.6" }
+  - name: "has nowhere to send a release announcement without a version"
+    args:
+      - { type: "whats_new", data: {} }
+    expect: null

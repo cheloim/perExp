@@ -1,0 +1,37 @@
+version: 1
+target: src/utils/savedViews.ts:addSavedView
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "replaces a view with the same name instead of duplicating it"
+    args:
+      - [{ id: "1000-trimestre", name: "Trimestre", params: "range=3m", createdAt: 1000 }]
+      - { id: "2000-trimestre", name: "trimestre", params: "range=6m", createdAt: 2000 }
+    expect:
+      - { id: "2000-trimestre", name: "trimestre", params: "range=6m", createdAt: 2000 }
+  - name: "keeps at most ten views, newest first"
+    args:
+      -
+        - { id: "11-vista-11", name: "Vista 11", params: "q=11", createdAt: 11 }
+        - { id: "10-vista-10", name: "Vista 10", params: "q=10", createdAt: 10 }
+        - { id: "9-vista-9", name: "Vista 9", params: "q=9", createdAt: 9 }
+        - { id: "8-vista-8", name: "Vista 8", params: "q=8", createdAt: 8 }
+        - { id: "7-vista-7", name: "Vista 7", params: "q=7", createdAt: 7 }
+        - { id: "6-vista-6", name: "Vista 6", params: "q=6", createdAt: 6 }
+        - { id: "5-vista-5", name: "Vista 5", params: "q=5", createdAt: 5 }
+        - { id: "4-vista-4", name: "Vista 4", params: "q=4", createdAt: 4 }
+        - { id: "3-vista-3", name: "Vista 3", params: "q=3", createdAt: 3 }
+        - { id: "2-vista-2", name: "Vista 2", params: "q=2", createdAt: 2 }
+      - { id: "12-vista-12", name: "Vista 12", params: "q=12", createdAt: 12 }
+    expect:
+      - { id: "12-vista-12", name: "Vista 12", params: "q=12", createdAt: 12 }
+      - { id: "11-vista-11", name: "Vista 11", params: "q=11", createdAt: 11 }
+      - { id: "10-vista-10", name: "Vista 10", params: "q=10", createdAt: 10 }
+      - { id: "9-vista-9", name: "Vista 9", params: "q=9", createdAt: 9 }
+      - { id: "8-vista-8", name: "Vista 8", params: "q=8", createdAt: 8 }
+      - { id: "7-vista-7", name: "Vista 7", params: "q=7", createdAt: 7 }
+      - { id: "6-vista-6", name: "Vista 6", params: "q=6", createdAt: 6 }
+      - { id: "5-vista-5", name: "Vista 5", params: "q=5", createdAt: 5 }
+      - { id: "4-vista-4", name: "Vista 4", params: "q=4", createdAt: 4 }
+      - { id: "3-vista-3", name: "Vista 3", params: "q=3", createdAt: 3 }

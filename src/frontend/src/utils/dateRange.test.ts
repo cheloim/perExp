@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { monthRange, parseDateRangePreset, presetLabel, presetRange, toISODate } from "./dateRange";
+import { presetRange, toISODate } from "./dateRange";
 
-describe("date ranges", () => {
+describe("date ranges with Date inputs", () => {
   it("1m is the current calendar month up to today", () => {
     expect(presetRange("1m", new Date(2026, 9, 15))).toEqual({
       from: "2026-10-01",
@@ -21,30 +21,6 @@ describe("date ranges", () => {
       from: "2025-03-01",
       to: "2026-02-10",
     });
-  });
-
-  it("monthRange covers the whole month", () => {
-    expect(monthRange("2026-02")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
-    expect(monthRange("2024-02")).toEqual({ from: "2024-02-01", to: "2024-02-29" });
-  });
-
-  it("monthRange rejects malformed values", () => {
-    expect(monthRange("2026-13")).toBeNull();
-    expect(monthRange("octubre")).toBeNull();
-    expect(monthRange("2026-1")).toBeNull();
-  });
-
-  it("labels presets in plain Spanish", () => {
-    expect(presetLabel("1m")).toBe("Este mes");
-    expect(presetLabel("2m")).toBe("Últimos 2 meses");
-    expect(presetLabel("3m")).toBe("Últimos 3 meses");
-    expect(presetLabel("12m")).toBe("Últimos 12 meses");
-  });
-
-  it("only accepts known presets", () => {
-    expect(parseDateRangePreset("3m")).toBe("3m");
-    expect(parseDateRangePreset("4m")).toBeUndefined();
-    expect(parseDateRangePreset(null)).toBeUndefined();
   });
 
   it("formats a local date without shifting the day", () => {

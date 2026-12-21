@@ -1,0 +1,12 @@
+version: 1
+target: src/utils/expenseQueries.ts:expenseQueryKeys.list
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "keys the optimistic list exactly where the list query lives"
+    args: ["a-b", 100]
+    expect: ["expenses-list", "a-b", 100, "date:desc"]
+  - name: "includes the server-side order in the cache key"
+    args: ["a-b", 100, "amount:asc"]
+    expect: ["expenses-list", "a-b", 100, "amount:asc"]

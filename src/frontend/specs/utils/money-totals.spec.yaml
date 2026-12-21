@@ -1,0 +1,26 @@
+version: 1
+target: src/utils/money.ts:formatMoneyTotals
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "shows each currency separately, pesos first"
+    args:
+      - [{ amount: 7, currency: "USD" }, { amount: 30000, currency: "ARS" }]
+    expect: "$ 30.000,00 + U$S 7,00"
+  - name: "does not invent a second currency for dollars"
+    args:
+      - [{ amount: 7, currency: "USD" }]
+    expect: "U$S 7,00"
+  - name: "does not invent a second currency for pesos"
+    args:
+      - [{ amount: 30000, currency: "ARS" }]
+    expect: "$ 30.000,00"
+  - name: "defaults missing currencies to pesos"
+    args:
+      - [{ amount: 1500 }]
+    expect: "$ 1.500,00"
+  - name: "formats an empty list as zero pesos"
+    args:
+      - []
+    expect: "$ 0,00"
