@@ -21,7 +21,7 @@ AREAS: tuple[tuple[str, tuple[str, ...], float, float], ...] = (
             "app/services/auth.py",
             "app/services/mfa.py",
             "app/services/oidc_state.py",
-            "app/routers/auth.py",
+            "app/routers/auth/",
         ),
         95.0,
         90.0,
