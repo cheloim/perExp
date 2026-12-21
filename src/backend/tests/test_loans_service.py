@@ -1312,3 +1312,100 @@ def test_edit_and_delete_uva_prepayment_replays_schedule(db):
     loans.delete_prepayment(db, user, loan.id, prepayment.id)
     db.refresh(edited_loan)
     assert _loan_state(edited_loan) == original_state
+
+
+def test_edit_prepayment_respects_stored_reduce_installment_strategy(db):
+    user = _user(db)
+    first_due = add_months(date.today(), 1)
+    loan = _create_loan(db, user, tna="0", term=12, first_due=first_due)
+    original_state = _loan_state(loan)
+    prepayment_date = date.today()
+    prepayment = LoanPrepayment(
+        loan_id=loan.id,
+        date=prepayment_date,
+        amount=Decimal("500000.00"),
+        amount_ars=Decimal("500000.00"),
+        fee=Decimal("18150.00"),
+        strategy="reduce_installment",
+        notes="",
+    )
+    db.add(prepayment)
+    before = loans._capture_schedule(loan)
+    old_balance = loans._dec(loan.current_balance)
+    new_balance = loans._money(old_balance - Decimal("500000"))
+    loans._recalculate_after_prepayment(
+        loans._pending(loan), loan.tna, old_balance, new_balance, prepayment_date
+    )
+    loan.current_balance = new_balance
+    after = loans._capture_schedule(loan)
+    loans._store_prepayment_impact(prepayment, before, after, None)
+    db.commit()
+
+    edited_loan, edited, _ = loans.update_prepayment(
+        db,
+        user,
+        loan.id,
+        prepayment.id,
+        LoanPrepaymentUpdate(amount=Decimal("300000")),
+    )
+
+    assert edited.strategy == "reduce_installment"
+    assert edited_loan.term_total == 12
+    assert edited_loan.current_balance == Decimal("700000.00")
+
+    loans.delete_prepayment(db, user, loan.id, prepayment.id)
+    db.refresh(edited_loan)
+    assert _loan_state(edited_loan) == original_state
+
+
+def test_prepayment_edit_after_fee_rate_change_works_with_current_rate(db):
+    user = _user(db)
+    loan = _create_loan(db, user, tna="0", term=12, first_due=add_months(date.today(), 1))
+    _, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("100000"), date=date.today()),
+    )
+    loans.update_loan(db, user, loan.id, LoanUpdate(fee_rate=Decimal("0.02")))
+
+    _, edited, _ = loans.update_prepayment(
+        db,
+        user,
+        loan.id,
+        prepayment.id,
+        LoanPrepaymentUpdate(amount=Decimal("200000")),
+    )
+
+    assert edited.fee == Decimal("4000.00")
+
+
+def test_prepayment_after_backdated_payment_replays_with_operation_order(db):
+    user = _user(db)
+    first_due = add_months(date.today(), 1)
+    loan = _create_loan(db, user, tna="0", term=12, first_due=first_due)
+    _, prepayment, _ = loans.create_prepayment(
+        db,
+        user,
+        loan.id,
+        LoanPrepaymentCreate(amount=Decimal("500000"), date=date.today()),
+    )
+    loans.pay_installment(
+        db,
+        user,
+        loan.id,
+        1,
+        LoanPayRequest(paid_at=date.today() - timedelta(days=5)),
+    )
+
+    loans.delete_prepayment(db, user, loan.id, prepayment.id)
+
+    control = _create_loan(db, user, tna="0", term=12, first_due=first_due)
+    loans.pay_installment(
+        db,
+        user,
+        control.id,
+        1,
+        LoanPayRequest(paid_at=date.today() - timedelta(days=5)),
+    )
+    assert _loan_state(loan) == _loan_state(control)

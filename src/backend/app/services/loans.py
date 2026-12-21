@@ -934,6 +934,7 @@ class _ReplayPrepaymentEvent:
     fee: Decimal
     uva_value: Decimal | None
     notes: str
+    strategy: str | None = None
 
 
 @dataclass
@@ -1032,7 +1033,12 @@ def _apply_replay_prepayment(
     if amount > old_balance:
         amount = _money(old_balance)
     new_balance = _money(old_balance - amount)
-    strategy = _choose_prepayment_strategy(state, pending, old_balance, new_balance, event.date)
+    stored_strategy = (
+        event.strategy if event.strategy in ("reduce_installment", "reduce_term") else None
+    )
+    strategy = stored_strategy or _choose_prepayment_strategy(
+        state, pending, old_balance, new_balance, event.date
+    )
     state.current_balance = new_balance
 
     if new_balance == 0:
@@ -1090,9 +1096,18 @@ def _build_replay_events(
                 fee=_dec(values["fee"]),  # type: ignore[arg-type]
                 uva_value=(_dec(values["uva_value"]) if values["uva_value"] is not None else None),
                 notes=str(values["notes"] or ""),
+                strategy=item.strategy,
             )
         )
     return events
+
+
+REPLAY_ORDER_MODES = (
+    "date_payments_first",
+    "date_prepayments_first",
+    "payments_then_prepayments",
+    "prepayments_then_payments",
+)
 
 
 def _replay_loan_history(
@@ -1100,26 +1115,45 @@ def _replay_loan_history(
     loan: Loan,
     events: list[_ReplayPrepaymentEvent],
     *,
-    prepayments_first: bool = False,
+    order_mode: str = "date_payments_first",
     error_status: int = 409,
 ) -> tuple[Loan, dict[int, _ReplayPrepaymentResult]]:
     state = _replay_initial_state(db, loan)
-    timeline: list[tuple[date, int, int, str, object]] = []
-    payment_order = 1 if prepayments_first else 0
-    prepayment_order = 0 if prepayments_first else 1
-    for item in loan.installments:
-        if item.status != "paid":
-            continue
-        event_date = item.paid_at.date() if item.paid_at is not None else item.due_date
-        timeline.append((event_date, payment_order, int(item.number), "payment", item))
-    for event in events:
-        timeline.append(
-            (event.date, prepayment_order, int(event.prepayment_id), "prepayment", event)
-        )
-    timeline.sort(key=lambda row: (row[0], row[1], row[2]))
+    payments = sorted(
+        (
+            (
+                item.paid_at.date() if item.paid_at is not None else item.due_date,
+                int(item.number),
+                item,
+            )
+            for item in loan.installments
+            if item.status == "paid"
+        ),
+        key=lambda row: (row[0], row[1]),
+    )
+    prepayments = sorted(events, key=lambda event: (event.date, event.prepayment_id))
+
+    if order_mode in ("date_payments_first", "date_prepayments_first"):
+        timeline: list[tuple[date, int, int, str, object]] = []
+        payment_order = 1 if order_mode == "date_prepayments_first" else 0
+        prepayment_order = 0 if order_mode == "date_prepayments_first" else 1
+        for event_date, number, item in payments:
+            timeline.append((event_date, payment_order, number, "payment", item))
+        for event in prepayments:
+            timeline.append(
+                (event.date, prepayment_order, int(event.prepayment_id), "prepayment", event)
+            )
+        timeline.sort(key=lambda row: (row[0], row[1], row[2]))
+        steps = [(kind, payload) for _date, _order, _tie, kind, payload in timeline]
+    elif order_mode == "payments_then_prepayments":
+        steps = [("payment", item) for _date, _number, item in payments]
+        steps.extend(("prepayment", event) for event in prepayments)
+    else:
+        steps = [("prepayment", event) for event in prepayments]
+        steps.extend(("payment", item) for _date, _number, item in payments)
 
     results: dict[int, _ReplayPrepaymentResult] = {}
-    for _event_date, _order, _tie, kind, payload in timeline:
+    for kind, payload in steps:
         if kind == "payment":
             assert isinstance(payload, LoanInstallment)
             _apply_replay_payment(state, payload, error_status)
@@ -1131,32 +1165,25 @@ def _replay_loan_history(
 
 def _replay_matching_baseline(
     db: Session, loan: Loan, baseline_events: list[_ReplayPrepaymentEvent]
-) -> bool:
-    """Find the same-day tie order that reproduces the current loan state."""
+) -> str:
+    """Find the event order that reproduces the current loan state."""
     manual_changes = PrepaymentReplayError(
         "El crédito tiene cambios manuales que impiden recalcular los adelantos automáticamente."
     )
-    for prepayments_first in (False, True):
+    for order_mode in REPLAY_ORDER_MODES:
         try:
             state, _ = _replay_loan_history(
                 db,
                 loan,
                 baseline_events,
-                prepayments_first=prepayments_first,
+                order_mode=order_mode,
                 error_status=409,
             )
             _assert_replay_matches_current(loan, state)
-            contract_term_total = loan_schedules.contract_term_total(loan, db)
-            for event in baseline_events:
-                if event.amount_ars is None:
-                    continue
-                exempt = is_fee_exempt(loan.start_date, contract_term_total, event.date)
-                expected_fee = (
-                    _money(0) if exempt else _money(event.amount_ars * _dec(loan.fee_rate))
-                )
-                if abs(event.fee - expected_fee) > Decimal("0.01"):
-                    raise manual_changes
-            return prepayments_first
+            # Historical advances keep their recorded fee. A fee_rate edit does not
+            # invalidate the schedule replay; editing an advance recomputes only its
+            # own fee with the current rate.
+            return order_mode
         except PrepaymentReplayError:
             continue
     raise manual_changes
@@ -1387,13 +1414,13 @@ def update_prepayment(
     edited_values = _edited_prepayment_values(db, loan, prepayment, data)
     try:
         baseline_events = _build_replay_events(loan)
-        prepayments_first = _replay_matching_baseline(db, loan, baseline_events)
+        order_mode = _replay_matching_baseline(db, loan, baseline_events)
         events = _build_replay_events(loan, target_id=prepayment_id, override=edited_values)
         state, results = _replay_loan_history(
             db,
             loan,
             events,
-            prepayments_first=prepayments_first,
+            order_mode=order_mode,
             error_status=422,
         )
         _persist_replayed_state(
@@ -1432,13 +1459,13 @@ def delete_prepayment(
         raise HTTPException(status_code=404, detail="Adelanto no encontrado")
     try:
         baseline_events = _build_replay_events(loan)
-        prepayments_first = _replay_matching_baseline(db, loan, baseline_events)
+        order_mode = _replay_matching_baseline(db, loan, baseline_events)
         events = _build_replay_events(loan, skip_id=prepayment_id)
         state, results = _replay_loan_history(
             db,
             loan,
             events,
-            prepayments_first=prepayments_first,
+            order_mode=order_mode,
             error_status=422,
         )
         _persist_replayed_state(
