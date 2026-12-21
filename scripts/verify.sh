@@ -61,6 +61,10 @@ run_check "Unit Tests + Coverage" \
     "$PROJECT_ROOT/src/backend"
 run_check "Domain Spec Gate" "python scripts/spec_gate.py" "$PROJECT_ROOT/src/backend"
 
+echo "=== Arquitectura ==="
+run_check "Architecture" "python scripts/validate_architecture.py" "$PROJECT_ROOT"
+run_check "File Size" "python scripts/validate_file_size.py" "$PROJECT_ROOT"
+
 if [ "$failed" -eq 0 ]; then
     echo -e "${GREEN}All checks passed${NC}"
     exit 0

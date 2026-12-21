@@ -5,9 +5,9 @@ from typing import Literal
 import pandas as pd
 from pydantic import BaseModel, computed_field, field_serializer, field_validator
 
+from app.dates import _normalize_date_str
 from app.schemas.categories import CategoryResponse
 from app.schemas.common import AccountSimple, CardSimple, TagSimple
-from app.services.date_utils import _normalize_date_str
 
 BUE = __import__("zoneinfo", fromlist=["ZoneInfo"]).ZoneInfo("America/Argentina/Buenos_Aires")
 

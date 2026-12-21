@@ -19,6 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+from app.text_search import build_search_grams
 from app.types.encrypted import EncryptedType
 
 
@@ -156,8 +157,6 @@ class ExpenseTag(Base):
 @event.listens_for(Expense, "before_insert")
 @event.listens_for(Expense, "before_update")
 def _populate_expense_search_grams(mapper, connection, target: Expense) -> None:
-    from app.services.expense_search import build_search_grams
-
     target.search_grams = build_search_grams(target.description, target.notes)
 
 

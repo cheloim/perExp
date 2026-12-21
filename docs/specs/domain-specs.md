@@ -196,7 +196,8 @@ El gate `scripts/spec_gate_frontend.mjs`:
 
 - El harness (`src/backend/tests/spec_support/`,
   `src/backend/tests/test_domain_specs.py`, `src/frontend/src/specs/`), los gates
-  (`src/backend/scripts/spec_gate.py`, `scripts/spec_gate_frontend.mjs`) y las specs
+  (`src/backend/scripts/spec_gate.py`, `scripts/validate_architecture.py`,
+  `scripts/validate_file_size.py`, `scripts/spec_gate_frontend.mjs`) y las specs
   viven en este repo. Los tests de Date/storage/DOM/QueryClient del frontend siguen
   siendo Vitest imperativos.
 - Cualquier persona que cambie una regla pura agrega o actualiza casos/invariantes en

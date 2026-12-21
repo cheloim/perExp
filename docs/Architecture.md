@@ -23,7 +23,7 @@ Oikonomia follows a classic three-tier architecture with async background proces
 ┌──────────────────────────────▼──────────────────────────────────────┐
 │                    FastAPI (port 8000)                               │
 │  ┌──────────────────────────────────────────────────────────────┐   │
-│  │  22 Routers │ Auth (JWT+MFA) │ LLM Services │ SSE Streams  │   │
+│  │  26 Routers │ Auth (JWT+MFA) │ LLM Services │ SSE Streams  │   │
 │  └──────────────────────────────────────────────────────────────┘   │
 │  ┌──────────────────────────────────────────────────────────────┐   │
 │  │  Telegram Bot (daemon thread) │ Scheduler (price refresh)    │   │
@@ -44,7 +44,7 @@ Oikonomia follows a classic three-tier architecture with async background proces
 
 ### FastAPI Backend
 
-- REST API (22 routers, 80+ endpoints)
+- REST API (26 routers, 80+ endpoints)
 - JWT authentication with Google OAuth and TOTP MFA
 - SSE notification streaming (SharedWorker-based)
 - LLM integration (Google Gemini Flash)
@@ -160,6 +160,24 @@ Return { url, confirmation_code } to Meta
 | Celery   | Single worker                   | Single worker                            |
 | Secrets  | Local .env file                 | Docker secrets (base64-encoded JSON)     |
 | Ports    | 8001 (API), 8082 (UI)           | 8001 (API), 80 (UI via nginx)            |
+
+## Límites del monolito modular
+
+- **Dominio puro**: `src/backend/app/domain/` sólo importa stdlib, Pydantic y otros
+  módulos de dominio; `src/backend/scripts/spec_gate.py` lo valida junto con las specs
+  declarativas.
+- **Backend hacia adentro**: `app/services`, `app/tasks`, `app/telegram`,
+  `app/whatsapp`, `app/models`, `app/schemas` y `app/admin` no importan
+  `app.routers`. `app/models` no importa `routers`/`services`/`tasks`/`telegram`/
+  `whatsapp` (sí puede importar `app.database` para `Base`); `app/schemas` y
+  `app/domain` tampoco importan `app.database`. `app/database.py` no importa capas de
+  la app. Gate: `scripts/validate_architecture.py` (en `lint.sh`, `verify.sh` y CI).
+- **Frontend**: `src/frontend/src/components/**` y `hooks/**` no importan `pages/**`
+  (ESLint `no-restricted-imports` en `src/frontend/eslint.config.js`).
+- **Ratchet de tamaño**: `scripts/validate_file_size.py` con baseline en
+  `config/file_size_baseline.json`. Un archivo nuevo de más de 650 líneas falla; los
+  legados listados en el baseline no pueden superar su tamaño congelado. Se actualiza
+  con `--write-baseline` cuando un legado baja, no para permitir que crezca.
 
 ## Key Design Decisions
 
