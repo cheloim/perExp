@@ -7,8 +7,8 @@ count requires updating the baseline, adding a handler fails.
 
 Run from the repository root:
 
-    python config/scripts/validate_excepts.py
-    python config/scripts/validate_excepts.py --write-baseline
+    python scripts/validate_excepts.py
+    python scripts/validate_excepts.py --write-baseline
 """
 
 from __future__ import annotations

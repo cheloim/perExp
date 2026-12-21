@@ -72,7 +72,7 @@ jobs:
         run: mypy app/
 
       - name: Silent Excepts
-        run: python ../../config/scripts/validate_excepts.py
+        run: python ../../scripts/validate_excepts.py
 
   test:
     name: Backend Tests
@@ -228,12 +228,12 @@ jobs:
       - name: Generate Roadmap
         run: |
           pip install pyyaml
-          python config/scripts/generate_roadmap.py
+          python scripts/generate_roadmap.py
 
       - name: Check Roadmap is up to date
         run: |
           git diff --exit-code docs/Roadmap.md || {
-            echo "::error::docs/Roadmap.md is out of date. Run 'python config/scripts/generate_roadmap.py' locally."
+            echo "::error::docs/Roadmap.md is out of date. Run 'python scripts/generate_roadmap.py' locally."
             exit 1
           }
 
@@ -251,7 +251,7 @@ jobs:
         run: pip install pyyaml
 
       - name: Validate docs matrix and feature specs
-        run: python config/scripts/validate_docs.py
+        run: python scripts/validate_docs.py
 
   # Single stable check for branch protection. It runs even when a dependency
   # fails or is cancelled, so a PR that only touches .github/** cannot be left
