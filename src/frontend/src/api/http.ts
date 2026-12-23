@@ -5,28 +5,22 @@ import {
 } from "../components/assistant/storage";
 import type { AuthToken } from "../types";
 
-// Token storage: the access JWT lives in localStorage so a reload keeps the
-// session; the 30-day refresh token lives in an httpOnly cookie the JS never
-// reads. The access token is short-lived and rotated transparently.
-const TOKEN_KEY = "auth_token";
-
+// Token storage: the short-lived access JWT lives only in memory. The 30-day
+// refresh token lives in an httpOnly cookie the JS never reads; main.tsx
+// restores the access token from it on load, so reloads keep the session
+// without ever storing a token in clear text.
 let inMemoryAuthToken: string | null = null;
 // Short-lived proof for destructive admin actions. Memory only: it must not
 // survive a reload or be readable by another tab.
 let adminStepUpToken: string | null = null;
 
-export const getStoredToken = () => inMemoryAuthToken || localStorage.getItem(TOKEN_KEY);
+export const getStoredToken = () => inMemoryAuthToken;
 export const storeToken = (token: string) => {
   inMemoryAuthToken = token;
-  // Accepted tradeoff (same behavior as the legacy client.ts): the short-lived
-  // access JWT survives reloads here; the refresh token stays in an httpOnly
-  // cookie the JS never reads.
-  localStorage.setItem(TOKEN_KEY, token);
 };
 export const clearToken = () => {
   inMemoryAuthToken = null;
   adminStepUpToken = null;
-  localStorage.removeItem(TOKEN_KEY);
   // The assistant thread contains amounts and categories. Logout, and the
   // 401 interceptor that calls this on expiry, must not leave it behind. Reset
   // the opt-in too: the next user on this device starts in memory.

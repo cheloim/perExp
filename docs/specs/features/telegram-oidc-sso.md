@@ -176,7 +176,7 @@ export async function telegramAutoLogin(): Promise<boolean> {
   const wa = window.Telegram?.WebApp;
   if (!wa) return false;
 
-  const existingToken = localStorage.getItem("auth_token");
+  const existingToken = getStoredToken();
   if (existingToken) return false;
 
   // Try OIDC: open Telegram's auth in the MiniApp context

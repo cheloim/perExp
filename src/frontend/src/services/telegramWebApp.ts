@@ -6,7 +6,7 @@
  * https://core.telegram.org/bots/webapps
  */
 
-import { storeToken, telegramWebAppLogin } from "../api/client";
+import { getStoredToken, storeToken, telegramWebAppLogin } from "../api/client";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -127,7 +127,7 @@ export async function telegramAutoLogin(): Promise<boolean> {
   }
 
   console.log("[TG-SSO] initData present, length:", wa.initData.length);
-  const existingToken = localStorage.getItem("auth_token");
+  const existingToken = getStoredToken();
 
   // Already authenticated — try to auto-link Telegram if not linked yet
   if (existingToken) {

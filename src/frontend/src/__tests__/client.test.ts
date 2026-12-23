@@ -1,35 +1,18 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { clearToken, getStoredToken, storeToken } from "../api/client";
 
 // Test the API client utility functions (pure logic, no HTTP)
 
 describe("API Client utilities", () => {
-  // Test token storage logic
-  const TOKEN_KEY = "auth_token";
-  let inMemoryToken: string | null = null;
-
-  function getStoredToken() {
-    return (
-      inMemoryToken ||
-      (typeof localStorage !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null)
-    );
-  }
-  function storeToken(token: string) {
-    inMemoryToken = token;
-    if (typeof localStorage !== "undefined") localStorage.setItem(TOKEN_KEY, token);
-  }
-  function clearToken() {
-    inMemoryToken = null;
-    if (typeof localStorage !== "undefined") localStorage.removeItem(TOKEN_KEY);
-  }
-
   beforeEach(() => {
-    inMemoryToken = null;
-    if (typeof localStorage !== "undefined") localStorage.clear();
+    clearToken();
+    localStorage.clear();
   });
 
-  it("stores and retrieves token", () => {
+  it("stores and retrieves the access token in memory only", () => {
     storeToken("test-token-123");
     expect(getStoredToken()).toBe("test-token-123");
+    expect(localStorage.getItem("auth_token")).toBeNull();
   });
 
   it("clears token", () => {

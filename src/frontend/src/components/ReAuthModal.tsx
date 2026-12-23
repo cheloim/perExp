@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { login, storeToken } from "../api/client";
+import { getStoredToken, login, storeToken } from "../api/client";
 
 interface ReAuthModalProps {
   onAuthenticated: () => void;
@@ -14,7 +14,7 @@ export default function ReAuthModal({ onAuthenticated, onCancel }: ReAuthModalPr
   const loginMut = useMutation({
     mutationFn: async () => {
       // Get email from stored token decode or use a fallback
-      const token = localStorage.getItem("auth_token");
+      const token = getStoredToken();
       if (!token) throw new Error("No token found");
 
       // Decode JWT to get user email (or use a stored email)

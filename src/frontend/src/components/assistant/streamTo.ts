@@ -1,6 +1,4 @@
-import { refreshAccessToken } from "../../api/client";
-
-const AUTH_TOKEN_KEY = "auth_token";
+import { getStoredToken, refreshAccessToken } from "../../api/client";
 
 /**
  * The server said the request failed, in-band, after the response had already
@@ -38,7 +36,7 @@ export async function streamTo(
       signal,
     });
 
-  let token = localStorage.getItem(AUTH_TOKEN_KEY);
+  let token = getStoredToken();
   let resp = await send(token);
   // Raw fetch bypasses the axios interceptor: refresh and retry once so a
   // long-open tab does not fail the first question after the token expires.

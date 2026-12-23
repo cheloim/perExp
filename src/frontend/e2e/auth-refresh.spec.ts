@@ -2,10 +2,11 @@ import { expect, test } from "@playwright/test";
 import { mockBackend, seedAuth } from "./helpers";
 
 /**
- * The access token is short-lived now; the session lives in the rotating
- * refresh cookie. These tests drive the axios interceptor end to end: a 401
- * must trigger exactly one refresh (even when two requests fail together)
- * and replay the original request with the new token.
+ * The access token is short-lived and memory-only; the session lives in the
+ * rotating refresh cookie. main.tsx restores the access token with one
+ * /auth/refresh call on load, and these tests drive the axios interceptor end
+ * to end: a 401 must trigger exactly one more refresh (even when two requests
+ * fail together) and replay the original requests with the new token.
  */
 const ROW = {
   id: 1,
@@ -42,10 +43,13 @@ test.describe("silent refresh on 401", () => {
 
     await page.route("**/api/auth/refresh", (route) => {
       refreshCalls += 1;
+      // First call restores the session on load; the second is the single
+      // rotation shared by the two concurrent 401s.
+      const token = refreshCalls === 1 ? "seed-token" : "fresh-token";
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ access_token: "fresh-token", token_type: "bearer" }),
+        body: JSON.stringify({ access_token: token, token_type: "bearer" }),
       });
     });
 
@@ -76,26 +80,32 @@ test.describe("silent refresh on 401", () => {
     await page.goto("/expenses");
 
     await expect(page.getByText("Farmacia Central").first()).toBeVisible({ timeout: 20_000 });
-    expect(refreshCalls).toBe(1);
+    expect(refreshCalls).toBe(2);
     expect(authHeaders).toContain("Bearer fresh-token");
-    expect(await page.evaluate(() => localStorage.getItem("auth_token"))).toBe("fresh-token");
+    expect(await page.evaluate(() => localStorage.getItem("auth_token"))).toBeNull();
     await expect(page).toHaveURL(/\/expenses/);
   });
 
   test("a failed refresh clears the token and sends the user to login", async ({ page }) => {
-    // seedAuth re-runs its init script on the redirect and would put the token
-    // back; set it once so the assertion sees the interceptor's clear.
-    await page.goto("/login");
-    await page.evaluate(() => localStorage.setItem("auth_token", "expired-token"));
+    await seedAuth(page);
     await mockBackend(page, OVERRIDES);
 
-    await page.route("**/api/auth/refresh", (route) =>
-      route.fulfill({
+    let refreshCalls = 0;
+    await page.route("**/api/auth/refresh", (route) => {
+      refreshCalls += 1;
+      if (refreshCalls === 1) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ access_token: "seed-token", token_type: "bearer" }),
+        });
+      }
+      return route.fulfill({
         status: 401,
         contentType: "application/json",
         body: JSON.stringify({ detail: "Sesión expirada" }),
-      }),
-    );
+      });
+    });
     await page.route(/\/api\/expenses(\/stats)?(\?.*)?$/, (route) =>
       route.fulfill({
         status: 401,
@@ -107,6 +117,7 @@ test.describe("silent refresh on 401", () => {
     await page.goto("/expenses");
 
     await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
+    expect(refreshCalls).toBeGreaterThanOrEqual(2);
     expect(await page.evaluate(() => localStorage.getItem("auth_token"))).toBeNull();
   });
 });
