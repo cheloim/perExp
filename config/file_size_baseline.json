@@ -5,7 +5,7 @@
     "src/backend/app/services/bot_reports.py": 823,
     "src/backend/app/services/budget_plan.py": 1218,
     "src/backend/app/services/categorization_review.py": 858,
-    "src/backend/app/services/loans.py": 1593,
+    "src/backend/app/services/loans.py": 1590,
     "src/backend/app/services/monthly_report_data.py": 1062,
     "src/backend/app/telegram/parsing.py": 823,
     "src/backend/app/telegram/payment_handlers.py": 697,
