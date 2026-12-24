@@ -1,11 +1,11 @@
 feature: loans
 domain: Loans
 type: full
-version: "1.6.0"
+version: "1.6.1"
 status: implemented
 owner: full-stack
 created: 2026-12-07
-updated: 2026-12-19
+updated: 2026-12-20
 github_issue: 700
 
 # === WHAT ===
@@ -1546,3 +1546,6 @@ changelog:
   - date: 2026-12-19
     version: "1.6.0"
     change: "Allow the owner to edit or delete any capital advance (including those before later payments or advances) by replaying the loan history from the contractual snapshot, recalculating later advances and restoring paid_off loans when the closing advance is removed; add the edit modal and destructive confirmation UI."
+  - date: 2026-12-20
+    version: "1.6.1"
+    change: "Replay baseline respects each stored advance strategy (legacy reduce_installment) and tries operation-order variants for same-day, backdated payments and out-of-order prepayment dates; edited advances and later advances still recalculate their strategy/impact per FR-17, and fee_rate edits no longer block replay."
