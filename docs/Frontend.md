@@ -64,14 +64,14 @@ endpoint `PUT /auth/me/preference` que **no existe**; está pendiente de correcc
 
 ## Capa de API
 
-| Archivo                                     | Estado                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------ |
-| `api/client.ts` (1.086 líneas, 188 exports) | **En uso** por 41 archivos. Es la capa real.                       |
-| `api/client-generated.ts` (22.563 líneas)   | **Muerto:** cero importadores. Se sigue generando con orval en CI. |
-| `types/index.ts`                            | Tipos manuales en uso                                              |
-| `types/generated/`                          | Tipos de orval, sin consumidores                                   |
+| Archivo | Estado |
+| --- | --- |
+| `api/http.ts` | Infraestructura compartida: instancia Axios (`api`), almacenamiento y refresh de tokens, interceptores y step-up admin. |
+| `api/<dominio>.ts` | Módulos por dominio (`auth`, `taxonomy`, `expenses`, `budgets`, `recurring`, `dashboard`, `reports`, `analysis`, `investments`, `settings`, `notifications`, `groups`, `accounts`, `imports`, `capture`, `admin`), escritos a mano contra `docs/specs/openapi.yaml`. |
+| `api/client.ts` | Barrel de compatibilidad: re-exporta todos los símbolos de `http.ts` y los módulos por dominio; los consumidores existentes siguen importando de acá. |
+| `types/index.ts` | Tipos manuales en uso. |
 
-Hay que elegir uno. Trackeado en [#534](https://github.com/cheloim/perExp/issues/534).
+La generación automática de cliente y tipos se eliminó (#534): la capa de API es sólo la manual.
 
 ## Componentes clave
 
@@ -126,7 +126,6 @@ npm run typecheck    # tsc --noEmit
 npm run format       # Prettier
 npm test             # Vitest
 npm run test:e2e     # Playwright
-npm run generate:api # orval desde docs/specs/openapi.yaml
 ```
 
 ## Deuda conocida

@@ -50,8 +50,8 @@ un documento canónico.** Si dos documentos describen lo mismo, uno de los dos e
 
 ## Cómo mantener esto
 
-1. Si cambiás un endpoint, actualizá `specs/openapi.yaml` y regenerá el cliente
-   (`npm run generate:api`).
+1. Si cambiás un endpoint, actualizá `specs/openapi.yaml` y, si lo usa el frontend,
+   `src/frontend/src/api/client.ts` a mano.
 2. Si cambiás un tema con documento canónico, actualizá ese documento y su fecha de
    verificación en esta matriz.
 3. Si agregás un feature, agregá su spec en `specs/features/` y su entrada acá.

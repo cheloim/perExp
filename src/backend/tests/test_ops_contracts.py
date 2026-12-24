@@ -23,6 +23,8 @@ DEPLOY_YML = os.path.join(REPO_ROOT, ".github", "workflows", "deploy.yml")
 LOGROTATE = os.path.join(REPO_ROOT, "docker", "ops", "logrotate-oikonomia")
 HOUSEKEEPING = os.path.join(REPO_ROOT, "scripts", "housekeeping.sh")
 MONITORING_COMPOSE = os.path.join(REPO_ROOT, "docker", "docker-compose.monitoring.yml")
+MONITORING_LOCAL_COMPOSE = os.path.join(REPO_ROOT, "docker", "docker-compose.monitoring-local.yml")
+DEV_COMPOSE = os.path.join(REPO_ROOT, "podman-compose.yml")
 PLATFORM_COMPOSE = os.path.join(REPO_ROOT, "docker", "docker-compose.platform.yml")
 CELERY_SCHEDULE = os.path.join(REPO_ROOT, "src", "backend", "app", "celery_schedule.py")
 
@@ -330,6 +332,32 @@ class TestGrafanaAccess:
         platform = _read(PLATFORM_COMPOSE)
         assert "GRAFANA_INTERNAL_URL" in platform
         assert "GRAFANA_ADMIN_PASSWORD" in platform
+
+
+def test_monitoring_compose_relative_mounts_exist():
+    """A config moved or removed without updating the compose mount leaves the
+    container starting with an empty or missing config, or not starting at all.
+    Check every relative bind mount against the filesystem, resolving paths the
+    same way compose does (relative to the compose file)."""
+
+    def missing_mounts(compose_path: str) -> list[str]:
+        compose = yaml.safe_load(_read(compose_path))
+        base = os.path.dirname(compose_path)
+        missing = []
+        for service_name, service in compose.get("services", {}).items():
+            for volume in service.get("volumes") or []:
+                if not isinstance(volume, str):
+                    continue
+                source = volume.split(":", 1)[0]
+                if not source.startswith(("./", "../")):
+                    continue
+                if not os.path.exists(os.path.normpath(os.path.join(base, source))):
+                    missing.append(f"{service_name}: {source}")
+        return missing
+
+    for compose in (MONITORING_COMPOSE, MONITORING_LOCAL_COMPOSE, DEV_COMPOSE):
+        missing = missing_mounts(compose)
+        assert not missing, f"{os.path.relpath(compose, REPO_ROOT)}: {missing}"
 
 
 # ── alerting ───────────────────────────────────────────────────────

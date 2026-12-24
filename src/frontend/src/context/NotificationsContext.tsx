@@ -310,7 +310,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem("auth_token");
+    const token = getStoredToken();
     if (!token) return;
 
     let workerPort: MessagePort | null = null;

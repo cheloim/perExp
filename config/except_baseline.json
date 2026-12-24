@@ -2,8 +2,7 @@
   "files": {
     "src/backend/app/metrics.py": 5,
     "src/backend/app/routers/analysis.py": 2,
-    "src/backend/app/routers/auth.py": 1,
-    "src/backend/app/routers/expenses.py": 1,
+    "src/backend/app/routers/auth/registration.py": 1,
     "src/backend/app/routers/health.py": 2,
     "src/backend/app/routers/import_jobs.py": 1,
     "src/backend/app/routers/notifications.py": 1,
@@ -12,6 +11,7 @@
     "src/backend/app/services/capture.py": 1,
     "src/backend/app/services/dashboard_reports.py": 1,
     "src/backend/app/services/encryption.py": 1,
+    "src/backend/app/services/expense_helpers.py": 1,
     "src/backend/app/services/import_utils.py": 1,
     "src/backend/app/services/llm/metrics.py": 1,
     "src/backend/app/services/pdf.py": 3,

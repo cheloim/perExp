@@ -1,0 +1,26 @@
+version: 1
+target: app.domain.money:format_totals
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "shows each currency separately with pesos first"
+    args:
+      - [[7, "USD"], [30000, "ARS"]]
+    expect: "$ 30.000,00 + U$S 7,00"
+  - name: "does not invent a second currency for dollars"
+    args:
+      - [[7, "USD"]]
+    expect: "U$S 7,00"
+  - name: "does not invent a second currency for pesos"
+    args:
+      - [[30000, "ARS"]]
+    expect: "$ 30.000,00"
+  - name: "defaults missing currencies to pesos"
+    args:
+      - [[1500, null]]
+    expect: "$ 1.500,00"
+  - name: "totals of an empty list are zero pesos"
+    args:
+      - []
+    expect: "$ 0,00"

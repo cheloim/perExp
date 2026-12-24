@@ -4,9 +4,9 @@ from datetime import datetime
 
 import telegram
 
+from app.domain.money import format_money, format_totals
 from app.models import Expense
 from app.services.bot_reports import _cat_emoji
-from app.services.money import format_money, format_totals
 from app.telegram.constants import BUE
 from app.telegram.runtime import logger
 

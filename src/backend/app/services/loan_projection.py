@@ -14,9 +14,11 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.domain.loans._decimal import _dec, _float, _money
+from app.domain.loans.payloads import payload_as_of
+from app.domain.loans.projection import collapse_points, contractual_series, point
 from app.models import Loan, User
 from app.services import loan_schedules
-from app.services.loan_math import _dec, _money
 from app.services.loans import (
     _clone_installments,
     _pending,
@@ -28,60 +30,10 @@ from app.services.loans import (
 ZERO = Decimal("0")
 
 
-def _float(value: Decimal | int | float | None) -> float | None:
-    return None if value is None else float(value)
-
-
-def _point(day: date, balance: Decimal | int | float, installment: int | None = None) -> dict:
-    return {
-        "date": day,
-        "balance": float(_money(balance)),
-        "installment": installment,
-    }
-
-
-def _collapse_points(points: list[dict]) -> list[dict]:
-    ordered = sorted(points, key=lambda point: point["date"])
-    collapsed: list[dict] = []
-    for point in ordered:
-        if collapsed and collapsed[-1]["date"] == point["date"]:
-            collapsed[-1] = point
-        else:
-            collapsed.append(point)
-    return collapsed
-
-
-def _contractual_series(payload: dict, today: date) -> dict:
-    rows = loan_schedules.payload_rows(payload)
-    # ``created_at`` is UTC while business dates are local; near midnight a
-    # snapshot can carry tomorrow's date. Never start a line in the future.
-    as_of = min(loan_schedules.payload_as_of(payload), today)
-    start_balance = _dec(payload["balance"])
-    points = [_point(as_of, start_balance, int(payload["paid_installments"]))]
-    for row in rows:
-        if row["due_date"] < as_of:
-            continue
-        points.append(_point(row["due_date"], row["balance"], row["number"]))
-
-    remaining_rows = [row for row in rows if row["due_date"] >= today]
-    total_interest = sum((row["interest"] for row in rows), ZERO)
-    remaining_interest = sum((row["interest"] for row in remaining_rows), ZERO)
-    end_date = rows[-1]["due_date"] if rows else as_of
-    return {
-        "points": points,
-        "end_date": end_date,
-        "payment": float(rows[0]["amount"]) if rows else 0.0,
-        "total_interest": float(_money(total_interest)),
-        "remaining_interest": float(_money(remaining_interest)),
-        "remaining_installments": len(remaining_rows),
-        "final_installment_amount": float(rows[-1]["amount"]) if rows else None,
-    }
-
-
 def _actual_history(
     loan: Loan, payload: dict, today: date
 ) -> tuple[list[dict], Decimal, str | None]:
-    as_of = min(loan_schedules.payload_as_of(payload), today)
+    as_of = min(payload_as_of(payload), today)
     balance = _dec(payload["balance"])
     events: list[tuple[date, int, int, str, Decimal, Decimal]] = []
 
@@ -116,13 +68,13 @@ def _actual_history(
         )
 
     events.sort(key=lambda event: (event[0], event[1], event[2]))
-    points = [_point(as_of, balance, int(payload["paid_installments"]))]
+    points = [point(as_of, balance, int(payload["paid_installments"]))]
     history_interest = ZERO
     for event_date, _order, number, kind, amount, interest in events:
         balance = _money(max(ZERO, balance - amount))
         if kind == "payment":
             history_interest += interest
-        points.append(_point(event_date, balance, number if kind == "payment" else None))
+        points.append(point(event_date, balance, number if kind == "payment" else None))
 
     current = _dec(loan.current_balance)
     warning = None
@@ -133,10 +85,10 @@ def _actual_history(
         )
         balance = current
     if not points or points[-1]["date"] < today:
-        points.append(_point(today, current, None))
+        points.append(point(today, current, None))
     else:
-        points[-1] = _point(today, current, points[-1].get("installment"))
-    return _collapse_points(points), _money(history_interest), warning
+        points[-1] = point(today, current, points[-1].get("installment"))
+    return collapse_points(points), _money(history_interest), warning
 
 
 def _plan_series(
@@ -144,12 +96,12 @@ def _plan_series(
 ) -> tuple[list[dict], Decimal, int, date | None, float, float | None]:
     pending = _pending(loan)
     if not pending:
-        return [_point(today, loan.current_balance, None)], ZERO, 0, None, 0.0, None
+        return [point(today, loan.current_balance, None)], ZERO, 0, None, 0.0, None
 
     rows = _clone_installments(pending)
     payment = _dec(rows[0].amount)
     balance = _dec(loan.current_balance)
-    points = [_point(today, balance, None)]
+    points = [point(today, balance, None)]
     plan_interest = ZERO
     count = 0
     last_date: date | None = None
@@ -173,14 +125,14 @@ def _plan_series(
                 break
 
         if balance <= 0:
-            points.append(_point(effective, ZERO, None))
+            points.append(point(effective, ZERO, None))
             break
 
         if monthly_extra > 0:
             advance = min(monthly_extra, balance)
             new_balance = _money(balance - advance)
             if new_balance <= 0:
-                points.append(_point(effective, ZERO, None))
+                points.append(point(effective, ZERO, None))
                 break
             result = _reduce_term_rows(
                 rows,
@@ -192,7 +144,7 @@ def _plan_series(
             rows = result.active
             balance = new_balance
 
-        points.append(_point(effective, balance, None))
+        points.append(point(effective, balance, None))
 
     return (
         points,
@@ -221,7 +173,7 @@ def get_projection(
 
     today = date.today()
     payload = snapshot.payload
-    contractual = _contractual_series(payload, today)
+    contractual = contractual_series(payload, today)
     history, history_interest, actual_warning = _actual_history(loan, payload, today)
     future, future_interest, remaining, end_date, payment, final_amount = _plan_series(
         loan, ZERO, today

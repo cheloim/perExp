@@ -9,13 +9,13 @@ import { mockBackend } from "./helpers";
 
 const ACCESS_TOKEN = { access_token: "e2e-session-token", token_type: "bearer" };
 
-/** Prove the session was persisted, not just that the URL changed. */
-async function expectSession(page: Page, token: string) {
+/** Prove the SPA session is active without persisting the access token. */
+async function expectSession(page: Page) {
   await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible({
     timeout: 20_000,
   });
-  expect(await page.evaluate(() => localStorage.getItem("auth_token"))).toBe(token);
+  expect(await page.evaluate(() => localStorage.getItem("auth_token"))).toBeNull();
 }
 
 test.describe("login smoke", () => {
@@ -37,7 +37,7 @@ test.describe("login smoke", () => {
     await page.getByLabel("Contraseña").fill("correct-horse");
     await page.getByRole("button", { name: "Ingresar" }).click();
 
-    await expectSession(page, ACCESS_TOKEN.access_token);
+    await expectSession(page);
     expect(credentials).toEqual({ email: "ana@oikonomia.dev", password: "correct-horse" });
   });
 
@@ -103,7 +103,7 @@ test.describe("login smoke", () => {
 
     await page.goto("/oauth/callback?code=google-one-time");
 
-    await expectSession(page, ACCESS_TOKEN.access_token);
+    await expectSession(page);
   });
 
   test("Telegram login redirects with state and the callback starts the session", async ({
@@ -153,6 +153,6 @@ test.describe("login smoke", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
 
-    await expectSession(page, ACCESS_TOKEN.access_token);
+    await expectSession(page);
   });
 });

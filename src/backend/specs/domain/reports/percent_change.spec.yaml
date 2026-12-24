@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.reports.metrics:percent_change
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "computes a positive percentage change"
+    args: [120.0, 100.0]
+    expect: 20.0
+  - name: "computes a negative percentage change"
+    args: [90.0, 100.0]
+    expect: -10.0
+  - name: "returns zero when the previous value is zero"
+    args: [100.0, 0.0]
+    expect: 0.0
+  - name: "returns zero when the previous value is negative"
+    args: [100.0, -5.0]
+    expect: 0.0

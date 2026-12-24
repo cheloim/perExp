@@ -16,43 +16,23 @@ A total is never a mix of nominal ARS and USD. Callers get:
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 from datetime import date
-from typing import Any
 
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
+from app.domain.budgets.spending import (
+    SpendingBreakdown as SpendingBreakdown,
+)
+from app.domain.budgets.spending import (
+    spending_breakdown_from_rows as spending_breakdown_from_rows,
+)
 from app.models import Expense
-
-Row = tuple[Any, ...]
-
-
-@dataclass(frozen=True)
-class SpendingBreakdown:
-    totals: dict[str, float]
-    converted_total: float
-    rate: float | None
-    rate_date: date | None
-    rate_source: str | None
-    missing_fx: int
-    fallback_used: bool
 
 
 def spending_condition():
     """SQLAlchemy predicate for the single definition of spending."""
     return Expense.is_income.is_(False)
-
-
-def _as_date(value: object) -> date | None:
-    if isinstance(value, date):
-        return value
-    if value:
-        try:
-            return date.fromisoformat(str(value)[:10])
-        except ValueError:
-            return None
-    return None
 
 
 def fallback_rate(db: Session | None = None) -> dict | None:
@@ -79,75 +59,6 @@ def fallback_rate(db: Session | None = None) -> dict | None:
         return fx.get_usd_rate("budget")
     except fx.FxUnavailableError:
         return None
-
-
-def spending_breakdown_from_rows(
-    rows: Iterable[Row], fallback: dict | None = None
-) -> SpendingBreakdown:
-    """Build the per-currency buckets and the converted ARS total.
-
-    ``rows`` are ``(amount, currency, fx_rate, fx_rate_date, fx_rate_source)``.
-    Non-ARS rows use their historical snapshot; only when it is missing do we
-    fall back to the caller-provided rate. A missing rate is counted, never
-    silently treated as ARS.
-    """
-    totals: dict[str, float] = {}
-    converted = 0.0
-    rates: set[tuple[float, str | None, str | None]] = set()
-    missing = 0
-    used_fallback = False
-
-    for amount, currency, fx_rate, fx_date, fx_source in rows:
-        currency = currency or "ARS"
-        totals[currency] = totals.get(currency, 0.0) + float(amount)
-        if currency == "ARS":
-            converted += float(amount)
-            continue
-
-        rate = fx_rate
-        rate_date = _as_date(fx_date)
-        rate_source = fx_source
-        if rate is None and fallback and fallback.get("rate"):
-            rate = float(fallback["rate"])
-            rate_date = _as_date(fallback.get("date"))
-            rate_source = str(fallback.get("source") or "BNA")
-            used_fallback = True
-        if rate is None:
-            missing += 1
-            continue
-
-        converted += float(amount) * float(rate)
-        rates.add(
-            (
-                round(float(rate), 6),
-                rate_date.isoformat() if rate_date else None,
-                rate_source,
-            )
-        )
-
-    if len(rates) == 1:
-        only = next(iter(rates))
-        selected_rate: float | None = only[0]
-        selected_date = _as_date(only[1])
-        selected_source: str | None = only[2]
-    elif len(rates) > 1:
-        selected_rate = None
-        selected_date = None
-        selected_source = "mixed"
-    else:
-        selected_rate = None
-        selected_date = None
-        selected_source = None
-
-    return SpendingBreakdown(
-        totals=totals,
-        converted_total=round(converted, 2),
-        rate=selected_rate,
-        rate_date=selected_date,
-        rate_source=selected_source,
-        missing_fx=missing,
-        fallback_used=used_fallback,
-    )
 
 
 def spending_breakdown_from_expenses(

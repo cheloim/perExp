@@ -99,6 +99,22 @@ podman-compose exec db psql -U postgres -d creditcard
 
 ## Production Setup
 
+### Compose y configuración de monitoreo (dev vs prod)
+
+Las configs de monitoreo viven en un solo lugar, `docker/`; no hay copias en
+`config/`.
+
+| Stack | Compose | Configs montadas |
+|-------|---------|------------------|
+| Producción | `docker/docker-compose.monitoring.yml` | `docker/prometheus/prometheus.yml`, `docker/loki/loki-config.yml`, `docker/blackbox/blackbox.yml`, `docker/alloy/config.alloy` |
+| Monitoreo local | `docker/docker-compose.monitoring-local.yml` | `docker/prometheus/prometheus.local.yml`, `docker/loki/loki-config.yml` |
+| Dev completo | `podman-compose.yml` | `docker/alloy/config.local.alloy`, `docker/blackbox/blackbox.yml` |
+
+Los archivos `*.local.*` (`prometheus.local.yml`, `config.local.alloy`) son
+overrides exclusivos de dev local: apuntan a `localhost` y al journal local.
+Producción usa las configs sin sufijo, con DNS de compose (`backend:8000`,
+`loki:3100`) y `host.containers.internal` para los exporters del host.
+
 ### Architecture
 
 ```

@@ -1,0 +1,21 @@
+version: 1
+target: app.domain.loans.payloads:payload_term_total
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "reads the contractual term from the payload"
+    args: [{term_total: 12}, 6]
+    expect: 12
+  - name: "parses a numeric string"
+    args: [{term_total: "12"}, 6]
+    expect: 12
+  - name: "falls back when the payload has no term"
+    args: [{}, 6]
+    expect: 6
+  - name: "falls back on an invalid term"
+    args: [{term_total: "not-a-number"}, 6]
+    expect: 6
+  - name: "falls back when there is no payload"
+    args: [null, 6]
+    expect: 6

@@ -6,24 +6,12 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app.services.money import format_money
-
-DEFAULT_ALERT_LEVELS = [0.75, 0.90, 1.0]
-
-
-def parse_levels(raw: str | None, fallback: float | None = None) -> list[float]:
-    """Parse stored JSON levels, falling back to a single legacy threshold."""
-    if raw:
-        try:
-            parsed = json.loads(raw)
-            levels = sorted({float(v) for v in parsed if float(v) > 0})
-            if levels:
-                return levels
-        except (ValueError, TypeError):
-            pass
-    if fallback and fallback > 0:
-        return [float(fallback)]
-    return list(DEFAULT_ALERT_LEVELS)
+from app.domain.budgets.alerts import DEFAULT_ALERT_LEVELS as DEFAULT_ALERT_LEVELS
+from app.domain.budgets.alerts import highest_new_alert_level as highest_new_alert_level
+from app.domain.budgets.alerts import levels_crossed as levels_crossed
+from app.domain.budgets.alerts import parse_levels
+from app.domain.money import format_money
+from app.services.access import scoped_user_ids_for
 
 
 def get_alert_levels(budget_or_group) -> list[float]:
@@ -31,11 +19,6 @@ def get_alert_levels(budget_or_group) -> list[float]:
     raw = getattr(budget_or_group, "alert_thresholds", None)
     fallback = getattr(budget_or_group, "alert_threshold", None)
     return parse_levels(raw, fallback)
-
-
-def levels_crossed(pct: float, levels: list[float]) -> list[float]:
-    """Return all levels at or below the current percentage."""
-    return [level for level in sorted(levels) if pct >= level]
 
 
 def existing_alert_levels(
@@ -76,27 +59,6 @@ def existing_alert_levels(
         except (KeyError, TypeError, ValueError):
             continue
     return levels
-
-
-def highest_new_alert_level(
-    pct: float, levels: list[float], existing_levels: set[float]
-) -> float | None:
-    """The highest level crossed now that is above everything already notified.
-
-    A single expense can jump from 70% to 146%. Sending 75%, 90% and 100% at
-    once produces three identical-looking Telegram messages. The highest new
-    level carries the news; lower ones are implicitly covered.
-    """
-    already_notified = max(existing_levels, default=0.0)
-    new_levels = [level for level in levels_crossed(pct, levels) if level > already_notified]
-    return max(new_levels) if new_levels else None
-
-
-def get_group_user_ids(user_id: int, db: Session) -> list[int]:
-    """Canonical scope: self + accepted members of the accepted group."""
-    from app.services.access import scoped_user_ids_for
-
-    return scoped_user_ids_for(user_id, db)
 
 
 def get_spending_for_category(
@@ -269,7 +231,7 @@ def _check_budget_threshold(db: Session, user_id: int, category_id: int) -> None
     today = date.today()
     year, month = today.year, today.month
     month_key = f"{year}-{month:02d}"
-    uid_list = get_group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
 
     cat = db.query(Category).filter(Category.id == category_id).first()
     if not cat:

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
+import { getStoredToken } from "../api/client";
 
 interface ImpersonationRequestModalProps {
   notificationId: number;
@@ -19,7 +20,7 @@ export default function ImpersonationRequestModal({
 
   const acceptMut = useMutation({
     mutationFn: async () => {
-      const token = localStorage.getItem("auth_token");
+      const token = getStoredToken();
       const res = await axios.post(
         `/api/notifications/${notificationId}/accept`,
         {},
@@ -45,7 +46,7 @@ export default function ImpersonationRequestModal({
 
   const rejectMut = useMutation({
     mutationFn: async () => {
-      const token = localStorage.getItem("auth_token");
+      const token = getStoredToken();
       await axios.post(
         `/api/notifications/${notificationId}/reject`,
         {},

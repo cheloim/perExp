@@ -15,13 +15,13 @@ from datetime import date, datetime
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.domain.money import format_money
 from app.models import Category, Expense, MonthlyReport, Notification, User
 from app.services.access import scoped_user_ids
 from app.services.aggregation import ars_amount_expression
 from app.services.dashboard_report_html import build_report_html
 from app.services.date_utils import MONTHS_ES, add_months
 from app.services.llm import LLMMessage, get_client, is_configured
-from app.services.money import format_money
 from app.services.report_export_html import build_report_export_html
 
 

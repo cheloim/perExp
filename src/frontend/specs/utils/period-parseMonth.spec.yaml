@@ -1,0 +1,24 @@
+version: 1
+target: src/utils/period.ts:parseMonth
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "returns a real YYYY-MM value"
+    args: ["2026-11"]
+    expect: "2026-11"
+  - name: "rejects month 13"
+    args: ["2026-13"]
+    expect: !undefined
+  - name: "rejects month 00"
+    args: ["2026-00"]
+    expect: !undefined
+  - name: "rejects an unpadded month"
+    args: ["2026-1"]
+    expect: !undefined
+  - name: "rejects a free-form name"
+    args: ["noviembre"]
+    expect: !undefined
+  - name: "rejects null"
+    args: [null]
+    expect: !undefined

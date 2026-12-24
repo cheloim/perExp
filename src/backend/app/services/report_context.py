@@ -14,7 +14,7 @@ import unicodedata
 from calendar import monthrange
 from datetime import date
 
-from app.services.money import format_money
+from app.domain.money import format_money
 
 MIN_HISTORY_MONTHS = 3
 DEVIATION_BAND_PCT = 20.0

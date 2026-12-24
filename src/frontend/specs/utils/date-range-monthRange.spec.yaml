@@ -1,0 +1,21 @@
+version: 1
+target: src/utils/dateRange.ts:monthRange
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "covers the whole month"
+    args: ["2026-02"]
+    expect: { from: "2026-02-01", to: "2026-02-28" }
+  - name: "knows leap-year February"
+    args: ["2024-02"]
+    expect: { from: "2024-02-01", to: "2024-02-29" }
+  - name: "rejects an out-of-range month"
+    args: ["2026-13"]
+    expect: null
+  - name: "rejects a free-form name"
+    args: ["octubre"]
+    expect: null
+  - name: "rejects an unpadded month"
+    args: ["2026-1"]
+    expect: null

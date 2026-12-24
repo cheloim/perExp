@@ -1131,7 +1131,7 @@ integrations:
   - system: auth
     how: "All routes use the JWT get_current_user dependency."
   - system: openapi_client
-    how: "The curated OpenAPI contract defines the loans schemas and operationIds; orval regenerates the frontend client."
+    how: "The curated OpenAPI contract defines the loans schemas and operationIds; the hand-written frontend client consumes them."
 
 # === MIGRATIONS ===
 migrations:

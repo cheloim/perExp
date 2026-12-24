@@ -2,9 +2,10 @@
 
 There are two artifacts, and they have two different jobs:
 
-* ``docs/specs/openapi.yaml`` is the **curated** contract: hand-maintained, and
-  the input for orval (``src/frontend/orval.config.ts``). This script refuses to
-  overwrite it unless you pass ``--force``.
+* ``docs/specs/openapi.yaml`` is the **curated** contract: hand-maintained and
+  the source of truth for the hand-written frontend API client
+  (``src/frontend/src/api/client.ts``). This script refuses to overwrite it
+  unless you pass ``--force``.
 * ``docs/specs/openapi.generated.yaml`` is the **raw** export produced here: the
   complete 3.1.0 contract, useful to see what the curated file documents and
   what it does not. It is gitignored and never committed.
@@ -93,7 +94,7 @@ def main() -> int:
     if output.name == CURATED_SPEC.name and not args.force:
         print(
             f"Refusing to write to {curated or output}: that name belongs to the curated contract\n"
-            "that orval reads, not to export output. Use the default\n"
+            "that the frontend client is written against, not to export output. Use the default\n"
             "docs/specs/openapi.generated.yaml, or pass --force if you really mean to replace it.",
             file=sys.stderr,
         )

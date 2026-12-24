@@ -273,7 +273,7 @@ services:
   blackbox-exporter:
     image: docker.io/prom/blackbox-exporter:latest
     volumes:
-      - ./config/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+      - ./docker/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
     command:
       - "--config.file=/etc/blackbox/blackbox.yml"
     deploy:
@@ -297,7 +297,7 @@ services:
       GRAFANA_CLOUD_LOKI_USER: ${GRAFANA_CLOUD_LOKI_USER}
       GRAFANA_CLOUD_LOKI_PASSWORD: ${GRAFANA_CLOUD_LOKI_PASSWORD}
     volumes:
-      - ./config/alloy/config.alloy:/etc/alloy/config.alloy:ro,z
+      - ./docker/alloy/config.local.alloy:/etc/alloy/config.alloy:ro,z
       - /var/log/journal:/var/log/journal:ro
       - /run/log/journal:/run/log/journal:ro
       - /etc/machine-id:/etc/machine-id:ro

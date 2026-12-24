@@ -1,0 +1,25 @@
+version: 1
+target: app.domain.reports.summaries:build_top_expenses
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "sorts by absolute amount and formats the rows"
+    args:
+      - - {date: 2026-12-05, description: "Supermercado", amount: 500.0, currency: "ARS", category: "Comida"}
+        - {date: 2026-12-03, description: "1234567890123456789012345678901234567890EXTRA", amount: -1200.0, currency: "USD", category: "Ocio"}
+        - {date: 2026-12-10, description: null, amount: 300.0, currency: "ARS", category: "Sin categoría"}
+    expect:
+      - {date: "03/12", description: "1234567890123456789012345678901234567890", amount: 1200.0, currency: "USD", category: "Ocio"}
+      - {date: "05/12", description: "Supermercado", amount: 500.0, currency: "ARS", category: "Comida"}
+      - {date: "10/12", description: "", amount: 300.0, currency: "ARS", category: "Sin categoría"}
+  - name: "honors a custom limit"
+    args:
+      - - {date: 2026-12-05, description: "Uno", amount: 100.0, currency: "ARS", category: "Comida"}
+        - {date: 2026-12-06, description: "Dos", amount: 900.0, currency: "ARS", category: "Ocio"}
+    kwargs: {limit: 1}
+    expect:
+      - {date: "06/12", description: "Dos", amount: 900.0, currency: "ARS", category: "Ocio"}
+  - name: "returns an empty list without rows"
+    args: [[]]
+    expect: []
