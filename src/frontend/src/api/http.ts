@@ -34,8 +34,9 @@ export const AUTH_TOKEN_REFRESHED_EVENT = "auth-token-refreshed";
 export const api = axios.create({ baseURL: "/api" });
 
 // Separate instance: the refresh endpoint must not run the 401 interceptor
-// below, or an expired session would recurse into itself.
-const refreshClient = axios.create({ baseURL: "/api", withCredentials: true });
+// below, or an expired session would recurse into itself. The timeout keeps a
+// stalled refresh from pinning the single-flight promise or the cross-tab lock.
+const refreshClient = axios.create({ baseURL: "/api", withCredentials: true, timeout: 10_000 });
 
 /** `exp` in milliseconds, or null when the token is absent/malformed. */
 export function tokenExpiresAt(token = getStoredToken()): number | null {
