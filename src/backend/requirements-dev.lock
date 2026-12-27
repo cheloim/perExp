@@ -89,7 +89,7 @@ python-multipart==0.0.32
 python-telegram-bot==22.8
 pyyaml==6.0.4
 qrcode==8.2
-redis==8.1.0
+redis==8.2.1
 requests==2.34.2
 requests-toolbelt==1.0.0
 resend==2.55.0
