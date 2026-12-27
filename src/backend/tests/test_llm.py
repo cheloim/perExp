@@ -9,7 +9,7 @@ too: what it blocks, and — more importantly — what it must never block.
 import asyncio
 import os
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-at-least-32-chars-long-for-testing"
@@ -185,7 +185,8 @@ class TestUsageAccounting(unittest.TestCase):
         self.assertAlmostEqual(ratio.value, 0.06)
 
     def test_credit_expiry_is_exposed_as_a_timestamp(self):
-        with patch.dict(os.environ, {"LLM_CREDIT_EXPIRES_AT": "2027-10-20"}, clear=False):
+        expires_on = (date.today() + timedelta(days=350)).isoformat()
+        with patch.dict(os.environ, {"LLM_CREDIT_EXPIRES_AT": expires_on}, clear=False):
             families = {f.name: f for f in llm_metrics._LLMCollector().collect()}
             expires = families["oikonomia_llm_credit_expires_timestamp_seconds"].samples[0].value
             days = llm_metrics.credit_days_remaining()
