@@ -1,0 +1,36 @@
+version: 1
+target: app.domain.fx.rates:parse_bna_payload
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "uses venta and the first ten characters of fechaActualizacion"
+    args:
+      - {venta: 1200, fechaActualizacion: "2026-11-15T10:00:00"}
+      - "2026-12-21"
+    expect: {rate: 1200.0, date: "2026-11-15", source: "BNA"}
+  - name: "prefers venta over compra"
+    args:
+      - {venta: 1200, compra: 1100, fechaActualizacion: "2026-11-15T10:00:00"}
+      - "2026-12-21"
+    expect: {rate: 1200.0, date: "2026-11-15", source: "BNA"}
+  - name: "falls back to compra when venta is missing"
+    args:
+      - {compra: 1150}
+      - "2026-12-21"
+    expect: {rate: 1150.0, date: "2026-12-21", source: "BNA"}
+  - name: "uses the supplied today date when the payload has no timestamp"
+    args:
+      - {venta: 1000, fechaActualizacion: ""}
+      - "2026-12-21"
+    expect: {rate: 1000.0, date: "2026-12-21", source: "BNA"}
+  - name: "rejects a payload without any rate"
+    args:
+      - {venta: null, compra: null}
+      - "2026-12-21"
+    expect: null
+  - name: "rejects an empty payload"
+    args:
+      - {}
+      - "2026-12-21"
+    expect: null

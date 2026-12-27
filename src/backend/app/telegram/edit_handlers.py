@@ -219,12 +219,12 @@ async def cmd_editar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 
     context.user_data["user_id"] = user.id
 
-    from app.services.bot_reports import get_group_user_ids
+    from app.services.access import scoped_user_ids_for
     from app.services.expense_update import EDITABLE_WINDOW_HOURS
 
     db = bot_module().SessionLocal()
     try:
-        uid_list = get_group_user_ids(user.id, db)
+        uid_list = scoped_user_ids_for(user.id, db)
         cutoff = datetime.utcnow() - timedelta(hours=EDITABLE_WINDOW_HOURS)
 
         editable = (

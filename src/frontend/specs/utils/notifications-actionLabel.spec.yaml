@@ -1,0 +1,26 @@
+version: 1
+target: src/utils/notifications.ts:getNotifActionLabel
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "labels a budget warning"
+    args:
+      - { type: "budget_warning", data: {} }
+    expect: "Ver presupuestos →"
+  - name: "labels a release announcement that has a version"
+    args:
+      - { type: "whats_new", data: { version: "v1.6" } }
+    expect: "Ver novedades →"
+  - name: "does not label a group invitation"
+    args:
+      - { type: "group_invitation", data: {} }
+    expect: null
+  - name: "does not label a queued monthly report"
+    args:
+      - { type: "monthly_report_queued", data: {} }
+    expect: null
+  - name: "does not label an import notification without a job id"
+    args:
+      - { type: "import_ready", data: {} }
+    expect: null

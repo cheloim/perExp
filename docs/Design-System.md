@@ -73,7 +73,7 @@ producto: compacta, clara y fuera del look GNOME. Public Sans es la alternativa 
 neutra; IBM Plex Sans la más técnica. Adwaita Sans requiere self-host/fallback y una
 decisión GNOME-first; Cantarell no es ideal para tablas densas.
 
-El gate `config/scripts/validate_css_classes.py` cuenta `text-[<12px]` y
+El gate `scripts/validate_css_classes.py` cuenta `text-[<12px]` y
 `adw-dim-label` chico por archivo. Las pantallas núcleo (`Dashboard`, `ExpensesPage`,
 `BudgetPage`, `AdminPage`) están en cero; el resto queda en
 `config/css_class_baseline.json` y esa lista **solo achica**.
@@ -563,7 +563,7 @@ npx tsc --noEmit
 npx prettier --check src/
 
 cd ../..
-python config/scripts/validate_css_classes.py
+python scripts/validate_css_classes.py
 ```
 
 Si el lint marca deuda nueva, se corrige. Si se resuelve deuda existente, se baja el

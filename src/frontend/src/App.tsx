@@ -44,6 +44,7 @@ import MobileHeader from "./components/MobileHeader";
 import UploadProgressBanner from "./components/UploadProgressBanner";
 import SpeedDial from "./components/SpeedDial";
 import InstitutionalRoutes from "./pages/InstitutionalRoutes";
+import { GUIDE_ROUTES } from "./pages/GuideRoutes";
 import type { ExpenseCreate } from "./types";
 import { formatMoney } from "./utils/format";
 import { showToast } from "./utils/toast";
@@ -60,7 +61,6 @@ const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
 const LoansPage = lazy(() => import("./pages/LoansPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const ReportDetailPage = lazy(() => import("./pages/ReportDetailPage"));
-const GuideTelegramBotPage = lazy(() => import("./pages/GuideTelegramBotPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const OAuthCallbackPage = lazy(() => import("./pages/OAuthCallbackPage"));
 const TelegramCallbackPage = lazy(() => import("./pages/TelegramCallbackPage"));
@@ -71,7 +71,6 @@ const OnboardingWalkthrough = lazy(() => import("./components/OnboardingWalkthro
 const WhatsNewModal = lazy(() => import("./components/WhatsNewModal"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 const ChangesPage = lazy(() => import("./pages/ChangesPage"));
-const GuidePage = lazy(() => import("./pages/GuidePage"));
 import { LATEST_VERSION } from "./data/changes";
 import { WHATS_NEW_LOCAL_KEY, shouldShowWhatsNew } from "./utils/whatsNew";
 
@@ -712,15 +711,9 @@ function MainLayout({ onBackToQuickView }: { onBackToQuickView?: () => void }) {
                         </RequireAdmin>
                       }
                     />
-                    <Route path="/guide" element={<GuidePage />} />
-                    <Route path="/guide/budgeting" element={<GuidePage />} />
-                    <Route path="/guide/smart-import" element={<GuidePage />} />
-                    <Route path="/guide/telegram-bot" element={<GuideTelegramBotPage />} />
-                    <Route path="/guide/ai-analysis" element={<GuidePage />} />
-                    <Route path="/guide/family-groups" element={<GuidePage />} />
-                    <Route path="/guide/investments" element={<GuidePage />} />
-                    <Route path="/guide/categories" element={<GuidePage />} />
-                    <Route path="/guide/recurring" element={<GuidePage />} />
+                    {GUIDE_ROUTES.map(({ path, Component }) => (
+                      <Route key={path} path={path} element={<Component />} />
+                    ))}
                     <Route path="/changes" element={<ChangesPage />} />
                     <Route path="/changes/:version" element={<ChangesPage />} />
                     <Route

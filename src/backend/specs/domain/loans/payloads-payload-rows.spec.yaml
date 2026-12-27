@@ -1,0 +1,17 @@
+version: 1
+target: app.domain.loans.payloads:payload_rows
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "decodes installments into dates and decimals"
+    args:
+      - installments:
+          - {number: 1, due_date: "2026-02-10", amount: "60000.00", capital: "59900.00", interest: "100.00", balance: "40000.00"}
+          - {number: 2, due_date: "2026-03-10", amount: "40150.00", capital: "40000.00", interest: "150.00", balance: "0.00"}
+    expect:
+      - {number: 1, due_date: 2026-02-10, amount: 60000, capital: 59900, interest: 100, balance: 40000}
+      - {number: 2, due_date: 2026-03-10, amount: 40150, capital: 40000, interest: 150, balance: 0}
+  - name: "missing installments decode to an empty list"
+    args: [{}]
+    expect: []

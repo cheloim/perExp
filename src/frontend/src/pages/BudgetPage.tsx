@@ -1,15 +1,4 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import {
-  getBudgetEvents,
-  getBudgetOverview,
-  getBudgetSuggestions,
-  getCategories,
-} from "../api/client";
-import type { BudgetEvent, BudgetOverviewResponse } from "../types";
-import { formatMoney } from "../utils/format";
 import { formatMonth } from "../utils/period";
-import { usePeriod } from "../hooks/usePeriod";
 import PageHeader from "../components/ui/PageHeader";
 import QueryState, { QueryErrorBanner } from "../components/ui/QueryState";
 import Skeleton, { SkeletonCard } from "../components/ui/Skeleton";
@@ -22,23 +11,15 @@ import BudgetGroupCards from "../components/budget/BudgetGroupCards";
 import BudgetCategoryList from "../components/budget/BudgetCategoryList";
 import BudgetSecondarySuggestions from "../components/budget/BudgetSecondarySuggestions";
 import BudgetHelpPanel from "../components/budget/BudgetHelpPanel";
+import BudgetSummaryStrip from "../components/budget/BudgetSummaryStrip";
+import BudgetEventsSection from "../components/budget/BudgetEventsSection";
 import CategoryPanel from "../components/budget/CategoryPanel";
 import PlanEditorDialog from "../components/budget/PlanEditorDialog";
 import SavingsPanel from "../components/budget/SavingsPanel";
-import {
-  EventCard,
-  EventSidePanel,
-  LinkExpensesModal,
-  NewEventModal,
-  useDeleteBudgetEvent,
-} from "../components/budget/BudgetEvents";
-import {
-  expensePercentage,
-  flattenBudgetCategories,
-  formatPercentage,
-  normalizeBudgetGroups,
-  savingsPercentage,
-} from "../components/budget/utils";
+import { EventSidePanel } from "../components/budget/EventSidePanel";
+import { LinkExpensesModal } from "../components/budget/LinkExpensesModal";
+import { NewEventModal } from "../components/budget/NewEventModal";
+import { useBudgetPage } from "../hooks/useBudgetPage";
 
 export {
   BudgetStatusBadge,
@@ -46,191 +27,40 @@ export {
   budgetStatusFromBackend,
 } from "../components/budget/status";
 
-function BudgetSummaryStrip({
-  overview,
-  monthLabel,
-}: {
-  overview: BudgetOverviewResponse;
-  monthLabel: string;
-}) {
-  const currency = overview.currency;
-  const { totals, savings } = overview;
-  const expensePct = expensePercentage(overview);
-  const savingsPct = savingsPercentage(overview);
-  const expenseBudgetLabel =
-    totals.expense_budget > 0
-      ? `${formatPercentage(expensePct)} de ${formatMoney(totals.expense_budget, currency)} en Necesidades + Gustos`
-      : "Sin presupuesto en Necesidades ni Gustos";
-  const savingsMeta =
-    savings.target > 0
-      ? `Meta ${formatMoney(savings.target, currency)} · ${formatPercentage(savingsPct)}` +
-        (savings.met
-          ? savings.assigned > savings.target
-            ? " · Meta superada"
-            : " · Meta lograda"
-          : ` · Restan ${formatMoney(Math.max(0, savings.remaining), currency)}`)
-      : "Sin meta definida";
-
-  const items = [
-    {
-      label: "Gastos del mes",
-      value: formatMoney(totals.expense_spent, currency),
-      meta: expenseBudgetLabel,
-      tone: totals.expense_remaining < 0 ? "danger" : "default",
-    },
-    {
-      label: "20% asignado",
-      value: formatMoney(savings.assigned, currency),
-      meta: savingsMeta,
-      tone: savings.met ? "success" : "default",
-    },
-    {
-      label: "20% acumulado",
-      value: formatMoney(savings.accumulated, currency),
-      meta: `Hasta ${monthLabel}${
-        savings.cutoff_month ? ` · desde ${formatMonth(savings.cutoff_month)}` : ""
-      }`,
-      tone: "default",
-    },
-  ] as const;
-
-  const toneClass = {
-    default: "text-[var(--text-primary)]",
-    danger: "text-[var(--color-danger-text)]",
-    success: "text-[var(--color-success-text)]",
-  };
-
-  return (
-    <section aria-label="Resumen del presupuesto" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {items.map((item) => (
-        <div
-          key={item.label}
-          className="min-w-0 rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)] p-3.5 shadow-[var(--shadow-sm)]"
-        >
-          <span className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">
-            {item.label}
-          </span>
-          <span
-            className={`mt-1 block truncate text-lg font-bold tabular-nums lg:text-xl ${toneClass[item.tone]}`}
-          >
-            {item.value}
-          </span>
-          <span className="mt-1 block text-xs text-[var(--text-tertiary)]">{item.meta}</span>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function EventsSection({
-  events,
-  currency,
-  onDelete,
-  onLinkExpenses,
-  onClick,
-}: {
-  events: BudgetEvent[];
-  currency: string;
-  onDelete: (id: number) => void;
-  onLinkExpenses: (event: BudgetEvent) => void;
-  onClick: (event: BudgetEvent) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  if (events.length === 0) return null;
-  return (
-    <section
-      aria-label="Eventos temporales"
-      className="overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--color-surface)]"
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[var(--color-base-alt)]"
-      >
-        <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-          <SymbolicIcon name="installments" size={16} />
-          Eventos temporales
-          <span className="rounded-full bg-[var(--color-base-alt)] px-2 py-0.5 text-xs font-medium text-[var(--text-tertiary)]">
-            {events.length}
-          </span>
-        </span>
-        <SymbolicIcon
-          name="chevron"
-          size={14}
-          className={`text-[var(--text-tertiary)] transition-transform ${open ? "rotate-90" : ""}`}
-        />
-      </button>
-      {open && (
-        <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-color)] p-4 sm:grid-cols-2 xl:grid-cols-3">
-          {events.map((event) => (
-            <EventCard
-              key={event.id}
-              event={event}
-              currency={currency}
-              onDelete={onDelete}
-              onLinkExpenses={onLinkExpenses}
-              onClick={onClick}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
 export default function BudgetPage() {
-  const { month: periodMonth, setMonth: setPeriodMonth } = usePeriod();
-  const [showPlanEditor, setShowPlanEditor] = useState(false);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
-  const [showSavings, setShowSavings] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
-  const [showNewEvent, setShowNewEvent] = useState(false);
-  const [linkingEvent, setLinkingEvent] = useState<BudgetEvent | null>(null);
-  const [selectedEvent, setSelectedEvent] = useState<BudgetEvent | null>(null);
-  const [deleteEventConfirm, setDeleteEventConfirm] = useState<number | null>(null);
-
   const {
-    data: overview,
-    isLoading: loadingOverview,
-    isError: overviewError,
-    refetch: refetchOverview,
-  } = useQuery({
-    queryKey: ["budget-overview", periodMonth],
-    queryFn: () => getBudgetOverview(periodMonth),
-  });
-
-  const {
-    data: events = [],
-    isLoading: loadingEvents,
-    isError: eventsError,
-    refetch: refetchEvents,
-  } = useQuery({
-    queryKey: ["budget-events"],
-    queryFn: getBudgetEvents,
-  });
-
-  const { data: suggestionsData } = useQuery({
-    queryKey: ["budget-suggestions", periodMonth],
-    queryFn: () => getBudgetSuggestions(periodMonth),
-  });
-
-  const { data: categoriesCatalog = [] } = useQuery({
-    queryKey: ["categories"],
-    queryFn: getCategories,
-  });
-
-  const deleteEventMutation = useDeleteBudgetEvent();
-
-  const groups = useMemo(() => normalizeBudgetGroups(overview?.groups), [overview?.groups]);
-  const flatCategories = useMemo(
-    () => flattenBudgetCategories(overview?.categories ?? []),
-    [overview?.categories],
-  );
-  const selectedCategory =
-    selectedCategoryId !== null
-      ? (flatCategories.find((category) => category.category_id === selectedCategoryId) ?? null)
-      : null;
+    periodMonth,
+    setPeriodMonth,
+    showPlanEditor,
+    setShowPlanEditor,
+    showSavings,
+    setShowSavings,
+    showHelp,
+    setShowHelp,
+    showNewEvent,
+    setShowNewEvent,
+    linkingEvent,
+    setLinkingEvent,
+    selectedEvent,
+    setSelectedEvent,
+    deleteEventConfirm,
+    setDeleteEventConfirm,
+    overview,
+    loadingOverview,
+    overviewError,
+    refetchOverview,
+    events,
+    loadingEvents,
+    eventsError,
+    refetchEvents,
+    suggestionsData,
+    categoriesCatalog,
+    deleteEventMutation,
+    groups,
+    flatCategories,
+    selectedCategory,
+    setSelectedCategoryId,
+  } = useBudgetPage();
 
   if (!overview && (loadingOverview || overviewError)) {
     return (
@@ -410,7 +240,7 @@ export default function BudgetPage() {
         {loadingEvents && events.length === 0 ? (
           <p className="text-xs text-[var(--text-tertiary)]">Cargando eventos...</p>
         ) : (
-          <EventsSection
+          <BudgetEventsSection
             events={events}
             currency={currency}
             onDelete={(id) => setDeleteEventConfirm(id)}

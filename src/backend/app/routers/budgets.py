@@ -45,7 +45,6 @@ router = APIRouter(prefix="/budgets", tags=["budgets"])
 # Backwards-compatible aliases: tests and other modules used to import these
 # helpers from the router. New code should use the service modules directly.
 _converted_spending = budget_spending.converted_spending
-_get_group_user_ids = budget_spending.group_user_ids
 _assert_single_currency = budget_currency.assert_single_budget_currency
 _assert_single_group_currency = budget_currency.assert_single_group_currency
 _has_any_expenses = budget_spending.has_any_expenses

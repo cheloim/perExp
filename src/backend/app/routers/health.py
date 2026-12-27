@@ -14,13 +14,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.runtime import START_TIME
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["health"])
-
-# Track when the process started
-_start_time = time.time()
 
 
 # ── Liveness: always 200 if process is alive ──────────────────
@@ -38,7 +36,7 @@ def health_check():
     return {
         "status": "healthy",
         "version": app.version,
-        "uptime_seconds": int(time.time() - _start_time),
+        "uptime_seconds": int(time.time() - START_TIME),
         "timestamp": datetime.now(UTC).isoformat(),
     }
 

@@ -8,7 +8,7 @@
 
 | Recursos | Dónde |
 |---|---|
-| Contrato curado (entrada de orval) | `docs/specs/openapi.yaml` — 209 paths |
+| Contrato curado | `docs/specs/openapi.yaml` — 209 paths |
 | Contrato inferido por FastAPI | `GET /docs` (Swagger UI) y `GET /openapi.json` |
 | Gate de sincronía | `src/backend/tests/test_openapi_contract.py` |
 
@@ -87,12 +87,7 @@ Todas las rutas salvo `/health`, `/auth/*` y `/webhook/whatsapp` requieren
 
 1. Modificá el router.
 2. Actualizá `docs/specs/openapi.yaml` (path, params, schemas).
-3. Regenerá el cliente:
-   ```bash
-   cd src/frontend
-   npm run generate:api
-   npx prettier --write src/types/generated/ src/api/client-generated.ts
-   ```
+3. Si el frontend consume el endpoint, actualizá `src/frontend/src/api/client.ts` a mano.
 4. Corré el gate:
    ```bash
    cd src/backend

@@ -28,7 +28,7 @@ vi.mock("../api/client", () => ({
   deleteAllNotifications: () => h.deleteAllNotifications(),
   downloadMonthlyReportHtml: vi.fn(),
   AUTH_TOKEN_REFRESHED_EVENT: "auth-token-refreshed",
-  getStoredToken: () => localStorage.getItem("auth_token"),
+  getStoredToken: () => "test-token",
   isAccessTokenExpiring: () => false,
   refreshAccessToken: vi.fn(async () => null),
 }));
@@ -101,8 +101,6 @@ describe("NotificationsContext.deleteNotification", () => {
     }
     vi.stubGlobal("SharedWorker", FakeSharedWorker);
     vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
-    // The provider only opens the stream once it has a session.
-    localStorage.setItem("auth_token", "test-token");
   });
 
   afterEach(() => {
@@ -196,7 +194,6 @@ describe("NotificationsContext.deleteAll", () => {
     }
     vi.stubGlobal("SharedWorker", FakeSharedWorker);
     vi.stubGlobal("BroadcastChannel", FakeBroadcastChannel);
-    localStorage.setItem("auth_token", "test-token");
   });
 
   afterEach(() => {

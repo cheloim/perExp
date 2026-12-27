@@ -19,19 +19,6 @@ def get_user_group(user_id: int, db: Session) -> GroupMember | None:
     )
 
 
-def get_group_user_ids(user_id: int, db: Session) -> list[int]:
-    """Return all user_ids in the same family group (accepted members). Falls back to [user_id]."""
-    membership = get_user_group(user_id, db)
-    if not membership:
-        return [user_id]
-    members = (
-        db.query(GroupMember.user_id)
-        .filter(GroupMember.group_id == membership.group_id, GroupMember.status == "accepted")
-        .all()
-    )
-    return [m.user_id for m in members]
-
-
 def remove_member(db: Session, user_id: int, member_user_id: int) -> bool:
     """Remove a member from the user's group.
 

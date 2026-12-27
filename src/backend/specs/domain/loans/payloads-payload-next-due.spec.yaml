@@ -1,0 +1,9 @@
+version: 1
+target: app.domain.loans.payloads:payload_next_due
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "parses the next due date stored in the payload"
+    args: [{next_due_date: "2026-02-10"}]
+    expect: 2026-02-10

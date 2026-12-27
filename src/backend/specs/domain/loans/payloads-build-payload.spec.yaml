@@ -1,0 +1,48 @@
+version: 1
+target: app.domain.loans.payloads:build_payload
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "sorts rows, rounds decimals and serializes dates as strings"
+    kwargs:
+      as_of: 2026-01-10
+      balance: "100000"
+      tna: "36"
+      term_total: 2
+      paid_installments: 0
+      next_due_date: 2026-02-10
+      unit: ARS
+      rows:
+        - {number: 2, due_date: 2026-03-10, amount: "60000", capital: "60000", interest: "0", balance: "0"}
+        - {number: 1, due_date: "2026-02-10", amount: "60000.005", capital: "60000", interest: "0.005", balance: "40000"}
+    expect:
+      as_of: "2026-01-10"
+      balance: "100000.00"
+      tna: "36"
+      term_total: 2
+      paid_installments: 0
+      next_due_date: "2026-02-10"
+      unit: ARS
+      installments:
+        - {number: 1, due_date: "2026-02-10", amount: "60000.01", capital: "60000.00", interest: "0.01", balance: "40000.00"}
+        - {number: 2, due_date: "2026-03-10", amount: "60000.00", capital: "60000.00", interest: "0.00", balance: "0.00"}
+  - name: "empty rows still produce a payload with an empty schedule"
+    kwargs:
+      as_of: 2026-01-10
+      balance: 0
+      tna: 0
+      term_total: 0
+      paid_installments: 0
+      next_due_date: 2026-01-10
+      unit: UVA
+      rows: []
+    expect:
+      as_of: "2026-01-10"
+      balance: "0.00"
+      tna: "0"
+      term_total: 0
+      paid_installments: 0
+      next_due_date: "2026-01-10"
+      unit: UVA
+      installments: []

@@ -1,0 +1,33 @@
+version: 1
+target: src/utils/savedViews.ts:buildSavedView
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "builds a named view from its parameters"
+    args: ["Trimestre", "range=3m", 1000]
+    expect:
+      id: "1000-trimestre"
+      name: "Trimestre"
+      params: "range=3m"
+      createdAt: 1000
+  - name: "trims and caps the name"
+    args: ["  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  ", "range=3m", 1000]
+    expect:
+      id: "1000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      name: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      params: "range=3m"
+      createdAt: 1000
+  - name: "rejects an empty name"
+    args: ["   ", "range=3m"]
+    expect: null
+  - name: "rejects empty filters"
+    args: ["Trimestre", ""]
+    expect: null
+  - name: "never stores the transient suggestions flag"
+    args: ["Con aviso", "category_suggestions=1&q=netflix", 1000]
+    expect:
+      id: "1000-con-aviso"
+      name: "Con aviso"
+      params: "q=netflix"
+      createdAt: 1000

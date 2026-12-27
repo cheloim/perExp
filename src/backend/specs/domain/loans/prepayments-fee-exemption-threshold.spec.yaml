@@ -1,0 +1,15 @@
+version: 1
+target: app.domain.loans.prepayments:fee_exemption_threshold
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "uses the quarter of the term when it is later than 180 days"
+    args: [2025-01-10, 240]
+    expect: 2030-01-10
+  - name: "uses 180 days when the quarter of the term is earlier"
+    args: [2025-01-10, 12]
+    expect: 2025-07-09
+  - name: "clamps the month end when adding months"
+    args: [2025-01-31, 24]
+    expect: 2025-07-31

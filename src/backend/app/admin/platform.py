@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.admin.common import _audit_admin, require_step_up
 from app.database import engine, get_db
 from app.models import Notification, PlatformLog, Setting, User
+from app.runtime import START_TIME
 from app.services.auth import get_current_admin
 from app.services.encryption import is_encrypted
 from app.services.investment_settings import is_sensitive_setting_key
@@ -30,11 +31,9 @@ router = APIRouter()
 def system_health(admin: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     import time as _time
 
-    from app.routers.health import _start_time
-
     result = {
         "version": "1.0.0",
-        "uptime_seconds": int(_time.time() - _start_time),
+        "uptime_seconds": int(_time.time() - START_TIME),
         "environment": os.getenv("APP_ENV", "development"),
     }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import SymbolicIcon from "../components/SymbolicIcon";
+import { Steps } from "../components/guide/GuidePrimitives";
 
 const SECTIONS = [
   { id: "registro", label: "Registro y acceso", icon: "key" as const },
@@ -1300,21 +1301,6 @@ function Chapter({
         </div>
       </div>
     </section>
-  );
-}
-
-function Steps({ items }: { items: string[] }) {
-  return (
-    <ol className="space-y-2">
-      {items.map((item, i) => (
-        <li key={i} className="flex items-start gap-3">
-          <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary-strong)] flex items-center justify-center text-xs font-bold">
-            {i + 1}
-          </span>
-          <span className="text-sm text-[var(--text-secondary)] pt-0.5">{item}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 

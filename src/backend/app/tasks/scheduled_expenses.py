@@ -6,8 +6,8 @@ from datetime import date, datetime
 
 from app.celery_app import celery_app
 from app.database import SessionLocal
+from app.domain.money import format_money, format_totals
 from app.models import Expense, ExpenseTag, ScheduledExpense
-from app.services.money import format_money, format_totals
 from app.services.task_lock import task_lock
 from app.services.task_tracker import record_task_run
 

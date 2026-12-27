@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from app.domain.money import format_money
 from app.services.date_utils import MONTHS_ES
-from app.services.money import format_money
 
 
 def build_report_html(data: dict, user_name: str) -> str:

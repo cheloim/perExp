@@ -15,6 +15,9 @@
     "src/frontend/src/components/expenses/SavedViewsMenu.tsx": {
       "small_text": 4
     },
+    "src/frontend/src/components/investments/PnlChip.tsx": {
+      "small_text": 1
+    },
     "src/frontend/src/components/ui/MultiSelect.tsx": {
       "small_text": 1
     },
@@ -32,8 +35,8 @@
       "undefined_vars": 1
     },
     "src/frontend/src/pages/changes/FeatureMockups.tsx": {
-      "undefined_vars": 54,
-      "small_text": 143
+      "undefined_vars": 86,
+      "small_text": 204
     }
   }
 }

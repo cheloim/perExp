@@ -1,0 +1,27 @@
+version: 1
+target: app.domain.budgets.alerts:parse_levels
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "parses stored JSON levels in ascending order"
+    args: ["[0.75, 0.9, 1.0]"]
+    expect: [0.75, 0.9, 1.0]
+  - name: "deduplicates and drops non-positive stored levels"
+    args: ["[1.0, 0.75, 0.75, 0]"]
+    expect: [0.75, 1.0]
+  - name: "falls back to the legacy threshold when JSON is invalid"
+    args: ["not json", 0.8]
+    expect: [0.8]
+  - name: "falls back to the legacy threshold when stored list is empty"
+    args: ["[]", 0.8]
+    expect: [0.8]
+  - name: "falls back to the legacy threshold when a level is not numeric"
+    args: ["[\"x\"]", 0.8]
+    expect: [0.8]
+  - name: "returns default levels when neither JSON nor legacy threshold is usable"
+    args: [null, null]
+    expect: [0.75, 0.9, 1.0]
+  - name: "ignores a non-positive legacy threshold"
+    args: [null, 0]
+    expect: [0.75, 0.9, 1.0]

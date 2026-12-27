@@ -1,0 +1,14 @@
+version: 1
+target: src/utils/notifications.ts:getNotifIcon
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "colors an exceeded budget as an error"
+    args:
+      - { type: "budget_warning", data: { status: "exceeded" } }
+    expect: { icon: "warning", color: "text-red-500" }
+  - name: "colors a warning budget as a warning"
+    args:
+      - { type: "budget_warning", data: { status: "warning" } }
+    expect: { icon: "warning", color: "text-amber-500" }

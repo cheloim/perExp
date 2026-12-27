@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.reports.formatting:installment_progress
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "formats a known installment position"
+    args: [1, 12]
+    expect: "1/12"
+  - name: "returns a dash when the number is missing"
+    args: [null, 12]
+    expect: "-"
+  - name: "returns a dash when the total is missing"
+    args: [2, null]
+    expect: "-"
+  - name: "returns a dash when the number is zero"
+    args: [0, 12]
+    expect: "-"

@@ -13,10 +13,10 @@ from app.schemas import (
     BudgetGroupUpdate,
 )
 from app.services import budget_plan
+from app.services.access import scoped_user_ids_for
 from app.services.budget_spending import (
     CategorySpendingCache,
     build_category_spending_cache,
-    group_user_ids,
 )
 
 ENVELOPE_TOLERANCE = 0.01
@@ -155,7 +155,7 @@ def list_groups(db: Session, user_id: int, month: str | None = None) -> list[Bud
     plan = budget_plan.get_reference_plan(db, user_id, month_norm)
     if plan is None:
         return []
-    uid_list = group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
     return _list_groups_for_plan(db, user_id, plan, month_norm, uid_list)
 
 
@@ -187,7 +187,7 @@ def create_group(db: Session, user_id: int, data: BudgetGroupCreate) -> BudgetGr
     db.commit()
     db.refresh(group)
 
-    uid_list = group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
     group_rows = budget_plan.plan_group_rows(db, plan)
     states = budget_plan.build_category_snapshots(db, user_id, plan)
     cutoff = budget_plan.get_cutoff_month(db, user_id)
@@ -276,7 +276,7 @@ def update_group(
     db.commit()
     db.refresh(group)
 
-    uid_list = group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
     group_rows = budget_plan.plan_group_rows(db, plan)
     states = budget_plan.build_category_snapshots(db, user_id, plan)
     cutoff = budget_plan.get_cutoff_month(db, user_id)
@@ -307,7 +307,7 @@ def init_default_groups(
     plan = budget_plan.ensure_current_plan_for_edit(db, user_id)
     db.commit()
     current = budget_plan.current_month()
-    uid_list = group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
     return _list_groups_for_plan(db, user_id, plan, current, uid_list)
 
 
@@ -321,7 +321,7 @@ def group_response(
 ) -> BudgetGroupResponse:
     """Public helper for one snapshot group response."""
     month_norm = budget_plan.parse_month(month or plan.month)
-    uid = uid_list if uid_list is not None else group_user_ids(user_id, db)
+    uid = uid_list if uid_list is not None else scoped_user_ids_for(user_id, db)
     group_rows = budget_plan.plan_group_rows(db, plan)
     states = budget_plan.build_category_snapshots(db, user_id, plan)
     cutoff = budget_plan.get_cutoff_month(db, user_id)

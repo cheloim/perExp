@@ -1,0 +1,9 @@
+version: 1
+target: src/utils/expenseQueries.ts:expenseQueryKeys.stats
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "keys the stats query by filter key"
+    args: ["a-b"]
+    expect: ["expense-stats", "a-b"]

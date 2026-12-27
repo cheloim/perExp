@@ -1,0 +1,15 @@
+version: 1
+target: src/utils/period.ts:shiftMonth
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "shifts back across the year boundary"
+    args: ["2026-01", -1]
+    expect: "2025-12"
+  - name: "shifts forward across the year boundary"
+    args: ["2026-12", 1]
+    expect: "2027-01"
+  - name: "shifts several months back"
+    args: ["2026-11", -2]
+    expect: "2026-09"

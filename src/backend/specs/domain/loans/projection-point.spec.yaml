@@ -1,0 +1,15 @@
+version: 1
+target: app.domain.loans.projection:point
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "builds a point with a rounded balance and installment number"
+    args: [2026-01-10, 1234.565, 2]
+    expect: {date: 2026-01-10, balance: 1234.57, installment: 2}
+  - name: "allows a point without an installment number"
+    args: [2026-01-10, 1000]
+    expect: {date: 2026-01-10, balance: 1000, installment: null}
+  - name: "keeps zero balance"
+    args: [2026-03-10, 0, null]
+    expect: {date: 2026-03-10, balance: 0, installment: null}

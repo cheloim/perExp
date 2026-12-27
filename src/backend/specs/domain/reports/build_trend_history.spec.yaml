@@ -1,0 +1,22 @@
+version: 1
+target: app.domain.reports.summaries:build_trend_history
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "fills missing months with zero values"
+    args:
+      - ["2026-08", "2026-09"]
+      - {"2026-08": {expenses: 100.0, income: 200.0}}
+    expect:
+      - {month: "2026-08", expenses: 100.0, income: 200.0}
+      - {month: "2026-09", expenses: 0.0, income: 0.0}
+  - name: "rounds amounts to two decimals"
+    args:
+      - ["2026-10"]
+      - {"2026-10": {expenses: 123.45, income: 200.0}}
+    expect:
+      - {month: "2026-10", expenses: 123.45, income: 200.0}
+  - name: "returns an empty history for no months"
+    args: [[], {"2026-10": {expenses: 123.45, income: 200.0}}]
+    expect: []

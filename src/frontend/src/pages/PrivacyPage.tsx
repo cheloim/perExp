@@ -105,7 +105,8 @@ export default function PrivacyPage() {
           <Section title="6. Cookies y tracking">
             <p>
               oikonomia no utiliza cookies de rastreo ni publicidad. La única cookie utilizada es
-              para mantener tu sesión de inicio (JWT en localStorage).
+              para mantener tu sesión de inicio (token de refresco httpOnly); el token de acceso
+              vive solo en memoria.
             </p>
           </Section>
           <Section title="7. Cambios en esta política">

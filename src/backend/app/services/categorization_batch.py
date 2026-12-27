@@ -18,10 +18,10 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.domain.money import format_money
 from app.models import Category, Expense, User
 from app.services.categorization import auto_categorize
 from app.services.llm import LLMMessage, get_client
-from app.services.money import format_money
 
 logger = logging.getLogger(__name__)
 

@@ -1,0 +1,30 @@
+version: 1
+target: app.domain.reports.summaries:build_category_trends
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "builds trends and sorts by absolute change"
+    args:
+      - - {name: "Ocio", total: 1200.0}
+        - {name: "Comida", total: 900.0}
+        - {name: "Nuevo", total: 500.0}
+      - {Ocio: 1000.0, Comida: 1000.0}
+    expect:
+      - {name: "Nuevo", current: 500.0, previous: 0.0, change_pct: 100.0, trend: "up"}
+      - {name: "Ocio", current: 1200.0, previous: 1000.0, change_pct: 20.0, trend: "up"}
+      - {name: "Comida", current: 900.0, previous: 1000.0, change_pct: -10.0, trend: "down"}
+  - name: "marks changes within five percent as stable"
+    args:
+      - - {name: "Estable", total: 103.0}
+        - {name: "Borde", total: 105.0}
+      - {Estable: 100.0, Borde: 100.0}
+    expect:
+      - {name: "Borde", current: 105.0, previous: 100.0, change_pct: 5.0, trend: "stable"}
+      - {name: "Estable", current: 103.0, previous: 100.0, change_pct: 3.0, trend: "stable"}
+  - name: "keeps a zero category stable"
+    args:
+      - [{name: "Vacio", total: 0.0}]
+      - {}
+    expect:
+      - {name: "Vacio", current: 0.0, previous: 0.0, change_pct: 0.0, trend: "stable"}

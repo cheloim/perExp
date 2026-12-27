@@ -4,8 +4,8 @@ from datetime import date
 
 import emoji
 
+from app.domain.money import format_money
 from app.services.date_utils import MONTHS_ES
-from app.services.money import format_money
 from app.services.report_renderer import render_report_image
 
 

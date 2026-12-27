@@ -17,6 +17,9 @@ import { LEGACY_STORAGE, SHARED_STORAGE } from "../src/components/assistant/type
 
 const token = "e2e-fake-token";
 
+/** Pages where seedAuth() simulated a restoreable session via /auth/refresh. */
+const seededPages = new WeakSet<Page>();
+
 /**
  * Match only root-level backend paths.
  *
@@ -66,6 +69,22 @@ export async function mockBackend(
   await page.route(isBackendPath, async (route) => {
     const url = new URL(route.request().url());
     const key = url.pathname.replace(/^\/api/, "");
+    if (key === "/auth/refresh" && !(key in overrides)) {
+      if (seededPages.has(page)) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ access_token: token, token_type: "bearer" }),
+        });
+      } else {
+        await route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Sesión expirada" }),
+        });
+      }
+      return;
+    }
     const body = table[key];
     const delay = delays[key] ?? 0;
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
@@ -110,9 +129,9 @@ export async function seedAuth(
     whatsNewDismissedVersion?: string;
   } = {},
 ) {
+  seededPages.add(page);
   await page.addInitScript(
     ({
-      token,
       drawerOpen,
       thread,
       threadKey,
@@ -123,7 +142,6 @@ export async function seedAuth(
       assistantMode,
       assistantWidth,
     }) => {
-      window.localStorage.setItem("auth_token", token);
       // Always set the flag explicitly. Pages in one context share
       // localStorage, so a previous run that opened the drawer would otherwise
       // leak ai_drawer_open=true into the next one and hide the FAB.
@@ -141,7 +159,6 @@ export async function seedAuth(
       window.localStorage.setItem("whats_new_dont_remind_version", whatsNewDismissedVersion);
     },
     {
-      token,
       drawerOpen: opts.drawerOpen ?? false,
       thread: opts.thread,
       threadKey: SHARED_STORAGE.thread,

@@ -17,6 +17,8 @@ git switch -c feat/mi-cambio origin/main
 #    Loop interno: solo el test del archivo que tocás
 cd src/frontend && npx vitest run src/pages/MiPagina.test.tsx
 cd src/backend && SECRET_KEY="test-secret-key-that-is-at-least-32-chars-long-for-testing" pytest tests/test_mi_modulo.py
+#    Si agregás reglas puras: app/domain/<área>.py con __all__ + specs/domain/<área>.spec.yaml
+#    (formato y gate en docs/specs/domain-specs.md)
 
 # 3. Antes de cada commit
 ./scripts/lint.sh
@@ -33,6 +35,9 @@ cd src/backend && SECRET_KEY="test-secret-key-that-is-at-least-32-chars-long-for
 ### Backend
 
 - Ruff (100 columnas, target Python 3.12) y mypy sin errores.
+- Reglas de negocio puras en `app/domain/` (sin FastAPI/SQLAlchemy/httpx), con API
+  declarada en `__all__` y spec declarativa en `specs/domain/`; el gate
+  `scripts/spec_gate.py` exige cobertura. Routers, bots y tareas son adaptadores delgados.
 - `snake_case` para funciones y variables, `PascalCase` para clases.
 - Toda query de dominio filtra por usuario o grupo aceptado.
 - Campos con PII: `EncryptedType` + `*_hmac` para búsqueda por igualdad.
@@ -64,6 +69,9 @@ cd src/backend && SECRET_KEY="test-secret-key-that-is-at-least-32-chars-long-for
 | Accesibilidad | Playwright + contrato | Ver `Accessibility.md` |
 
 Una feature no está terminada sin tests del camino feliz y del camino de error.
+Las reglas puras de dominio se cubren con specs declarativas en
+`src/backend/specs/domain/` (ejecutadas por `pytest tests/test_domain_specs.py` y
+exigidas por `scripts/spec_gate.py`), no con un test imperativo por caso.
 
 ## Documentación
 

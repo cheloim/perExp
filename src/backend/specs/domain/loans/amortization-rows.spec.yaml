@@ -1,0 +1,21 @@
+version: 1
+target: app.domain.loans.amortization:amortization_rows
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "zero rate splits principal into equal monthly rows"
+    args: [120000, 0, 4]
+    expect:
+      - {amount: 30000, capital: 30000, interest: 0, balance: 90000}
+      - {amount: 30000, capital: 30000, interest: 0, balance: 60000}
+      - {amount: 30000, capital: 30000, interest: 0, balance: 30000}
+      - {amount: 30000, capital: 30000, interest: 0, balance: 0}
+  - name: "positive rate amortizes capital exactly and clears the last balance"
+    args: [20100, 12, 2]
+    expect:
+      - {amount: 10201, capital: 10000, interest: 201, balance: 10100}
+      - {amount: 10201, capital: 10100, interest: 101, balance: 0}
+  - name: "non-positive installments produce no rows"
+    args: [120000, 0, 0]
+    expect: []

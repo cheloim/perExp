@@ -1,0 +1,21 @@
+version: 1
+target: app.domain.reports.metrics:trend_label
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "labels a rise beyond five percent as up"
+    args: [5.1]
+    expect: "up"
+  - name: "keeps exactly five percent stable"
+    args: [5.0]
+    expect: "stable"
+  - name: "keeps exactly minus five percent stable"
+    args: [-5.0]
+    expect: "stable"
+  - name: "labels a drop beyond five percent as down"
+    args: [-5.1]
+    expect: "down"
+  - name: "labels no change as stable"
+    args: [0.0]
+    expect: "stable"

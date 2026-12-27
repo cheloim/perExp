@@ -14,6 +14,15 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.domain.loans.payloads import (
+    build_payload as _domain_build_payload,
+)
+from app.domain.loans.payloads import (
+    payload_as_of,
+    payload_next_due,
+    payload_rows,
+    payload_term_total,
+)
 from app.models import Loan, LoanInstallment, LoanScheduleSnapshot
 from app.services.date_utils import add_months
 from app.services.loan_math import _dec, _money, amortization_rows
@@ -54,35 +63,17 @@ def build_payload(
     rows: list[LoanInstallment] | list[dict],
 ) -> dict:
     """Serialize a contractual schedule with string decimals for JSON safety."""
-    serialized = []
-    for item in sorted(
-        rows, key=lambda row: row["number"] if isinstance(row, dict) else row.number
-    ):
-        if isinstance(item, dict):
-            serialized.append(
-                {
-                    "number": int(item["number"]),
-                    "due_date": item["due_date"].isoformat()
-                    if isinstance(item["due_date"], date)
-                    else str(item["due_date"]),
-                    "amount": str(_money(item["amount"])),
-                    "capital": str(_money(item["capital"])),
-                    "interest": str(_money(item["interest"])),
-                    "balance": str(_money(item["balance"])),
-                }
-            )
-        else:
-            serialized.append(_row_payload(item))
-    return {
-        "as_of": as_of.isoformat(),
-        "balance": str(_money(balance)),
-        "tna": str(tna),
-        "term_total": int(term_total),
-        "paid_installments": int(paid_installments),
-        "next_due_date": next_due_date.isoformat(),
-        "unit": unit,
-        "installments": serialized,
-    }
+    normalized = [item if isinstance(item, dict) else _row_payload(item) for item in rows]
+    return _domain_build_payload(
+        as_of=as_of,
+        balance=balance,
+        tna=tna,
+        term_total=term_total,
+        paid_installments=paid_installments,
+        next_due_date=next_due_date,
+        unit=unit,
+        rows=normalized,
+    )
 
 
 def get_snapshot(loan: Loan, db: Session | None = None) -> LoanScheduleSnapshot | None:
@@ -103,12 +94,7 @@ def get_snapshot(loan: Loan, db: Session | None = None) -> LoanScheduleSnapshot 
 
 
 def snapshot_term_total(snapshot: LoanScheduleSnapshot | None, fallback: int) -> int:
-    if snapshot is None:
-        return fallback
-    try:
-        return int(snapshot.payload.get("term_total", fallback))
-    except (TypeError, ValueError):
-        return fallback
+    return payload_term_total(snapshot.payload if snapshot is not None else None, fallback)
 
 
 def contract_term_total(loan: Loan, db: Session | None = None) -> int:
@@ -267,27 +253,3 @@ def ensure_snapshot(db: Session, loan: Loan) -> LoanScheduleSnapshot:
         paid_installments=loan.paid_installments,
         next_due_date=loan.next_due_date,
     )
-
-
-def payload_as_of(payload: dict) -> date:
-    return date.fromisoformat(str(payload["as_of"]))
-
-
-def payload_next_due(payload: dict) -> date:
-    return date.fromisoformat(str(payload["next_due_date"]))
-
-
-def payload_rows(payload: dict) -> list[dict]:
-    rows = []
-    for item in payload.get("installments") or []:
-        rows.append(
-            {
-                "number": int(item["number"]),
-                "due_date": date.fromisoformat(str(item["due_date"])),
-                "amount": _dec(item["amount"]),
-                "capital": _dec(item["capital"]),
-                "interest": _dec(item["interest"]),
-                "balance": _dec(item["balance"]),
-            }
-        )
-    return rows

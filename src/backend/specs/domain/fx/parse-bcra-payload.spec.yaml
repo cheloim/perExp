@@ -1,0 +1,20 @@
+version: 1
+target: app.domain.fx.rates:parse_bcra_payload
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "uses the latest result in the series"
+    args:
+      - results:
+          - {v: 1000, d: "2026-11-14"}
+          - {v: 1050.5, d: "2026-11-15"}
+    expect: {rate: 1050.5, date: "2026-11-15", source: "BCRA"}
+  - name: "rejects an empty results list"
+    args:
+      - {results: []}
+    expect: null
+  - name: "rejects a payload without results"
+    args:
+      - {}
+    expect: null

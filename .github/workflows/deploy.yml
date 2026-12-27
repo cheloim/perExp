@@ -87,7 +87,7 @@ jobs:
             monitoring:
               - 'docker/docker-compose.monitoring.yml'
               - 'docker/alloy/**'
-              - 'config/blackbox/**'
+              - 'docker/blackbox/**'
             nginx:
               - 'docker/nginx/**'
               - 'docker/docker-compose.nginx.yml'
@@ -97,11 +97,10 @@ jobs:
               - 'docker/docker-compose.infra.yml'
             # Cambios que hay que empujar al server pero que no construyen
             # imágenes. Tiene que cubrir TODO lo que se copia (el scp trae
-            # docker/ completo y config/blackbox): si falta un directorio, el
+            # docker/ completo): si falta un directorio, el
             # cambio se deploya en verde pero no llega nada al server.
             ops:
               - 'docker/**'
-              - 'config/blackbox/**'
               - 'scripts/housekeeping.sh'
               - 'scripts/backup-db.sh'
               - 'scripts/anonymize-db.sh'
@@ -353,7 +352,7 @@ jobs:
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ vars.SSH_PORT || '43422' }}
-          source: "docker/docker-compose.infra.yml,docker/docker-compose.nginx.yml,docker/docker-compose.platform.yml,docker/docker-compose.bots.yml,docker/docker-compose.monitoring.yml,docker/docker-compose.web-landing.yml,docker/nginx/nginx.conf,docker/nginx/maintenance/,docker/alloy/config.alloy,config/blackbox/blackbox.yml,docker/prometheus/,docker/grafana/,docker/loki/,docker/journal-export.service,docker/ops/"
+          source: "docker/docker-compose.infra.yml,docker/docker-compose.nginx.yml,docker/docker-compose.platform.yml,docker/docker-compose.bots.yml,docker/docker-compose.monitoring.yml,docker/docker-compose.web-landing.yml,docker/nginx/nginx.conf,docker/nginx/maintenance/,docker/alloy/config.alloy,docker/blackbox/,docker/prometheus/,docker/grafana/,docker/loki/,docker/journal-export.service,docker/ops/"
           target: /opt/creditcardanalyzer
           strip_components: 1
 

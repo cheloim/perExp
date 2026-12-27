@@ -1,0 +1,15 @@
+version: 1
+target: app.domain.reports.metrics:build_velocity_data
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "computes current and previous daily averages"
+    args: [3000.0, 30, 0.0, 31]
+    expect: {current_daily: 100.0, previous_daily: 0}
+  - name: "uses one day when the month length is zero"
+    args: [1000.0, 0, 1000.0, 0]
+    expect: {current_daily: 1000.0, previous_daily: 1000.0}
+  - name: "rounds daily averages to two decimals"
+    args: [100.0, 31, 4000.0, 31]
+    expect: {current_daily: 3.23, previous_daily: 129.03}

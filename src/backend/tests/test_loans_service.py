@@ -75,24 +75,6 @@ def _seed_uva_rate(db, value: str = "2000.000000") -> UvaRate:
     return rate
 
 
-def test_french_rows_amortize_the_principal_exactly():
-    rows = loans.amortization_rows(Decimal("1000000"), Decimal("36"), 12)
-
-    assert len(rows) == 12
-    assert sum(row["capital"] for row in rows) == Decimal("1000000.00")
-    assert rows[0]["interest"] == Decimal("30000.00")
-    assert rows[-1]["balance"] == Decimal("0.00")
-    assert all(row["amount"] > 0 for row in rows)
-
-
-def test_zero_rate_splits_the_principal_in_equal_installments():
-    rows = loans.amortization_rows(Decimal("120000"), Decimal("0"), 12)
-
-    assert rows[0]["amount"] == Decimal("10000.00")
-    assert rows[0]["interest"] == Decimal("0.00")
-    assert sum(row["capital"] for row in rows) == Decimal("120000.00")
-
-
 def test_tea_validation_uses_five_hundredths_tolerance():
     tna = Decimal("7.5")
     expected = expected_tea(tna)
@@ -101,15 +83,6 @@ def test_tea_validation_uses_five_hundredths_tolerance():
 
     with pytest.raises(ValueError):
         validate_tna_tea(tna, expected + Decimal("0.06"))
-
-
-def test_fee_exemption_uses_the_later_of_quarter_term_and_180_days():
-    start = date(2025, 1, 10)
-
-    # 240 installments -> 60 months (2030-01-10), later than 180 days.
-    assert loans.fee_exemption_threshold(start, 240) == date(2030, 1, 10)
-    # 12 installments -> 3 months, earlier than 180 days.
-    assert loans.fee_exemption_threshold(start, 12) == start + timedelta(days=180)
 
 
 def test_create_new_loan_generates_the_full_schedule(db):

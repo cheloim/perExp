@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import RequireAdmin from "./RequireAdmin";
-import { getMe } from "../api/client";
+import { clearToken, getMe, storeToken } from "../api/client";
 
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
@@ -27,8 +27,12 @@ function renderGuard() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  localStorage.clear();
-  localStorage.setItem("auth_token", "token");
+  clearToken();
+  storeToken("token");
+});
+
+afterEach(() => {
+  clearToken();
 });
 
 describe("RequireAdmin", () => {

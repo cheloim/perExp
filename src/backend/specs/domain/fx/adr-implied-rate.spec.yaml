@@ -1,0 +1,24 @@
+version: 1
+target: app.domain.fx.rates:adr_implied_rate
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "computes the implied ARS/USD rate from BCBA and ADR prices"
+    args: [10000, 200, "2026-11-15"]
+    expect: {rate: 50.0, date: "2026-11-15", source: "ADR-implied"}
+  - name: "rounds the implied rate to two decimals"
+    args: [10000, 3, "2026-11-15"]
+    expect: {rate: 3333.33, date: "2026-11-15", source: "ADR-implied"}
+  - name: "rejects a zero ADR price"
+    args: [10000, 0, "2026-11-15"]
+    expect: null
+  - name: "rejects a negative ADR price"
+    args: [10000, -5, "2026-11-15"]
+    expect: null
+  - name: "rejects a missing BCBA price"
+    args: [null, 200, "2026-11-15"]
+    expect: null
+  - name: "rejects a missing ADR price"
+    args: [10000, null, "2026-11-15"]
+    expect: null

@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.reports.formatting:format_uva
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "formats a UVA amount with Argentine separators"
+    args: [1234.5]
+    expect: "1.234,50 UVA"
+  - name: "formats zero UVA"
+    args: [0]
+    expect: "0,00 UVA"
+  - name: "formats a million UVA with thousands separator"
+    args: [1000000]
+    expect: "1.000.000,00 UVA"
+  - name: "keeps negative sign for negative UVA values"
+    args: [-1234.5]
+    expect: "-1.234,50 UVA"

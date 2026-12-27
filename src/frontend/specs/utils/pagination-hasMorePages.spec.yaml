@@ -1,0 +1,18 @@
+version: 1
+target: src/utils/pagination.ts:hasMorePages
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "offers more pages while the total is larger than the shown rows"
+    args: [100, 480, 100]
+    expect: true
+  - name: "stops offering pages when all rows are shown"
+    args: [480, 480, 100]
+    expect: false
+  - name: "falls back to the limit heuristic at the limit"
+    args: [100, !undefined, 100]
+    expect: true
+  - name: "falls back to the limit heuristic below the limit"
+    args: [42, !undefined, 100]
+    expect: false

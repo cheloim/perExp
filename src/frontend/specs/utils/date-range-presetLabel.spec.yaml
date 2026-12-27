@@ -1,0 +1,18 @@
+version: 1
+target: src/utils/dateRange.ts:presetLabel
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "labels the current month"
+    args: ["1m"]
+    expect: "Este mes"
+  - name: "labels the last two months"
+    args: ["2m"]
+    expect: "Últimos 2 meses"
+  - name: "labels the last three months"
+    args: ["3m"]
+    expect: "Últimos 3 meses"
+  - name: "labels the last twelve months"
+    args: ["12m"]
+    expect: "Últimos 12 meses"

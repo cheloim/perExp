@@ -1,0 +1,18 @@
+version: 1
+target: src/utils/period.ts:isMonth
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "accepts a real YYYY-MM value"
+    args: ["2026-11"]
+    expect: true
+  - name: "rejects an out-of-range month"
+    args: ["2026-13"]
+    expect: false
+  - name: "rejects a free-form name"
+    args: ["noviembre"]
+    expect: false
+  - name: "rejects null"
+    args: [null]
+    expect: false

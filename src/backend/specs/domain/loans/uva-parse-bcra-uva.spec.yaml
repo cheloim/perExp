@@ -1,0 +1,32 @@
+version: 1
+target: app.domain.loans.uva:parse_bcra_uva
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "reads the latest value from the v4 detalle list"
+    args:
+      - results:
+          - detalle:
+              - {fecha: "2026-12-15", valor: 2245.53}
+              - {fecha: "2026-12-14", valor: 2240.65}
+    expect: {date: 2026-12-15, value: "2245.530000", source: "BCRA"}
+  - name: "reads the legacy flat result format"
+    args:
+      - results:
+          - {fecha: "2026-12-14", valor: "2240.65"}
+    expect: {date: 2026-12-14, value: "2240.650000", source: "BCRA"}
+  - name: "skips invalid rows and non-positive values"
+    args:
+      - results:
+          - detalle:
+              - {fecha: "bad-date", valor: 10}
+              - {fecha: "2026-12-14", valor: 0}
+              - {fecha: "2026-12-13", valor: "2250"}
+    expect: {date: 2026-12-13, value: "2250.000000", source: "BCRA"}
+  - name: "returns null when there are no candidate rows"
+    args: [{results: []}]
+    expect: null
+  - name: "returns null when results are missing"
+    args: [{}]
+    expect: null

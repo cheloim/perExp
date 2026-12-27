@@ -1,0 +1,26 @@
+version: 1
+target: app.domain.reports.summaries:build_daily_pattern
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "formats seven day totals from Monday to Sunday"
+    args: [[100.0, 0.0, 50.0, 0.0, 25.0, 200.0, 10.0]]
+    expect:
+      - {day: "Lun", total: 100.0}
+      - {day: "Mar", total: 0.0}
+      - {day: "Mie", total: 50.0}
+      - {day: "Jue", total: 0.0}
+      - {day: "Vie", total: 25.0}
+      - {day: "Sab", total: 200.0}
+      - {day: "Dom", total: 10.0}
+  - name: "rounds totals to two decimals"
+    args: [[10.126, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
+    expect:
+      - {day: "Lun", total: 10.13}
+      - {day: "Mar", total: 0.0}
+      - {day: "Mie", total: 0.0}
+      - {day: "Jue", total: 0.0}
+      - {day: "Vie", total: 0.0}
+      - {day: "Sab", total: 0.0}
+      - {day: "Dom", total: 0.0}

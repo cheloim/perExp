@@ -1,13 +1,10 @@
-"""Canonical tenant scoping and shadow divergence (#524a)."""
-
-import logging
+"""Canonical tenant scoping (#524)."""
 
 import pytest
 from fastapi import HTTPException
 
 from app.models import Account, Group, GroupMember, User
-from app.services import budget_helpers
-from app.services.access import assert_owned, scoped_user_ids_for, shadow_scoped_user_ids_for
+from app.services.access import assert_owned, scoped_user_ids_for
 from app.services.auth import get_password_hash
 
 
@@ -84,22 +81,3 @@ def test_assert_owned_cross_tenant_is_404(db):
         assert_owned(db, Account, account.id, other.id)
 
     assert exc.value.status_code == 404
-
-
-def test_budget_scope_now_excludes_pending_members(db):
-    owner = _user(db, "shadow-owner@example.com")
-    pending = _user(db, "shadow-pending@example.com")
-    _group(db, owner, [(owner, "accepted"), (pending, "pending")])
-
-    assert budget_helpers.get_group_user_ids(owner.id, db) == [owner.id]
-
-
-def test_shadow_does_not_log_when_scopes_match(db, caplog):
-    owner = _user(db, "shadow-equal@example.com")
-    accepted = _user(db, "shadow-equal-accepted@example.com")
-    _group(db, owner, [(owner, "accepted"), (accepted, "accepted")])
-
-    with caplog.at_level(logging.WARNING, logger="app.services.access"):
-        shadow_scoped_user_ids_for(owner.id, db, [owner.id, accepted.id])
-
-    assert not any("tenant scope divergence" in record.message for record in caplog.records)

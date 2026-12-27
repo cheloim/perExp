@@ -50,6 +50,7 @@ run_check "ESLint" "npm run lint" "$PROJECT_ROOT/src/frontend"
 run_check "Prettier" "npx prettier --check src/ e2e/ playwright.config.ts" "$PROJECT_ROOT/src/frontend"
 run_check "TypeScript" "npm run typecheck" "$PROJECT_ROOT/src/frontend"
 run_check "Unit Tests" "npm test" "$PROJECT_ROOT/src/frontend"
+run_check "Domain Spec Gate (frontend)" "node ../../scripts/spec_gate_frontend.mjs" "$PROJECT_ROOT/src/frontend"
 
 echo "=== Backend ==="
 run_check "Ruff Lint" "ruff check app/ tests/" "$PROJECT_ROOT/src/backend"
@@ -58,6 +59,11 @@ run_check "MyPy" "mypy app/" "$PROJECT_ROOT/src/backend"
 run_check "Unit Tests + Coverage" \
     "SECRET_KEY='test-secret-key-that-is-at-least-32-chars-long-for-testing' python -m pytest tests/ -x -q --cov=app --cov-report=json:coverage.json --cov-report=term:skip-covered && python scripts/coverage_gate.py coverage.json" \
     "$PROJECT_ROOT/src/backend"
+run_check "Domain Spec Gate" "python scripts/spec_gate.py" "$PROJECT_ROOT/src/backend"
+
+echo "=== Arquitectura ==="
+run_check "Architecture" "python scripts/validate_architecture.py" "$PROJECT_ROOT"
+run_check "File Size" "python scripts/validate_file_size.py" "$PROJECT_ROOT"
 
 if [ "$failed" -eq 0 ]; then
     echo -e "${GREEN}All checks passed${NC}"

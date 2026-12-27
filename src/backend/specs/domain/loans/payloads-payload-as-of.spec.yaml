@@ -1,0 +1,9 @@
+version: 1
+target: app.domain.loans.payloads:payload_as_of
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "parses the ISO date stored in the payload"
+    args: [{as_of: "2026-01-10"}]
+    expect: 2026-01-10

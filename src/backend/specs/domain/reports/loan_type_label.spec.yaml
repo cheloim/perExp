@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.reports.formatting:loan_type_label
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "labels mortgage loans"
+    args: ["hipotecario"]
+    expect: "Hipotecario"
+  - name: "labels secured loans"
+    args: ["prendario"]
+    expect: "Prendario"
+  - name: "labels personal loans"
+    args: ["personal"]
+    expect: "Personal"
+  - name: "falls back to title case for unknown loan types"
+    args: ["otro"]
+    expect: "Otro"

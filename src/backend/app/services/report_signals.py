@@ -14,10 +14,10 @@ from datetime import date
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.domain.money import format_money
 from app.models import Category, Expense
 from app.services.aggregation import ars_amount_expression
 from app.services.date_utils import add_months
-from app.services.money import format_money
 
 MAX_SIGNALS = 3
 MAX_COMPARE = 8

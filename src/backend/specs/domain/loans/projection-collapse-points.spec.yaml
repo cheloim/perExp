@@ -1,0 +1,19 @@
+version: 1
+target: app.domain.loans.projection:collapse_points
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "sorts by date and keeps the last point of the same day"
+    args:
+      - - {date: 2026-03-10, balance: 0, installment: 2}
+        - {date: 2026-01-10, balance: 100, installment: 0}
+        - {date: 2026-02-10, balance: 50, installment: 1}
+        - {date: 2026-02-10, balance: 40, installment: null}
+    expect:
+      - {date: 2026-01-10, balance: 100, installment: 0}
+      - {date: 2026-02-10, balance: 40, installment: null}
+      - {date: 2026-03-10, balance: 0, installment: 2}
+  - name: "empty series stays empty"
+    args: [[]]
+    expect: []

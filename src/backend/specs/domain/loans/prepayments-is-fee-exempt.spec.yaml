@@ -1,0 +1,18 @@
+version: 1
+target: app.domain.loans.prepayments:is_fee_exempt
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "is exempt on the exact threshold date"
+    args: [2025-01-10, 240, 2030-01-10]
+    expect: true
+  - name: "is not exempt one day before the threshold"
+    args: [2025-01-10, 240, 2030-01-09]
+    expect: false
+  - name: "short terms use the 180-day threshold"
+    args: [2025-01-10, 12, 2025-07-09]
+    expect: true
+  - name: "short terms are not exempt one day earlier"
+    args: [2025-01-10, 12, 2025-07-08]
+    expect: false

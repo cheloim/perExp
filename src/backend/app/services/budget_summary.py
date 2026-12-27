@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.schemas import BudgetSummaryResponse
 from app.services import budget_plan
-from app.services.budget_spending import build_category_spending_cache, group_user_ids
+from app.services.access import scoped_user_ids_for
+from app.services.budget_spending import build_category_spending_cache
 
 
 def build_summary(db: Session, user_id: int, month: str | None = None) -> BudgetSummaryResponse:
@@ -12,7 +13,7 @@ def build_summary(db: Session, user_id: int, month: str | None = None) -> Budget
     month_norm = budget_plan.parse_month(month)
     plan = budget_plan.get_reference_plan(db, user_id, month_norm)
     currency = plan.currency if plan is not None else "ARS"
-    uid_list = group_user_ids(user_id, db)
+    uid_list = scoped_user_ids_for(user_id, db)
 
     states = budget_plan.build_category_snapshots(db, user_id, plan)
     all_categories = [state.category for state in states.values()]

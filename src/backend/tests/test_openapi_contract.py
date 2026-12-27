@@ -1,10 +1,11 @@
 """Contract coverage gate (issue #474).
 
-``docs/specs/openapi.yaml`` is the curated contract (hand-maintained, the
-input for orval). ``src/backend/scripts/export_openapi.py`` exports the raw
-contract FastAPI infers from the code. Nothing kept the curated file from
-falling behind until now — it drifted far enough that orval clients missed
-whole parameter sets.
+``docs/specs/openapi.yaml`` is the curated contract (hand-maintained and
+consumed by the hand-written frontend API client).
+``src/backend/scripts/export_openapi.py`` exports the raw contract FastAPI
+infers from the code. Nothing kept the curated file from falling behind until
+now — it drifted far enough that the frontend client missed whole parameter
+sets.
 
 This test compares both and fails when the curated contract falls behind,
 or when a recorded gap gets fixed without shrinking the baseline

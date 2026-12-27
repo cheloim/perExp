@@ -1,0 +1,39 @@
+version: 1
+target: app.domain.loans.prepayments:choose_prepayment_strategy
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "chooses reduce_term when a full installment is eliminated"
+    args:
+      - - {number: 1, due_date: 2026-02-10, amount: 10000, capital: 10000, interest: 0, balance: 30000}
+        - {number: 2, due_date: 2026-03-10, amount: 10000, capital: 10000, interest: 0, balance: 20000}
+        - {number: 3, due_date: 2026-04-10, amount: 10000, capital: 10000, interest: 0, balance: 10000}
+        - {number: 4, due_date: 2026-05-10, amount: 10000, capital: 10000, interest: 0, balance: 0}
+      - 0
+      - 40000
+      - 30000
+      - 2026-01-15
+    expect: reduce_term
+  - name: "chooses reduce_installment when no full installment is eliminated"
+    args:
+      - - {number: 1, due_date: 2026-02-10, amount: 10000, capital: 10000, interest: 0, balance: 30000}
+        - {number: 2, due_date: 2026-03-10, amount: 10000, capital: 10000, interest: 0, balance: 20000}
+        - {number: 3, due_date: 2026-04-10, amount: 10000, capital: 10000, interest: 0, balance: 10000}
+        - {number: 4, due_date: 2026-05-10, amount: 10000, capital: 10000, interest: 0, balance: 0}
+      - 0
+      - 40000
+      - 39000
+      - 2026-01-15
+    expect: reduce_installment
+  - name: "chooses reduce_term when the balance is fully paid"
+    args:
+      - - {number: 1, due_date: 2026-02-10, amount: 10000, capital: 10000, interest: 0, balance: 0}
+      - 0
+      - 10000
+      - 0
+      - 2026-01-15
+    expect: reduce_term
+  - name: "chooses reduce_term when there are no pending rows"
+    args: [[], 36, 10000, 5000, 2026-01-15]
+    expect: reduce_term

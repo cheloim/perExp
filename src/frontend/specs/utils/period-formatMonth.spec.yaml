@@ -1,0 +1,12 @@
+version: 1
+target: src/utils/period.ts:formatMonth
+kind: function
+invariants: [deterministic]
+
+cases:
+  - name: "renders a month label in Spanish"
+    args: ["2026-11"]
+    expect: "Noviembre 2026"
+  - name: "renders January in Spanish"
+    args: ["2026-01"]
+    expect: "Enero 2026"
