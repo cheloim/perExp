@@ -140,7 +140,7 @@ async function openApp(page: Page, path: string, overrides: Record<string, unkno
   await page.goto(path);
 }
 
-test.describe("critical flows smoke", () => {
+test.describe("critical flows smoke", { tag: "@smoke" }, () => {
   test("import: upload a file, review the preview and confirm it", async ({ page, isMobile }) => {
     test.skip(isMobile === true, "the import entry lives in the desktop sidebar");
 

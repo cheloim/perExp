@@ -33,16 +33,24 @@ React, deploy con Podman Compose.
 
 | Nivel | Cuándo | Comando |
 |---|---|---|
-| Loop interno | mientras editás | `npx vitest run <archivo>` / `pytest tests/<archivo>` |
+| Loop interno | mientras editás | `npx vitest run <archivo>` / `pytest tests/<archivo>` (sólo el slice tocado) |
 | Loop interno (dominio) | al tocar `app/domain/` o specs | `cd src/backend && pytest tests/test_domain_specs.py` |
-| Antes de commit | cada commit | `./scripts/lint.sh` (sólo estático; incluye Architecture y File Size) |
-| Antes del PR | una vez, al terminar | `./scripts/verify.sh` |
-| Funcional | sólo si tocás routers, imports o deploy | `./scripts/smoke.sh`, una vez |
+| Antes de commit | cada commit | `./scripts/lint.sh` (sólo estático + gates; obligatorio) |
+| Antes del PR | opcional, si el cambio es grande o dudoso | `./scripts/verify.sh` (CI corre la suite completa igual) |
+| Funcional (CI) | automático en GitHub | PR: E2E smoke desktop (`@smoke`) si cambia frontend; nightly/manual: E2E full (`e2e-full.yml`) |
+| Funcional (manual) | sólo deploy/infra o pedido explícito | `./scripts/smoke.sh` |
 
 Auto-fix: `./scripts/lint.sh --fix`
 
-`verify.sh` corre estáticos + tests + coverage. **No** corre E2E: Playwright tiene su
-propio job de CI.
+Los tests funcionales completos (backend con Postgres, frontend, coverage y E2E
+completo) corren en CI y son la fuente de verdad del PR. En local no se corre la
+suite completa por cada cambio: alcanza con `lint.sh` + los tests puntuales del
+slice tocado. `verify.sh` queda para una corrida puntual antes de un PR grande o
+cuando se pide explícitamente.
+
+**No sondear CI desde la sesión**: se pushea/abre el PR y se devuelve el control.
+Los checks se consultan on-demand (por ejemplo `/ci-status`), nunca con loops de
+espera ni `sleep`. `verify.sh` corre estáticos + tests + coverage; no corre E2E.
 
 Tests puntuales:
 
@@ -76,7 +84,7 @@ hace lo mismo): falla si una función o clase declarada en `__all__` bajo
 | `src/backend/tests/` | Tests del backend |
 | `src/backend/alembic/versions/` | Migraciones (única vía) |
 | `src/frontend/src/` | Código del frontend |
-| `src/frontend/specs/` | Specs declarativas del frontend puro (formato YAML; runner Vitest pendiente) |
+| `src/frontend/specs/` | Specs declarativas del frontend puro (runner Vitest en `src/frontend/src/specs/`, gate `scripts/spec_gate_frontend.mjs`) |
 | `docs/specs/` | OpenAPI curado + feature specs |
 | `scripts/` | Lint, verify, smoke, housekeeping |
 | `.sdd/guides/` | Proceso de desarrollo (submodule) |
@@ -245,4 +253,4 @@ Decirle al agente qué **no** hacer funciona mejor que esperar que lo adivine.
 | `ci-hardening` | 17 errores de `mypy` + gates de CI y pipeline de tests | `fix/backend-types`, `chore/ci-gates` → `integration/ci-hardening` | mergeado (#440) |
 | `deps-batch` | Dependabot agrupado: deps frontend/backend, fix de carreras en e2e | `fix/frontend-deps`, `fix/backend-deps`, `fix/e2e-axe-race` | mergeado (#441–#443) |
 | `assistant-v2` | Ventana de datos de 3 meses + hilo único con Limpiar | `feat/analysis-window`, `refactor/single-thread` → `integration/assistant-v2` | mergeado (#448) |
-| `modular-monolith` | Limpiezas de código/CI/ops + dominio puro con specs declarativas + splits de routers/bots/pages + guardrails de arquitectura y tamaño | `refactor/guide-shared-routes`, `fix/tenant-scope-cleanup`, `chore/api-codegen-cleanup`, `chore/monitoring-config-consolidation`, `chore/config-scripts-to-scripts`, `refactor/domain-core-spec-harness`, `refactor/frontend-api-clients`, `refactor/auth-router-split`, `refactor/whatsapp-bot-package`, `refactor/expenses-router-service`, `refactor/domain-loans-specs`, `refactor/monthly-report-domain-specs`, `refactor/budget-fx-domain-specs`, `refactor/frontend-pure-specs`, `refactor/budget-page`, `refactor/expenses-page`, `chore/architecture-guardrails`, `refactor/investments-page`, `refactor/admin-page`, `refactor/dashboard-page` → `integration/modular-monolith` | verificado (`verify.sh` verde), pendiente PR |
+| `modular-monolith` | Limpiezas de código/CI/ops + dominio puro con specs declarativas + splits de routers/bots/pages + guardrails de arquitectura y tamaño | `refactor/guide-shared-routes`, `fix/tenant-scope-cleanup`, `chore/api-codegen-cleanup`, `chore/monitoring-config-consolidation`, `chore/config-scripts-to-scripts`, `refactor/domain-core-spec-harness`, `refactor/frontend-api-clients`, `refactor/auth-router-split`, `refactor/whatsapp-bot-package`, `refactor/expenses-router-service`, `refactor/domain-loans-specs`, `refactor/monthly-report-domain-specs`, `refactor/budget-fx-domain-specs`, `refactor/frontend-pure-specs`, `refactor/budget-page`, `refactor/expenses-page`, `chore/architecture-guardrails`, `refactor/investments-page`, `refactor/admin-page`, `refactor/dashboard-page`, `chore/test-ci-optimization` → `integration/modular-monolith` | verificado (`verify.sh` verde), pendiente PR |

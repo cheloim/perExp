@@ -30,7 +30,7 @@ const OVERRIDES = {
   "/tags": [],
 };
 
-test.describe("silent refresh on 401", () => {
+test.describe("silent refresh on 401", { tag: "@smoke" }, () => {
   test.skip(({ isMobile }) => isMobile === true, "the desktop table is enough here");
 
   test("one rotation replays every failed request with the new token", async ({ page }) => {

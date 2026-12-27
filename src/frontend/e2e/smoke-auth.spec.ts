@@ -18,7 +18,7 @@ async function expectSession(page: Page) {
   expect(await page.evaluate(() => localStorage.getItem("auth_token"))).toBeNull();
 }
 
-test.describe("login smoke", () => {
+test.describe("login smoke", { tag: "@smoke" }, () => {
   test("password login stores the token and lands on the dashboard", async ({ page }) => {
     let credentials: { email?: string; password?: string } | null = null;
 

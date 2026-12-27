@@ -125,8 +125,12 @@ npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
 npm run format       # Prettier
 npm test             # Vitest
-npm run test:e2e     # Playwright
+npm run test:e2e     # Playwright (suite completa)
+npm run test:e2e:smoke # Playwright subconjunto @smoke desktop (PRs)
 ```
+
+CI corre `test:e2e:smoke` en PRs cuando cambia frontend; la suite completa
+desktop+mobile (`test:e2e`) corre en `e2e-full.yml` nightly y on-demand.
 
 ## Deuda conocida
 

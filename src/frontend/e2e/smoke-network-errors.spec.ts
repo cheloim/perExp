@@ -172,7 +172,7 @@ async function failUntilRecovered(
   };
 }
 
-test.describe("core screens survive network failures", () => {
+test.describe("core screens survive network failures", { tag: "@smoke" }, () => {
   test.skip(({ isMobile }) => isMobile === true, "error states are viewport-independent");
 
   for (const mode of ["500", "timeout"] as const) {
