@@ -53,7 +53,7 @@ msgpack==1.0.2
 multidict==7.2.1
 mutagen==1.48.1
 numpy==2.5.5
-openai==3.57.0
+openai==3.76.1
 openpyxl==3.1.5
 opentelemetry-api==1.45.2
 packaging==26.3
