@@ -1,10 +1,10 @@
 # Source of truth for version ranges. requirements.lock pins the resolved graph;
 # regenerate it with uv after changing this file (see docs/Deployment.md).
-fastapi==0.165.0
-uvicorn[standard]==0.55.0
-sqlalchemy==2.1.9
+fastapi==0.170.3
+uvicorn[standard]==0.58.0
+sqlalchemy==2.1.10
 pydantic==2.14.4
-python-multipart==0.0.34
+python-multipart==0.0.37
 pandas>=2.2.3
 openpyxl==3.1.5
 google-genai>=2.34.0
@@ -17,7 +17,7 @@ python-telegram-bot>=22.8
 PyJWT>=2.8.0
 bcrypt>=5.0.0
 httpx>=0.27.0
-apscheduler==3.11.3
+apscheduler==3.11.4
 
 # PostgreSQL + migrations
 psycopg[binary]>=3.3.6
