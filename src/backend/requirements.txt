@@ -24,7 +24,7 @@ psycopg[binary]>=3.3.6
 alembic>=1.13.0
 
 # Celery + Redis
-celery>=5.4.0
+celery>=5.7.0
 redis>=8.2.0
 
 # PDF/image generation
